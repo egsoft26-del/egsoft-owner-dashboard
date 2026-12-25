@@ -179,19 +179,21 @@ export default function App() {
   const validOrders=useMemo(()=>data.orders.filter(o=>o.status!=='cancelled'),[data.orders])
   const cancelledOrders=useMemo(()=>data.orders.filter(o=>o.status==='cancelled'),[data.orders])
   const totalSales=sum(validOrders,'total')
-  const totalPaid=sum(data.payments.filter(p=>p.payment_method!=='driver_commission'),'amount')
+  const validOrderIds=new Set(validOrders.map(o=>o.id))
+  const validPayments=data.payments.filter(p=>validOrderIds.has(p.order_id)&&p.payment_method!=='driver_commission')
+  const totalPaid=sum(validPayments,'amount')
   const orderCount=validOrders.length
   const average=orderCount?totalSales/orderCount:0
-  const paymentTotals=useMemo(()=>data.payments.reduce((acc,p)=>{const kind=paymentType(String(p.payment_method||''));if(kind!=='other')acc[kind]+=number(p.amount);return acc},{cash:0,card:0,wallet:0}),[data.payments])
+  const paymentTotals=useMemo(()=>validPayments.reduce((acc,p)=>{const kind=paymentType(String(p.payment_method||''));if(kind!=='other')acc[kind]+=number(p.amount);return acc},{cash:0,card:0,wallet:0}),[validPayments])
   const topItems=useMemo(()=>{
     const map=new Map<string,{name:string;qty:number;revenue:number}>()
-    for(const item of data.items){const name=String(item.product_name||'منتج غير معروف');const old=map.get(name)||{name,qty:0,revenue:0};old.qty+=number(item.quantity);old.revenue+=number(item.line_total);map.set(name,old)}
+    for(const item of data.items){if(!validOrderIds.has(item.order_id))continue;const name=String(item.product_name||'منتج غير معروف');const old=map.get(name)||{name,qty:0,revenue:0};old.qty+=number(item.quantity);old.revenue+=number(item.line_total);map.set(name,old)}
     return [...map.values()].sort((a,b)=>b.qty-a.qty).slice(0,7)
-  },[data.items])
+  },[data.items,validOrderIds])
   const stockSummary=useMemo(()=>{
     const totals=new Map<string,number>()
     for(const move of data.stockMoves)totals.set(move.inventory_item_id,(totals.get(move.inventory_item_id)||0)+number(move.quantity_delta))
-    return data.lowStock.map(item=>({...item,current:totals.get(item.id)||0})).filter(item=>item.current<=number(item.reorder_level)).sort((a,b)=>a.current-b.current)
+    return data.lowStock.map(item=>({...item,current:totals.get(item.id)||0})).filter(item=>item.current<=number(item.reorder_level)&&(number(item.reorder_level)>0||item.current<=0)).sort((a,b)=>a.current-b.current)
   },[data.lowStock,data.stockMoves])
   const openTables=new Set(validOrders.filter(o=>o.table_id&&activeOrder(String(o.status))).map(o=>o.table_id)).size
   const runningDelivery=validOrders.filter(o=>o.order_type==='delivery'&&activeOrder(String(o.status))).length
@@ -202,7 +204,7 @@ export default function App() {
     const recent=data.days.filter(d=>cairoDate(d.opened_at)>=fromDate&&cairoDate(d.opened_at)<=toDate).slice(0,7).reverse()
     return recent.map(day=>({day,amount:sum(validOrders.filter(o=>o.business_day_id===day.id), 'total')}))
   },[data.days,validOrders,fromDate,toDate])
-  const dayLabel=fromDate===toDate?dateLabel(fromDate):`من ${dateLabel(fromDate)} إلى ${dateLabel(toDate)}`
+  const dayLabel=!fromDate||!toDate?'اختر الفترة':fromDate===toDate?dateLabel(fromDate):`من ${dateLabel(fromDate)} إلى ${dateLabel(toDate)}`
   const refresh=async()=>{await loadBase();await loadRange()}
   const logout=async()=>{await supabase?.auth.signOut()}
 
