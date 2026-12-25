@@ -12,7 +12,7 @@ type Data = {
 }
 const emptyData: Data = { restaurant: null, branch: null, days: [], orders: [], items: [], payments: [], lowStock: [], attendance: [], employees: [], stockMoves: [] }
 const cairoDate = (value: string | Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value))
-const dateLabel = (value: string) => new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value))
+const dateLabel = (value: string) => new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value.length===10 ? value+'T12:00:00' : value))
 const timeLabel = (value: string) => new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }).format(new Date(value))
 const money = (value: number) => new Intl.NumberFormat('ar-EG', { maximumFractionDigits: 2 }).format(Number.isFinite(value) ? value : 0) + ' ج.م'
 const number = (value: unknown) => Number(value || 0)
@@ -156,7 +156,7 @@ export default function App() {
     const dayIds=selectedDays.map(d=>d.id)
     setLoading(true);setError('')
     if(!dayIds.length){setData(prev=>({...prev,orders:[],items:[],payments:[],attendance:[],employees:[]}));setLastUpdated(new Date());setLoading(false);return}
-    const orderResult=await supabase.from('orders').select('id,order_number,invoice_number,order_type,table_id,customer_name,status,subtotal,discount,service_amount,tax_amount,total,paid_amount,created_at,cancel_reason,delivery_fee').in('business_day_id',dayIds).order('created_at',{ascending:false}).limit(3000)
+    const orderResult=await supabase.from('orders').select('id,business_day_id,order_number,invoice_number,order_type,table_id,customer_name,status,subtotal,discount,service_amount,tax_amount,total,paid_amount,created_at,cancel_reason,delivery_fee').in('business_day_id',dayIds).order('created_at',{ascending:false}).limit(3000)
     if(orderResult.error){setError('تعذر قراءة الطلبات: '+orderResult.error.message);setLoading(false);return}
     const orders=(orderResult.data||[]) as AnyRow[]
     const ids=orders.map(o=>o.id)
@@ -200,7 +200,7 @@ export default function App() {
   const late=data.attendance.filter(a=>number(a.late_minutes)>0)
   const trend=useMemo(()=>{
     const recent=data.days.filter(d=>cairoDate(d.opened_at)>=fromDate&&cairoDate(d.opened_at)<=toDate).slice(0,7).reverse()
-    return recent.map(day=>({day,amount:sum(validOrders.filter(o=>data.days.find(d=>d.id===day.id)&&o.created_at), 'total')}))
+    return recent.map(day=>({day,amount:sum(validOrders.filter(o=>o.business_day_id===day.id), 'total')}))
   },[data.days,validOrders,fromDate,toDate])
   const dayLabel=fromDate===toDate?dateLabel(fromDate):`من ${dateLabel(fromDate)} إلى ${dateLabel(toDate)}`
   const refresh=async()=>{await loadBase();await loadRange()}
