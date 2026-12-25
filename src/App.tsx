@@ -190,7 +190,7 @@ export default function App() {
     for(const item of data.items){if(!validOrderIds.has(item.order_id))continue;const name=String(item.product_name||'منتج غير معروف');const old=map.get(name)||{name,qty:0,revenue:0};old.qty+=number(item.quantity);old.revenue+=number(item.line_total);map.set(name,old)}
     return [...map.values()].sort((a,b)=>b.qty-a.qty).slice(0,7)
   },[data.items,validOrderIds])
-  const stockSummary=useMemo(()=>{
+  const stockSummary=useMemo<AnyRow[]>(()=>{
     const totals=new Map<string,number>()
     for(const move of data.stockMoves)totals.set(move.inventory_item_id,(totals.get(move.inventory_item_id)||0)+number(move.quantity_delta))
     return data.lowStock.map(item=>({...item,current:totals.get(item.id)||0})).filter(item=>item.current<=number(item.reorder_level)&&(number(item.reorder_level)>0||item.current<=0)).sort((a,b)=>a.current-b.current)
