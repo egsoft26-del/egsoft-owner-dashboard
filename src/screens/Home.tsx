@@ -1,0 +1,77 @@
+import { dayTotals, growth, previousDaySales, salesSeries } from '../lib/aggregate'
+import { CURRENCY_SYMBOL, formatAmount, formatMoney, shortDayLabel, timeLabel } from '../lib/format'
+import { Card, CardHead, CurrencySwitch, Empty, Hero, StatCard, TrendCard } from '../components/ui'
+import type { ScreenProps } from './shared'
+
+export function HomeScreen(props: ScreenProps) {
+  const { days, currency, isToday, date } = props
+  const totals = dayTotals(days)
+  const previous = previousDaySales(days)
+  const delta = growth(totals.sales, previous)
+  const series = salesSeries(props.trend, currency)
+  const lastUpdated = timeLabel(new Date().toISOString())
+
+  return (
+    <div className="stack home-stack">
+      <CurrencySwitch options={props.currencyOptions} value={currency} onChange={props.onCurrency} />
+
+      <Hero
+        label={isToday ? 'مبيعات اليوم' : `مبيعات ${shortDayLabel(date)}`}
+        amount={totals.sales}
+        currency={currency}
+        delta={delta}
+        foot={
+          previous !== null
+            ? `آخر تحديث ${lastUpdated} · اليوم السابق ${formatMoney(previous, currency)}`
+            : `آخر تحديث ${lastUpdated}`
+        }
+      />
+
+      <div className="pair">
+        <StatCard label="عدد الطلبات" value={formatAmount(totals.orders)} unit="طلب" />
+        <StatCard label="متوسط الطلب" value={formatAmount(totals.averageOrder, true)} unit={CURRENCY_SYMBOL[currency]} />
+      </div>
+
+      <TrendCard series={series} currency={currency} title={isToday ? 'آخر 7 أيام' : 'الأيام السبعة حتى اليوم المختار'} />
+
+      {props.allBranches ? (
+        <Card>
+          <CardHead
+            title="ملخص سريع"
+            tag={`${formatAmount(days.length)} فرع`}
+          />
+          {days.length ? (
+            <div className="branchrows">
+              {days.map((day) => (
+                <div className="branchrow" key={day.branchId}>
+                  <div className="br-name">{day.branchName}</div>
+                  <div className="br-fig">
+                    <b>{formatMoney(day.sales, currency)}</b>
+                    <span>{formatAmount(day.orders)} طلب</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <Empty text="مفيش بيانات لليوم ده." />
+          )}
+        </Card>
+      ) : null}
+
+      <div className="pair">
+        {isToday ? (
+          <>
+            <StatCard label="طاولات مفتوحة" value={formatAmount(totals.openTables)} unit="طاولة" />
+            <StatCard label="دليفري جاري" value={formatAmount(totals.runningDelivery)} unit="طلب" />
+          </>
+        ) : (
+          <>
+            <StatCard label="طلبات ملغية" value={formatAmount(totals.cancelledOrders)} unit="طلب" />
+            <StatCard label="مصروفات اليوم" value={formatAmount(totals.expenseTotal)} unit={CURRENCY_SYMBOL[currency]} />
+          </>
+        )}
+      </div>
+
+    </div>
+  )
+}

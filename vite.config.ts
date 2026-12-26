@@ -1,3 +1,5 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-export default defineConfig({ plugins: [react()] })
+
+// base './' so the built app also opens correctly from a plain file path.
+export default defineConfig({ plugins: [react()], base: './' })

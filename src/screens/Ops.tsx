@@ -1,0 +1,81 @@
+import { formatMoney } from '../lib/format'
+import { Card, CardHead, Empty, KeyValue, StaffCard } from '../components/ui'
+import type { ScreenProps } from './shared'
+
+export function OpsScreen(props: ScreenProps) {
+  const { currency, isToday, ops } = props
+  const branches = ops.filter((branch) => branch.currency === currency)
+
+  return (
+    <div className="stack">
+      <div className="notice info">
+        الحضور بيتعرض لليوم الحالي بس. أول ما يبدأ يوم تشغيلي جديد الصفحة بتفتح من أول وجديد، ومفيش رجوع لحضور
+        الأيام اللي فاتت.
+      </div>
+
+      {!isToday ? (
+        <div className="notice warn">انت بتقرأ يوم قديم، والحضور والدرج تحت لليوم الحالي.</div>
+      ) : null}
+
+      {branches.length ? (
+        branches.map((branch) => {
+          const drawer = branch.drawer
+          const difference = drawer ? drawer.counted - drawer.expected : 0
+          return (
+            <div className="opsbranch" key={branch.branchId}>
+              <Card>
+                <div className="statuscard">
+                  <div className="st">
+                    <div className={`pulse ${branch.isOpen ? '' : 'off'}`} />
+                    <div>
+                      <div className="t">
+                        {branch.branchName} · {branch.isOpen ? 'مفتوح' : 'مقفول'}
+                      </div>
+                      <div className="s">
+                        فتح {branch.opensAt} · يقفل {branch.closesAt}
+                      </div>
+                    </div>
+                  </div>
+                  <div className={`switch ${branch.isOpen ? '' : 'off'}`} role="img" aria-label={branch.isOpen ? 'مفتوح' : 'مقفول'}>
+                    <i />
+                  </div>
+                </div>
+              </Card>
+
+              <Card>
+                <CardHead title="درج الكاشير" tag={drawer ? 'اليوم' : 'غير متاح'} />
+                {drawer ? (
+                  <>
+                    <KeyValue label="المتوقع في الدرج" value={formatMoney(drawer.expected, currency)} />
+                    <KeyValue label="المعدود فعليًا" value={formatMoney(drawer.counted, currency)} />
+                    <KeyValue
+                      label="الفرق"
+                      value={
+                        difference === 0
+                          ? 'مطابق للمتوقع'
+                          : difference < 0
+                            ? `أقل بـ ${formatMoney(-difference, currency)}`
+                            : `أكثر بـ ${formatMoney(difference, currency)}`
+                      }
+                      tone={difference === 0 ? 'pos' : difference < 0 ? 'neg' : 'pos'}
+                    />
+                  </>
+                ) : (
+                  <Empty text="مفيش درج مفتوح في الفرع ده دلوقتي." />
+                )}
+              </Card>
+
+              <div className="span2">
+                <StaffCard shifts={branch.staff} branchName={branch.branchName} />
+              </div>
+            </div>
+          )
+        })
+      ) : (
+        <Card>
+          <Empty text="مفيش فروع بالعملة دي." />
+        </Card>
+      )}
+    </div>
+  )
+}

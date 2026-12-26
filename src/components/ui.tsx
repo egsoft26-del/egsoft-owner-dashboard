@@ -1,0 +1,639 @@
+import type { ReactNode } from 'react'
+import type {
+  Branch,
+  BusinessDay,
+  CurrencyCode,
+  OrderRow,
+  PaymentSplit,
+  SoldItem,
+  StaffShift
+} from '../data/types'
+import {
+  CURRENCY_SYMBOL,
+  dayLabel,
+  formatAmount,
+  formatMoney,
+  orderKindLabel,
+  paymentLabel,
+  timeLabel,
+  weekdayShort
+} from '../lib/format'
+import { sumSales } from '../lib/aggregate'
+import {
+  AlertIcon,
+  BellIcon,
+  BoxIcon,
+  CalendarIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CloseIcon,
+  HomeIcon,
+  MoreIcon,
+  OpsIcon,
+  RefreshIcon,
+  SalesIcon,
+  StoreIcon
+} from './icons'
+
+export type Route = 'home' | 'sales' | 'ops' | 'inventory' | 'more' | 'expenses' | 'returns' | 'alerts'
+
+export const PAYMENT_COLORS: Record<string, string> = {
+  cash: '#41C98E',
+  card: '#5FA8D3',
+  wallet: '#E3B04B'
+}
+
+export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <section className={`card ${className}`.trim()}>{children}</section>
+}
+
+export function CardHead({ title, tag }: { title: string; tag?: ReactNode }) {
+  return (
+    <div className="card-h">
+      <h2>{title}</h2>
+      {tag ? <span className="tag">{tag}</span> : null}
+    </div>
+  )
+}
+
+export function Empty({ text }: { text: string }) {
+  return <p className="empty">{text}</p>
+}
+
+export function Hero({
+  label,
+  amount,
+  currency,
+  delta,
+  foot
+}: {
+  label: string
+  amount: number
+  currency: CurrencyCode
+  delta: number | null
+  foot?: string
+}) {
+  const up = delta !== null && delta >= 0
+  return (
+    <div className="hero">
+      <div className="lbl">
+        <span>{label}</span>
+        {delta !== null ? (
+          <span className={`chip ${up ? 'up' : 'down'}`}>
+            {up ? 'زيادة' : 'أقل'} {Math.abs(Math.round(delta))}% عن أمس
+          </span>
+        ) : null}
+      </div>
+      <div className="money">
+        <b>{formatAmount(amount)}</b>
+        <span>{CURRENCY_SYMBOL[currency]}</span>
+      </div>
+      {foot ? <div className="foot">{foot}</div> : null}
+    </div>
+  )
+}
+
+export function StatCard({ label, value, unit }: { label: string; value: string; unit?: string }) {
+  return (
+    <div className="card stat">
+      <div className="k">{label}</div>
+      <div className="v">
+        {value}
+        {unit ? <small>{unit}</small> : null}
+      </div>
+    </div>
+  )
+}
+
+export function TrendCard({
+  series,
+  currency,
+  title = 'آخر 7 أيام'
+}: {
+  series: { date: string; sales: number }[]
+  currency: CurrencyCode
+  title?: string
+}) {
+  const total = sumSales(series)
+  const width = 640
+  const height = 190
+  const padX = 8
+  const padY = 18
+  const values = series.map((point) => point.sales)
+  const min = Math.min(...values)
+  const max = Math.max(...values, min + 1)
+  const span = max - min || 1
+  const step = series.length > 1 ? (width - padX * 2) / (series.length - 1) : 0
+  const points = values.map((value, index) => {
+    const x = padX + index * step
+    const y = padY + (1 - (value - min) / span) * (height - padY * 2)
+    return [x, Math.round(y * 10) / 10] as const
+  })
+  const line = points.map((point) => `${point[0]} ${point[1]}`).join(' L')
+  const last = points[points.length - 1]
+
+  return (
+    <Card>
+      <CardHead title={title} tag={formatMoney(total, currency)} />
+      {series.length > 1 ? (
+        <>
+          <div className="chart">
+            <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`مبيعات ${title}`}>
+              <defs>
+                <linearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#41C98E" stopOpacity="0.3" />
+                  <stop offset="100%" stopColor="#41C98E" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <path d={`M${line} L${last[0]} ${height} L${points[0][0]} ${height} Z`} fill="url(#chartFill)" />
+              <path
+                d={`M${line}`}
+                fill="none"
+                stroke="#41C98E"
+                strokeWidth="2.3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <circle cx={last[0]} cy={last[1]} r="7.5" fill="#41C98E" opacity="0.16" />
+              <circle cx={last[0]} cy={last[1]} r="3.6" fill="#41C98E" />
+            </svg>
+          </div>
+          <div className="lbls">
+            {[...series].reverse().map((point, index) => (
+              <span key={point.date} className={index === 0 ? 'on' : ''}>
+                {weekdayShort(point.date)}
+              </span>
+            ))}
+          </div>
+        </>
+      ) : (
+        <Empty text="مفيش أيام كفاية لرسم الخط." />
+      )}
+    </Card>
+  )
+}
+
+export function RankedCard({
+  items,
+  currency,
+  limit = 5,
+  tag
+}: {
+  items: SoldItem[]
+  currency: CurrencyCode
+  limit?: number
+  tag?: string
+}) {
+  const visible = items.slice(0, limit)
+  const maxQuantity = visible.length ? visible[0].quantity : 1
+  return (
+    <Card>
+      <CardHead title="الأكثر بيعًا" tag={tag ?? `${visible.length} أصناف`} />
+      {visible.length ? (
+        visible.map((item, index) => (
+          <div className="row" key={item.name}>
+            <div className="rk">{index + 1}</div>
+            <div className="it">
+              <div className="top">
+                <span className="n">{item.name}</span>
+                <span className="qty">
+                  <b>{formatAmount(item.quantity)}</b>
+                  <span>قطعة</span>
+                </span>
+              </div>
+              <div className="m">
+                {item.category || 'صنف'} · {formatMoney(item.revenue, currency)}
+              </div>
+              <div className="bar">
+                <i style={{ width: `${Math.max(4, Math.round((item.quantity / maxQuantity) * 100))}%` }} />
+              </div>
+            </div>
+          </div>
+        ))
+      ) : (
+        <Empty text="مفيش أصناف مباعة في اليوم ده." />
+      )}
+    </Card>
+  )
+}
+
+export function PaymentCard({ payments, currency }: { payments: PaymentSplit[]; currency: CurrencyCode }) {
+  const total = payments.reduce((sum, payment) => sum + payment.amount, 0)
+  let accumulated = 0
+  const stops = payments
+    .filter((payment) => payment.amount > 0)
+    .map((payment) => {
+      const from = total ? (accumulated / total) * 100 : 0
+      accumulated += payment.amount
+      const to = total ? (accumulated / total) * 100 : 0
+      return `${PAYMENT_COLORS[payment.method]} ${from.toFixed(2)}% ${to.toFixed(2)}%`
+    })
+    .join(', ')
+
+  return (
+    <Card>
+      <CardHead title="طرق الدفع" tag={`${payments.filter((payment) => payment.amount > 0).length} طرق`} />
+      <div className="split">
+        <div
+          className="donut"
+          style={{ background: stops ? `conic-gradient(${stops})` : 'var(--line-2)' }}
+          role="img"
+          aria-label="توزيع طرق الدفع"
+        >
+          <div className="in">
+            <b>{formatAmount(total)}</b>
+            <span>{CURRENCY_SYMBOL[currency]}</span>
+          </div>
+        </div>
+        <div className="legend">
+          {payments.map((payment) => (
+            <div className="leg" key={payment.method}>
+              <span className="l">
+                <i className="dot" style={{ background: PAYMENT_COLORS[payment.method] }} />
+                {paymentLabel(payment.method)}
+              </span>
+              <span className="r">
+                <b>{formatAmount(payment.amount)}</b>
+                <span className="pc">{total ? Math.round((payment.amount / total) * 100) : 0}%</span>
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+export function OrdersCard({
+  orders,
+  currency,
+  title = 'أحدث الطلبات'
+}: {
+  orders: OrderRow[]
+  currency: CurrencyCode
+  title?: string
+}) {
+  return (
+    <Card>
+      <CardHead title={title} tag={`${orders.length} طلب`} />
+      {orders.length ? (
+        orders.map((order) => (
+          <div className="orow" key={order.id}>
+            <div className="it">
+              <div className="top">
+                <span className="no">{order.number}</span>
+                <span className="kind">{orderKindLabel(order.kind)}</span>
+                {order.table ? <span className="tbl">طاولة {order.table}</span> : null}
+              </div>
+              <div className="m">{timeLabel(order.at)}</div>
+            </div>
+            <div className="amt">
+              {formatAmount(order.total)}
+              <span>{CURRENCY_SYMBOL[currency]}</span>
+            </div>
+            <span className={`state ${order.status === 'paid' ? 'paid' : order.status === 'open' ? 'open' : 'cancelled'}`}>
+              {order.status === 'paid' ? 'مدفوع' : order.status === 'open' ? 'مفتوح' : 'ملغي'}
+            </span>
+          </div>
+        ))
+      ) : (
+        <Empty text="مفيش طلبات في اليوم ده." />
+      )}
+    </Card>
+  )
+}
+
+export function StaffCard({ shifts, branchName }: { shifts: StaffShift[]; branchName?: string }) {
+  const present = shifts.filter((shift) => shift.checkedIn).length
+  return (
+    <Card>
+      <CardHead title={branchName ? `حضور اليوم · ${branchName}` : 'حضور اليوم'} tag={`${present} من ${shifts.length}`} />
+      {shifts.length ? (
+        shifts.map((shift) => (
+          <div className="srow" key={shift.id}>
+            <div className="av" aria-hidden="true">
+              {shift.name.charAt(0)}
+            </div>
+            <div className="nm">
+              <b>{shift.name}</b>
+              <span>{shift.role || 'موظف'}</span>
+            </div>
+            {shift.lateMinutes > 0 ? <span className="pill late">متأخر {shift.lateMinutes} د</span> : null}
+            <span className={`pill ${shift.checkedIn ? 'in' : 'out'}`}>
+              {shift.checkedIn && shift.checkInAt ? `حاضر · ${timeLabel(shift.checkInAt)}` : 'لم يسجل'}
+            </span>
+          </div>
+        ))
+      ) : (
+        <Empty text="مفيش موظفين مسجلين في الفرع ده." />
+      )}
+    </Card>
+  )
+}
+
+export function KeyValue({ label, value, tone }: { label: string; value: string; tone?: 'neg' | 'pos' }) {
+  return (
+    <div className="kv">
+      <span>{label}</span>
+      <b className={tone ?? ''}>{value}</b>
+    </div>
+  )
+}
+
+export function SumStrip({
+  label,
+  value,
+  barPercent,
+  foot,
+  tone = 'normal'
+}: {
+  label: string
+  value: string
+  barPercent: number
+  foot?: string
+  tone?: 'normal' | 'low'
+}) {
+  return (
+    <div className="card sum-strip">
+      <div className="sum-top">
+        <span className="k">{label}</span>
+        <span className="v">
+          <b>{value}</b>
+        </span>
+      </div>
+      <div className="bar">
+        <i className={tone === 'low' ? 'low' : ''} style={{ width: `${Math.min(100, Math.max(2, barPercent))}%` }} />
+      </div>
+      {foot ? <div className="sum-foot">{foot}</div> : null}
+    </div>
+  )
+}
+
+export function CurrencySwitch({
+  options,
+  value,
+  onChange
+}: {
+  options: { currency: CurrencyCode; amount: number; branches: number }[]
+  value: CurrencyCode
+  onChange: (currency: CurrencyCode) => void
+}) {
+  if (options.length < 2) return null
+  return (
+    <div className="currency-switch" role="group" aria-label="العملة">
+      {options.map((option) => (
+        <button
+          key={option.currency}
+          type="button"
+          className={option.currency === value ? 'on' : ''}
+          onClick={() => onChange(option.currency)}
+          aria-pressed={option.currency === value}
+        >
+          <b>{formatMoney(option.amount, option.currency)}</b>
+          <small>
+            {option.currency === 'EGP' ? 'مصر' : 'السعودية'} · {option.branches} فرع
+          </small>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function BranchBar({
+  branches,
+  value,
+  onChange
+}: {
+  branches: Branch[]
+  value: string
+  onChange: (branchId: string) => void
+}) {
+  return (
+    <div className="branchbar" role="group" aria-label="الفروع">
+      <button
+        type="button"
+        className={`chipbtn ${value === 'all' ? 'on' : ''}`}
+        onClick={() => onChange('all')}
+        aria-pressed={value === 'all'}
+      >
+        <StoreIcon size={15} />
+        كل الفروع
+      </button>
+      {branches.map((branch) => (
+        <button
+          key={branch.id}
+          type="button"
+          className={`chipbtn ${value === branch.id ? 'on' : ''}`}
+          onClick={() => onChange(branch.id)}
+          aria-pressed={value === branch.id}
+        >
+          {branch.name}
+          <span className="cur">{CURRENCY_SYMBOL[branch.currency]}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function DayNav({
+  date,
+  latestDate,
+  isToday,
+  onOlder,
+  onNewer,
+  onToday,
+  onOpen
+}: {
+  date: string
+  latestDate: string
+  isToday: boolean
+  onOlder: () => void
+  onNewer: () => void
+  onToday: () => void
+  onOpen: () => void
+}) {
+  return (
+    <div className="daynav">
+      <button type="button" className="dayarrow" onClick={onOlder} aria-label="اليوم السابق">
+        <ChevronRightIcon />
+      </button>
+      <button type="button" className="daypick" onClick={onOpen} aria-expanded={false}>
+        <CalendarIcon size={15} />
+        <span>{dayLabel(date)}</span>
+        <span className="caret">▾</span>
+      </button>
+      <button
+        type="button"
+        className="dayarrow"
+        onClick={onNewer}
+        aria-label="اليوم التالي"
+        disabled={date >= latestDate}
+      >
+        <ChevronLeftIcon />
+      </button>
+      {!isToday ? (
+        <button type="button" className="todaybtn" onClick={onToday}>
+          اليوم
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+export function DaySheet({
+  days,
+  value,
+  onSelect,
+  onClose
+}: {
+  days: BusinessDay[]
+  value: string
+  onSelect: (date: string) => void
+  onClose: () => void
+}) {
+  return (
+    <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label="اختيار اليوم" onClick={onClose}>
+      <div className="sheet" onClick={(event) => event.stopPropagation()}>
+        <div className="sheet-head">
+          <h3>اختار اليوم</h3>
+          <button type="button" className="iconbtn" onClick={onClose} aria-label="إغلاق">
+            <CloseIcon />
+          </button>
+        </div>
+        <div className="sheet-body">
+          {days.map((day) => (
+            <button
+              key={day.id}
+              type="button"
+              className={`dayrow ${day.date === value ? 'on' : ''}`}
+              onClick={() => {
+                onSelect(day.date)
+                onClose()
+              }}
+            >
+              <span className="d1">{dayLabel(day.date)}</span>
+              <span className="d2">
+                يوم {day.number}
+                {day.status === 'open' ? ' · مفتوح' : ''}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function Header({
+  title,
+  sub,
+  alertCount,
+  onAlerts,
+  onRefresh
+}: {
+  title: string
+  sub: string
+  alertCount: number
+  onAlerts: () => void
+  onRefresh: () => void
+}) {
+  return (
+    <div className="head">
+      <div>
+        <h1>{title}</h1>
+        <div className="sub">{sub}</div>
+      </div>
+      <div className="head-actions">
+        <button type="button" className="iconbtn" onClick={onRefresh} aria-label="تحديث">
+          <RefreshIcon size={17} />
+        </button>
+        <button type="button" className="bell" onClick={onAlerts} aria-label={`التنبيهات، ${alertCount}`}>
+          <BellIcon />
+          {alertCount > 0 ? <span className="badge">{alertCount}</span> : null}
+        </button>
+        <div className="avatar" aria-hidden="true">
+          ن
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const TABS: { route: Route; label: string; icon: (props: { size?: number }) => ReactNode }[] = [
+  { route: 'home', label: 'الرئيسية', icon: HomeIcon },
+  { route: 'sales', label: 'المبيعات', icon: SalesIcon },
+  { route: 'ops', label: 'التشغيل', icon: OpsIcon },
+  { route: 'inventory', label: 'المخزن', icon: BoxIcon },
+  { route: 'more', label: 'المزيد', icon: MoreIcon }
+]
+
+export function TabBar({ route, onNavigate }: { route: Route; onNavigate: (route: Route) => void }) {
+  const active: Route = route === 'expenses' || route === 'returns' || route === 'alerts' ? 'more' : route
+  return (
+    <nav className="nav" aria-label="أقسام التطبيق">
+      {TABS.map((tab) => (
+        <button
+          key={tab.route}
+          type="button"
+          className={`it ${active === tab.route ? 'on' : ''}`}
+          onClick={() => onNavigate(tab.route)}
+          aria-current={active === tab.route ? 'page' : undefined}
+        >
+          <tab.icon size={20} />
+          <span>{tab.label}</span>
+        </button>
+      ))}
+    </nav>
+  )
+}
+
+export function AlertRow({
+  tone,
+  title,
+  detail,
+  meta
+}: {
+  tone: 'stock' | 'cash' | 'order' | 'staff'
+  title: string
+  detail: string
+  meta: string
+}) {
+  const icon = tone === 'stock' ? <BoxIcon size={16} /> : tone === 'staff' ? <OpsIcon size={16} /> : <AlertIcon size={16} />
+  return (
+    <div className="alert">
+      <div className={`ic ${tone}`} aria-hidden="true">
+        {icon}
+      </div>
+      <div className="body">
+        <div className="t">{title}</div>
+        <div className="d">{detail}</div>
+        <div className="meta">{meta}</div>
+      </div>
+    </div>
+  )
+}
+
+export function MoreRow({
+  icon,
+  label,
+  value,
+  onClick
+}: {
+  icon: ReactNode
+  label: string
+  value: string
+  onClick: () => void
+}) {
+  return (
+    <button type="button" className="more-row" onClick={onClick}>
+      <div className="ic more" aria-hidden="true">
+        {icon}
+      </div>
+      <div className="mr-body">
+        <b>{label}</b>
+        <span>{value}</span>
+      </div>
+      <ChevronRightIcon size={16} />
+    </button>
+  )
+}

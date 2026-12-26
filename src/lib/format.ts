@@ -1,0 +1,89 @@
+import type { CurrencyCode } from '../data/types'
+
+export const CURRENCY_SYMBOL: Record<CurrencyCode, string> = {
+  EGP: 'ج.م',
+  SAR: 'ر.س'
+}
+
+export const CURRENCY_NAME: Record<CurrencyCode, string> = {
+  EGP: 'الجنيه المصري',
+  SAR: 'الريال السعودي'
+}
+
+const intFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
+const decFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+
+export function formatAmount(value: number, decimals = false): string {
+  if (!Number.isFinite(value)) return '0'
+  return decimals ? decFormat.format(value) : intFormat.format(Math.round(value))
+}
+
+/** رقم + رمز العملة. العملة دايمًا جاية من الفرع، مفيش جمع بين عملتين. */
+export function formatMoney(value: number, currency: CurrencyCode, decimals = false): string {
+  return `${formatAmount(value, decimals)} ${CURRENCY_SYMBOL[currency]}`
+}
+
+export function formatPercent(value: number): string {
+  return `${Math.round(value)}%`
+}
+
+function asDate(value: string): Date {
+  // تواريخ الأيام التشغيلية بتيجي YYYY-MM-DD، بنقراها ظهر اليوم عشان المنطقة الزمنية ما تغيّرش اليوم.
+  const parsed = value.length === 10 ? new Date(`${value}T12:00:00`) : new Date(value)
+  return Number.isNaN(parsed.getTime()) ? new Date() : parsed
+}
+
+const dayFormat = new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long'
+})
+const shortFormat = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: 'numeric', month: 'long' })
+const weekdayFormat = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { weekday: 'short' })
+const timeFormat = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' })
+
+export function dayLabel(value: string): string {
+  return dayFormat.format(asDate(value))
+}
+
+export function shortDayLabel(value: string): string {
+  return shortFormat.format(asDate(value))
+}
+
+export function weekdayShort(value: string): string {
+  return weekdayFormat.format(asDate(value))
+}
+
+export function timeLabel(value: string): string {
+  return timeFormat.format(new Date(value))
+}
+
+/** تاريخ اليوم التشغيلي بتوقيت الفرع (افتراضيًا القاهرة). */
+export function localDayKey(now: Date = new Date(), timeZone = 'Africa/Cairo'): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(now)
+}
+
+export function addDays(dayKey: string, delta: number): string {
+  const date = asDate(dayKey)
+  date.setDate(date.getDate() + delta)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+export function orderKindLabel(kind: string): string {
+  if (kind === 'dine_in') return 'صالة'
+  if (kind === 'takeaway') return 'تيك أواي'
+  if (kind === 'delivery') return 'دليفري'
+  return kind
+}
+
+export function paymentLabel(method: string): string {
+  if (method === 'cash') return 'كاش'
+  if (method === 'card') return 'كارت'
+  if (method === 'wallet') return 'محفظة'
+  return method
+}
