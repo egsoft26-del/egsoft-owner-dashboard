@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { dataSource } from './data'
+import { supabase } from './lib/supabase'
 import type { Branch, BranchDay, CurrencyCode } from './data/types'
 import { useDashboardData } from './hooks/useDashboardData'
 import { dayLabel, localDayKey, shortDayLabel } from './lib/format'
@@ -136,7 +137,8 @@ export default function Dashboard() {
     trend: data.trend,
     ops: data.ops,
     inventory: data.inventory,
-    loading: data.loading
+    loading: data.loading,
+    hasOrderRows: dataSource.meta.hasOrderRows
   }
 
   const alertCount = buildAlerts(activeDays, data.ops, data.inventory, activeCurrency).length
@@ -209,6 +211,13 @@ export default function Dashboard() {
             sourceLabel={dataSource.meta.label}
             sourceNote={dataSource.meta.note}
             branches={branches}
+            onSignOut={
+              dataSource.meta.isDemo
+                ? undefined
+                : () => {
+                    void supabase?.auth.signOut()
+                  }
+            }
           />
         ) : null}
 

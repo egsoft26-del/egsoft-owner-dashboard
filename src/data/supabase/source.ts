@@ -1,7 +1,8 @@
-// قراءة فقط من مشروع EGSOFT على Supabase.
-// ده بديل مصدر البيانات التجريبي: نفس الواجهة بالظبط، والشاشات ما بتتغيرش.
-// الأعمدة هنا مبنية على schema الـ POS الحالي؛ لما تيجي جداول الرفع كل ساعة
-// بيتغيّر الملف ده لوحده.
+// قراءة فقط من مشروع Supabase بتاع لوحة المالك.
+// نفس واجهة DashboardSource، فالشاشات ما بتعرفش إن المصدر اتغيّر.
+//
+// الجداول: shops / branches / hourly_summaries / staff / attendance
+// (المخطط كامل في egsoft-dashboard-schema.sql، و RLS بتخلي المالك يشوف متجره بس)
 
 import { supabase } from '../../lib/supabase'
 import type {
@@ -12,9 +13,10 @@ import type {
   CurrencyCode,
   DashboardSource,
   DayData,
+  ExpenseLine,
   InventoryRow,
   OrderRow,
-  PaymentMethod,
+  PaymentSplit,
   ReturnRecord,
   SoldItem,
   TrendPoint
@@ -35,142 +37,154 @@ function client() {
   return supabase
 }
 
-function dayKeyFrom(value: unknown): string {
+function clock(value: unknown, fallback: string): string {
   const raw = text(value)
-  if (!raw) return ''
-  return raw.length === 10 ? raw : localDayKey(new Date(raw))
+  return raw.length >= 5 ? raw.slice(0, 5) : fallback
 }
 
-async function branchRows(): Promise<{ branch: Row; restaurant: Row | null }[]> {
-  const db = client()
-  const { data: branches, error } = await db.from('branches').select('*').eq('is_active', true)
+/** الفرع بيتعامل كأنه شغال لو تطبيقه رفع بيانات في آخر 90 دقيقة. */
+function isLive(lastSeen: unknown): boolean {
+  const stamp = new Date(text(lastSeen)).getTime()
+  return Number.isFinite(stamp) && Date.now() - stamp < 90 * 60 * 1000
+}
+
+function shiftDay(dayKey: string, delta: number): string {
+  const date = new Date(`${dayKey}T12:00:00`)
+  date.setDate(date.getDate() + delta)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+async function branchRows(): Promise<Row[]> {
+  const { data, error } = await client().from('branches').select('*').order('created_at')
   if (error) throw new Error(error.message)
-  const restaurantIds = [...new Set((branches ?? []).map((row: Row) => text(row.restaurant_id)))]
-  const { data: restaurants } = restaurantIds.length
-    ? await db.from('restaurants').select('*').in('id', restaurantIds)
-    : { data: [] as Row[] }
-  const byId = new Map<string, Row>((restaurants ?? []).map((row: Row) => [text(row.id), row]))
-  return (branches ?? []).map((row: Row) => ({ branch: row, restaurant: byId.get(text(row.restaurant_id)) ?? null }))
+  return (data ?? []) as Row[]
 }
 
-function toBranch(branch: Row, restaurant: Row | null): Branch {
-  const currency = (text(restaurant?.currency_code) || text(branch.currency_code) || 'EGP').toUpperCase()
+function toBranch(row: Row): Branch {
+  const currency = text(row.currency).toUpperCase()
   return {
-    id: text(branch.id),
-    name: text(branch.name),
-    city: text(branch.address) || text(branch.city),
+    id: text(row.id),
+    name: text(row.name),
+    city: text(row.code),
     currency: (currency === 'SAR' ? 'SAR' : 'EGP') as CurrencyCode,
-    isOpen: false,
-    opensAt: text(branch.opens_at) || '10:00',
-    closesAt: text(branch.closes_at) || '02:00'
+    isOpen: isLive(row.last_seen_at),
+    opensAt: clock(row.opens_at, '10:00'),
+    closesAt: clock(row.closes_at, '02:00')
   }
 }
 
-async function branchDayFor(branch: Branch, date: string): Promise<BranchDay | null> {
-  const db = client()
-  const { data: days } = await db
-    .from('business_days')
+function asArray(value: unknown): Row[] {
+  return Array.isArray(value) ? (value as Row[]) : []
+}
+
+interface SummaryRow extends Row {
+  branch_id?: unknown
+  business_date?: unknown
+  bucket_hour?: unknown
+  sales_total?: unknown
+  orders_count?: unknown
+  cash_total?: unknown
+  card_total?: unknown
+  wallet_total?: unknown
+  cancelled_orders?: unknown
+  cancelled_amount?: unknown
+  open_tables?: unknown
+  running_delivery?: unknown
+  top_items?: unknown
+  expenses?: unknown
+  expenses_total?: unknown
+  returns_count?: unknown
+  returns_amount?: unknown
+  returns_items?: unknown
+}
+
+function mergeItems(rows: SummaryRow[]): SoldItem[] {
+  const map = new Map<string, SoldItem>()
+  for (const row of rows) {
+    for (const item of asArray(row.top_items)) {
+      const name = text(item.name) || 'صنف'
+      const current = map.get(name) ?? { name, category: text(item.category), quantity: 0, revenue: 0 }
+      current.quantity += num(item.quantity)
+      current.revenue += num(item.revenue)
+      map.set(name, current)
+    }
+  }
+  return [...map.values()].sort((a, b) => b.quantity - a.quantity)
+}
+
+function mergeExpenses(rows: SummaryRow[]): ExpenseLine[] {
+  const map = new Map<string, ExpenseLine>()
+  for (const row of rows) {
+    for (const line of asArray(row.expenses)) {
+      const category = text(line.category) || 'مصروف'
+      const current = map.get(category) ?? { category, amount: 0 }
+      current.amount += num(line.amount)
+      map.set(category, current)
+    }
+  }
+  return [...map.values()].sort((a, b) => b.amount - a.amount)
+}
+
+function collectReturns(rows: SummaryRow[]): ReturnRecord[] {
+  const records: ReturnRecord[] = []
+  for (const row of rows) {
+    asArray(row.returns_items).forEach((item, index) => {
+      records.push({
+        id: `${text(row.bucket_hour)}-${index}`,
+        kind: text(item.kind) === 'refund' ? 'refund' : 'cancel',
+        reference: text(item.reference) || '—',
+        amount: num(item.amount),
+        reason: text(item.reason),
+        by: text(item.by),
+        at: text(item.at) || text(row.bucket_hour)
+      })
+    })
+  }
+  return records.sort((a, b) => (a.at < b.at ? 1 : -1))
+}
+
+async function summariesFor(branchIds: string[], date: string): Promise<SummaryRow[]> {
+  if (!branchIds.length) return []
+  const { data, error } = await client()
+    .from('hourly_summaries')
     .select('*')
-    .eq('branch_id', branch.id)
-    .gte('opened_at', `${date}T00:00:00`)
-    .lte('opened_at', `${date}T23:59:59`)
-    .limit(1)
-  const day = (days ?? [])[0] as Row | undefined
-  if (!day) return null
-  const dayId = text(day.id)
-
-  const { data: orderRows, error } = await db.from('orders').select('*').eq('business_day_id', dayId).limit(5000)
+    .in('branch_id', branchIds)
+    .eq('business_date', date)
+    .order('bucket_hour')
   if (error) throw new Error(error.message)
-  const orders = (orderRows ?? []) as Row[]
-  const ids = orders.map((order) => text(order.id))
-  const [itemsResult, paymentsResult] = await Promise.all([
-    ids.length
-      ? db.from('order_items').select('*').in('order_id', ids).limit(20000)
-      : Promise.resolve({ data: [] as Row[] }),
-    ids.length
-      ? db.from('order_payments').select('*').in('order_id', ids).limit(20000)
-      : Promise.resolve({ data: [] as Row[] })
-  ])
-  const items = (itemsResult.data ?? []) as Row[]
-  const payments = (paymentsResult.data ?? []) as Row[]
+  return (data ?? []) as SummaryRow[]
+}
 
-  const isCancelled = (order: Row) => text(order.status).toLowerCase() === 'cancelled'
-  const isOpen = (order: Row) =>
-    !isCancelled(order) && num(order.paid_amount) < num(order.total) - 0.01
-  const paid = orders.filter((order) => !isCancelled(order) && !isOpen(order))
-
-  const sales = paid.reduce((sum, order) => sum + num(order.total), 0)
-  const paidIds = new Set(paid.map((order) => text(order.id)))
-
-  const paymentTotals: Record<PaymentMethod, number> = { cash: 0, card: 0, wallet: 0 }
-  for (const payment of payments) {
-    if (!paidIds.has(text(payment.order_id))) continue
-    const method = text(payment.payment_method).toLowerCase()
-    if (method.includes('cash') || method.includes('نقد')) paymentTotals.cash += num(payment.amount)
-    else if (method.includes('wallet') || method.includes('محفظ')) paymentTotals.wallet += num(payment.amount)
-    else if (method) paymentTotals.card += num(payment.amount)
-  }
-
-  const itemMap = new Map<string, SoldItem>()
-  for (const item of items) {
-    if (!paidIds.has(text(item.order_id))) continue
-    const name = text(item.product_name) || 'صنف غير معروف'
-    const current = itemMap.get(name) ?? { name, category: '', quantity: 0, revenue: 0 }
-    current.quantity += num(item.quantity)
-    current.revenue += num(item.line_total)
-    itemMap.set(name, current)
-  }
-
-  const cancelled = orders.filter(isCancelled)
-  const open = orders.filter(isOpen)
-  const returns: ReturnRecord[] = cancelled.slice(-8).map((order) => ({
-    id: `${text(order.id)}-cancel`,
-    kind: 'cancel',
-    reference: text(order.invoice_number) || text(order.order_number) || '—',
-    amount: num(order.total),
-    reason: text(order.cancel_reason) || 'بدون سبب مسجل',
-    by: '',
-    at: text(order.created_at)
-  }))
-
-  const recentOrders: OrderRow[] = orders
-    .slice()
-    .sort((a, b) => (text(a.created_at) < text(b.created_at) ? 1 : -1))
-    .slice(0, 6)
-    .map((order) => ({
-      id: text(order.id),
-      number: text(order.invoice_number) || text(order.order_number) || '—',
-      kind: text(order.order_type) === 'delivery' ? 'delivery' : text(order.order_type) === 'takeaway' ? 'takeaway' : 'dine_in',
-      table: order.table_id ? String(order.table_id).slice(0, 4) : null,
-      total: num(order.total),
-      status: isCancelled(order) ? 'cancelled' : isOpen(order) ? 'open' : 'paid',
-      at: text(order.created_at)
-    }))
-
+function buildBranchDay(branch: Branch, date: string, rows: SummaryRow[], previousSales: number | null): BranchDay {
+  const sales = rows.reduce((sum, row) => sum + num(row.sales_total), 0)
+  const orders = rows.reduce((sum, row) => sum + num(row.orders_count), 0)
+  const latest = rows.length ? rows[rows.length - 1] : undefined
+  const payments: PaymentSplit[] = [
+    { method: 'cash', amount: rows.reduce((sum, row) => sum + num(row.cash_total), 0) },
+    { method: 'card', amount: rows.reduce((sum, row) => sum + num(row.card_total), 0) },
+    { method: 'wallet', amount: rows.reduce((sum, row) => sum + num(row.wallet_total), 0) }
+  ]
   return {
     branchId: branch.id,
     branchName: branch.name,
     currency: branch.currency,
     date,
     sales,
-    orders: paid.length,
-    cancelledOrders: cancelled.length,
-    cancelledAmount: cancelled.reduce((sum, order) => sum + num(order.total), 0),
-    averageOrder: paid.length ? sales / paid.length : 0,
-    payments: [
-      { method: 'cash', amount: paymentTotals.cash },
-      { method: 'card', amount: paymentTotals.card },
-      { method: 'wallet', amount: paymentTotals.wallet }
-    ],
-    items: [...itemMap.values()].sort((a, b) => b.quantity - a.quantity),
-    // جدول المصروفات لسه مش موجود في قاعدة EGSOFT، فبيرجع فاضي بدل ما نعرض أرقام مخترعة.
-    expenses: [],
-    expenseTotal: 0,
-    openTables: new Set(open.filter((order) => text(order.order_type) === 'dine_in').map((order) => order.table_id)).size,
-    runningDelivery: open.filter((order) => text(order.order_type) === 'delivery').length,
-    previousSales: null,
-    returns,
-    recentOrders,
+    orders,
+    cancelledOrders: rows.reduce((sum, row) => sum + num(row.cancelled_orders), 0),
+    cancelledAmount: rows.reduce((sum, row) => sum + num(row.cancelled_amount), 0),
+    averageOrder: orders ? sales / orders : 0,
+    payments,
+    items: mergeItems(rows),
+    expenses: mergeExpenses(rows),
+    expenseTotal: rows.reduce((sum, row) => sum + num(row.expenses_total), 0),
+    // الطاولات والدليفري لحظية، فبناخد آخر ساعة مش مجموع اليوم
+    openTables: latest ? num(latest.open_tables) : 0,
+    runningDelivery: latest ? num(latest.running_delivery) : 0,
+    previousSales,
+    returns: collectReturns(rows),
+    // مفيش صف لكل طلب في المخطط ده؛ الأرقام مجمّعة بالساعة
+    recentOrders: [] as OrderRow[],
     drawer: null
   }
 }
@@ -179,128 +193,147 @@ export const supabaseSource: DashboardSource = {
   meta: {
     label: 'Supabase · قراءة فقط',
     isDemo: false,
-    note: 'الأرقام جاية من قاعدة EGSOFT مباشرة.'
+    note: 'الأرقام جاية من قاعدة البيانات مباشرة، ملخص كل ساعة لكل فرع.',
+    hasOrderRows: false
   },
 
   async loadBranches() {
     const rows = await branchRows()
-    return rows.map(({ branch, restaurant }) => toBranch(branch, restaurant))
+    return rows.map(toBranch)
   },
 
   async loadDays(branchIds) {
-    const db = client()
-    const { data, error } = await db
-      .from('business_days')
-      .select('*')
+    if (!branchIds.length) return []
+    const since = shiftDay(localDayKey(), -60)
+    const { data, error } = await client()
+      .from('hourly_summaries')
+      .select('branch_id,business_date')
       .in('branch_id', branchIds)
-      .order('opened_at', { ascending: false })
-      .limit(120)
+      .gte('business_date', since)
+      .order('business_date', { ascending: false })
+      .limit(5000)
     if (error) throw new Error(error.message)
-    return ((data ?? []) as Row[]).map((row) => ({
-      id: text(row.id),
-      branchId: text(row.branch_id),
-      number: num(row.business_day_number),
-      date: dayKeyFrom(row.opened_at),
-      openedAt: text(row.opened_at),
-      closedAt: row.closed_at ? text(row.closed_at) : null,
-      status: text(row.status) === 'open' ? 'open' : 'closed'
-    })) as BusinessDay[]
+
+    const seen = new Map<string, Set<string>>()
+    for (const row of (data ?? []) as SummaryRow[]) {
+      const branchId = text(row.branch_id)
+      const date = text(row.business_date).slice(0, 10)
+      if (!branchId || !date) continue
+      const set = seen.get(branchId) ?? new Set<string>()
+      set.add(date)
+      seen.set(branchId, set)
+    }
+
+    const today = localDayKey()
+    const days: BusinessDay[] = []
+    for (const [branchId, dates] of seen) {
+      const sorted = [...dates].sort((a, b) => (a < b ? 1 : -1))
+      sorted.forEach((date, index) => {
+        days.push({
+          id: `${branchId}-${date}`,
+          branchId,
+          number: 100 - index,
+          date,
+          openedAt: `${date}T00:00:00`,
+          closedAt: date === today ? null : `${date}T23:59:59`,
+          status: date === today ? 'open' : 'closed'
+        })
+      })
+    }
+    return days.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
   },
 
   async loadDay(branchIds, date): Promise<DayData> {
-    const branches = (await this.loadBranches()).filter((branch) => branchIds.includes(branch.id))
-    const days = await Promise.all(branches.map((branch) => branchDayFor(branch, date)))
-    return { date, branches: days.filter((day): day is BranchDay => day !== null) }
+    const branches = (await branchRows()).map(toBranch).filter((branch) => branchIds.includes(branch.id))
+    const previousDate = shiftDay(date, -1)
+    const [rows, previousRows] = await Promise.all([
+      summariesFor(branchIds, date),
+      summariesFor(branchIds, previousDate)
+    ])
+    return {
+      date,
+      branches: branches.map((branch) => {
+        const branchRowsToday = rows.filter((row) => text(row.branch_id) === branch.id)
+        const previous = previousRows.filter((row) => text(row.branch_id) === branch.id)
+        const previousSales = previous.length
+          ? previous.reduce((sum, row) => sum + num(row.sales_total), 0)
+          : null
+        return buildBranchDay(branch, date, branchRowsToday, previousSales)
+      })
+    }
   },
 
   async loadTrend(branchIds, endDate, days): Promise<TrendPoint[]> {
-    const branches = (await this.loadBranches()).filter((branch) => branchIds.includes(branch.id))
-    const dates: string[] = []
-    for (let offset = days - 1; offset >= 0; offset -= 1) {
-      const date = new Date(`${endDate}T12:00:00`)
-      date.setDate(date.getDate() - offset)
-      dates.push(
-        `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-      )
-    }
-    const points: TrendPoint[] = []
-    for (const date of dates) {
-      for (const branch of branches) {
-        const day = await branchDayFor(branch, date)
-        points.push({ date, branchId: branch.id, currency: branch.currency, sales: day?.sales ?? 0 })
+    if (!branchIds.length) return []
+    const start = shiftDay(endDate, -(days - 1))
+    const { data, error } = await client()
+      .from('hourly_summaries')
+      .select('branch_id,business_date,sales_total')
+      .in('branch_id', branchIds)
+      .gte('business_date', start)
+      .lte('business_date', endDate)
+    if (error) throw new Error(error.message)
+
+    const currencyByBranch = new Map<string, CurrencyCode>()
+    for (const branch of (await branchRows()).map(toBranch)) currencyByBranch.set(branch.id, branch.currency)
+
+    const totals = new Map<string, TrendPoint>()
+    for (const row of (data ?? []) as SummaryRow[]) {
+      const branchId = text(row.branch_id)
+      const date = text(row.business_date).slice(0, 10)
+      const key = `${branchId}|${date}`
+      const current = totals.get(key) ?? {
+        date,
+        branchId,
+        currency: currencyByBranch.get(branchId) ?? 'EGP',
+        sales: 0
       }
+      current.sales += num(row.sales_total)
+      totals.set(key, current)
     }
-    return points
+    return [...totals.values()].sort((a, b) => (a.date < b.date ? -1 : 1))
   },
 
   async loadTodayOps(branchIds): Promise<BranchOps[]> {
-    const db = client()
+    if (!branchIds.length) return []
+    const branches = (await branchRows()).map(toBranch).filter((branch) => branchIds.includes(branch.id))
     const today = localDayKey()
-    const branches = (await this.loadBranches()).filter((branch) => branchIds.includes(branch.id))
-    const { data: employees } = await db.from('employees').select('*').eq('is_active', true).limit(500)
-    const { data: attendance } = await db
-      .from('employee_attendance')
-      .select('*')
-      .eq('work_date', today)
-      .limit(1000)
-    const employeeRows = (employees ?? []) as Row[]
-    const attendanceRows = (attendance ?? []) as Row[]
-    return branches.map((branch) => {
-      const branchEmployees = employeeRows.filter((row) => !row.branch_id || text(row.branch_id) === branch.id)
-      const ids = new Set(branchEmployees.map((row) => text(row.id)))
-      const shifts = attendanceRows
-        .filter((row) => ids.has(text(row.employee_id)))
-        .map((row) => {
-          const employee = branchEmployees.find((candidate) => text(candidate.id) === text(row.employee_id))
+    const [{ data: staffData }, { data: attendanceData }] = await Promise.all([
+      client().from('staff').select('*').in('branch_id', branchIds).eq('is_active', true).limit(500),
+      client().from('attendance').select('*').in('branch_id', branchIds).eq('work_date', today).limit(2000)
+    ])
+    const staff = (staffData ?? []) as Row[]
+    const attendance = (attendanceData ?? []) as Row[]
+
+    return branches.map((branch) => ({
+      branchId: branch.id,
+      branchName: branch.name,
+      currency: branch.currency,
+      date: today,
+      isOpen: branch.isOpen,
+      opensAt: branch.opensAt,
+      closesAt: branch.closesAt,
+      drawer: null,
+      staff: staff
+        .filter((member) => text(member.branch_id) === branch.id)
+        .map((member) => {
+          const record = attendance.find((row) => text(row.staff_id) === text(member.id))
+          const checkIn = record ? text(record.check_in_at) : ''
           return {
-            id: text(row.id),
-            name: text(employee?.name) || 'موظف',
-            role: text(employee?.job_title),
-            checkedIn: Boolean(row.check_in_at) || ['present', 'late'].includes(text(row.status)),
-            checkInAt: row.check_in_at ? text(row.check_in_at) : null,
-            lateMinutes: num(row.late_minutes)
+            id: text(member.id),
+            name: text(member.name) || 'موظف',
+            role: text(member.role),
+            checkedIn: Boolean(checkIn),
+            checkInAt: checkIn || null,
+            lateMinutes: record ? num(record.late_minutes) : 0
           }
         })
-      return {
-        branchId: branch.id,
-        branchName: branch.name,
-        currency: branch.currency,
-        date: today,
-        isOpen: branch.isOpen,
-        opensAt: branch.opensAt,
-        closesAt: branch.closesAt,
-        drawer: null,
-        staff: shifts
-      }
-    })
+    }))
   },
 
   async loadInventory(branchIds): Promise<InventoryRow[]> {
-    const db = client()
-    const branches = (await this.loadBranches()).filter((branch) => branchIds.includes(branch.id))
-    const { data: items, error } = await db
-      .from('inventory_items')
-      .select('*')
-      .eq('is_active', true)
-      .limit(2000)
-    if (error) throw new Error(error.message)
-    const { data: movements } = await db.from('stock_movements').select('*').limit(20000)
-    const totals = new Map<string, number>()
-    for (const movement of (movements ?? []) as Row[]) {
-      const key = text(movement.inventory_item_id)
-      totals.set(key, (totals.get(key) ?? 0) + num(movement.quantity_delta))
-    }
-    return branches.flatMap((branch) =>
-      ((items ?? []) as Row[]).map((item) => ({
-        id: `${branch.id}-${text(item.id)}`,
-        branchId: branch.id,
-        branchName: branch.name,
-        currency: branch.currency,
-        name: text(item.name),
-        quantity: totals.get(text(item.id)) ?? 0,
-        unit: text(item.base_unit),
-        reorderLevel: num(item.reorder_level)
-      }))
-    )
+    // مفيش جداول مخزون في مخطط لوحة المالك لحد دلوقتي
+    if (!branchIds.length) return []
+    return []
   }
 }

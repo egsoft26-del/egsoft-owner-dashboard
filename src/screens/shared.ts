@@ -20,4 +20,5 @@ export interface ScreenProps {
   ops: BranchOps[]
   inventory: InventoryRow[]
   loading: boolean
+  hasOrderRows: boolean
 }

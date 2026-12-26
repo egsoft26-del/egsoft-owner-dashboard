@@ -12,6 +12,7 @@ interface MoreProps extends ScreenProps {
   sourceLabel: string
   sourceNote: string
   branches: Branch[]
+  onSignOut?: () => void
 }
 
 export function MoreScreen(props: MoreProps) {
@@ -72,6 +73,17 @@ export function MoreScreen(props: MoreProps) {
           الفروع جاية من البيانات نفسها، فأي فرع جديد يضاف في المصدر يظهر هنا من غير أي تعديل في الموقع.
         </p>
       </Card>
+
+      {props.onSignOut ? (
+        <Card>
+          <MoreRow
+            icon={<AlertIcon size={16} />}
+            label="تسجيل الخروج"
+            value="إنهاء الجلسة على الجهاز ده"
+            onClick={props.onSignOut}
+          />
+        </Card>
+      ) : null}
 
       <Card>
         <CardHead title="مصدر البيانات" tag={props.sourceLabel} />

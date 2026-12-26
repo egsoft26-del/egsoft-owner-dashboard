@@ -15,7 +15,8 @@ export const mockSource: DashboardSource = {
   meta: {
     label: 'بيانات تجريبية',
     isDemo: true,
-    note: 'كل الأرقام هنا تجريبية ومولّدة محليًا، مفيش اتصال بقاعدة بيانات.'
+    note: 'كل الأرقام هنا تجريبية ومولّدة محليًا، مفيش اتصال بقاعدة بيانات.',
+    hasOrderRows: true
   },
 
   async loadBranches() {

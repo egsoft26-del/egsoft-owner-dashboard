@@ -144,6 +144,8 @@ export interface SourceMeta {
   label: string
   isDemo: boolean
   note: string
+  /** هل المصدر بيرجّع صف لكل طلب؟ لو لأ، قايمة الطلبات بتختفي من شاشة المبيعات. */
+  hasOrderRows: boolean
 }
 
 /**

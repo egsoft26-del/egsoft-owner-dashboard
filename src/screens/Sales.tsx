@@ -29,7 +29,7 @@ export function SalesScreen(props: ScreenProps) {
         <RankedCard items={items} currency={currency} limit={6} tag={`${formatAmount(totals.orders)} طلب`} />
         <div className="col">
           <PaymentCard payments={payments} currency={currency} />
-          <OrdersCard orders={orders.slice(0, 8)} currency={currency} />
+          {props.hasOrderRows ? <OrdersCard orders={orders.slice(0, 8)} currency={currency} /> : null}
         </div>
       </div>
     </div>

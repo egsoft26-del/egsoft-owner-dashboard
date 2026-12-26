@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { dataSource } from '../data'
@@ -9,150 +9,234 @@ import { dataSource } from '../data'
  */
 export default function LoginGate({ children }: { children: ReactNode }) {
   if (dataSource.meta.isDemo) return <>{children}</>
-  return <OwnerGate>{children}</OwnerGate>
+  return <SupabaseGate>{children}</SupabaseGate>
 }
 
-function OwnerGate({ children }: { children: ReactNode }) {
+type ShopState = undefined | null | { id: string; name: string }
+
+function SupabaseGate({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
-  const [authLoading, setAuthLoading] = useState(true)
-  const [isOwner, setIsOwner] = useState(false)
-  const [profileLoading, setProfileLoading] = useState(false)
-  const [users, setUsers] = useState<{ username: string; display_name: string }[]>([])
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [checking, setChecking] = useState(true)
+  const [shop, setShop] = useState<ShopState>(undefined)
   const [error, setError] = useState('')
 
   useEffect(() => {
     if (!supabase) {
-      setAuthLoading(false)
+      setChecking(false)
       return
     }
     void supabase.auth.getSession().then(({ data }) => {
       setSession(data.session)
-      setAuthLoading(false)
+      setChecking(false)
     })
     const { data } = supabase.auth.onAuthStateChange((_event, next) => {
       setSession(next)
-      setAuthLoading(false)
-      if (!next) setIsOwner(false)
+      setChecking(false)
+      if (!next) setShop(undefined)
     })
     return () => data.subscription.unsubscribe()
   }, [])
 
-  useEffect(() => {
-    if (!supabase || !session) {
-      setIsOwner(false)
+  const loadShop = useCallback(async () => {
+    if (!supabase || !session) return
+    setShop(undefined)
+    const { data, error: shopError } = await supabase.from('shops').select('id,name').limit(1).maybeSingle()
+    if (shopError) {
+      setError(shopError.message)
+      setShop(null)
       return
     }
-    let alive = true
-    setProfileLoading(true)
-    void supabase
-      .from('app_users')
-      .select('is_owner,is_active')
-      .eq('id', session.user.id)
-      .maybeSingle()
-      .then(({ data: profile, error: profileError }) => {
-        if (!alive) return
-        if (profileError || !profile?.is_active || !profile?.is_owner) {
-          setError(profileError ? 'تعذر التحقق من الحساب.' : 'لوحة المالك متاحة لحساب Owner مفعّل فقط.')
-          setIsOwner(false)
-          setProfileLoading(false)
-          void supabase?.auth.signOut()
-          return
-        }
-        setIsOwner(true)
-        setProfileLoading(false)
-      })
-    return () => {
-      alive = false
-    }
-  }, [session?.user.id])
+    setShop(data ? { id: String(data.id), name: String(data.name) } : null)
+  }, [session])
 
   useEffect(() => {
-    if (session || !supabase) return
-    let alive = true
-    void supabase.functions
-      .invoke('login-users')
-      .then(({ data, error: invokeError }) => {
-        if (!alive) return
-        if (invokeError) {
-          setError('تعذر تحميل قائمة المستخدمين من النظام.')
-          return
-        }
-        const list = Array.isArray(data?.users) ? data.users : []
-        setUsers(list)
-        if (list.length) setUsername(list[0].username)
-      })
-    return () => {
-      alive = false
-    }
-  }, [session])
+    void loadShop()
+  }, [loadShop])
+
+  if (!isSupabaseConfigured) {
+    return (
+      <div className="login-wrap">
+        <div className="login-card">
+          <h1>الإعدادات ناقصة</h1>
+          <p className="muted">ضيف VITE_SUPABASE_URL و VITE_SUPABASE_PUBLISHABLE_KEY في ملف .env وبعدها اعمل build.</p>
+        </div>
+      </div>
+    )
+  }
+  if (checking) return <div className="login-wrap">جارٍ التحقق من الجلسة…</div>
+  if (!session) return <AuthForm />
+  if (shop === undefined) return <div className="login-wrap">جارٍ تحميل المتجر…</div>
+  if (shop === null) return <Onboarding onDone={loadShop} />
+  if (error) return <div className="login-wrap">{error}</div>
+  return <>{children}</>
+}
+
+function AuthForm() {
+  const [mode, setMode] = useState<'in' | 'up'>('in')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [info, setInfo] = useState('')
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (!supabase || !username || !password) return
+    if (!supabase) return
     setBusy(true)
     setError('')
-    const normalized = username.trim().toLowerCase()
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalized))
-    const hash = Array.from(new Uint8Array(digest))
-      .map((byte) => byte.toString(16).padStart(2, '0'))
-      .join('')
-      .slice(0, 40)
-    const { error: authError } = await supabase.auth.signInWithPassword({
-      email: `u-${hash}@users.egsoft.local`,
-      password
-    })
-    if (authError) {
-      setError(authError.message === 'Invalid login credentials' ? 'كلمة المرور غير صحيحة.' : authError.message)
+    setInfo('')
+    if (mode === 'in') {
+      const { error: authError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password
+      })
+      if (authError) {
+        setError(
+          authError.message === 'Invalid login credentials'
+            ? 'الإيميل أو كلمة السر غلط.'
+            : authError.message
+        )
+      }
+    } else {
+      const { data, error: authError } = await supabase.auth.signUp({ email: email.trim(), password })
+      if (authError) setError(authError.message)
+      else if (!data.session) setInfo('بعتنا لينك تأكيد على الإيميل. افتحه، وبعدها سجّل دخول من هنا.')
+      else setInfo('الحساب اتعمل.')
     }
     setBusy(false)
   }
-
-  if (authLoading || profileLoading) {
-    return <div className="login-wrap">جارٍ التحقق من صلاحية حساب المالك…</div>
-  }
-  if (session && isOwner) return <>{children}</>
 
   return (
     <div className="login-wrap">
       <form className="login-card" onSubmit={submit}>
         <span className="eyebrow">EGSOFT · OWNER</span>
         <h1>لوحة تحكم المالك</h1>
-        <p className="muted">تابع فروعك وأيام التشغيل من مكان واحد.</p>
-        {!isSupabaseConfigured ? (
-          <div className="notice warn">أضف رابط Supabase والمفتاح العام في ملف .env أولاً.</div>
-        ) : null}
+        <p className="muted">
+          {mode === 'in' ? 'سجّل دخول بحساب المالك.' : 'اعمل حساب المالك على نفس الإيميل اللي هتستخدمه.'}
+        </p>
         <label className="field">
-          اسم المستخدم
-          <select value={username} onChange={(event) => setUsername(event.target.value)} disabled={!users.length}>
-            {users.length ? (
-              users.map((user) => (
-                <option key={user.username} value={user.username}>
-                  {user.display_name}
-                </option>
-              ))
-            ) : (
-              <option>جارٍ تحميل الحسابات…</option>
-            )}
-          </select>
+          الإيميل
+          <input
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            autoComplete="email"
+            required
+          />
         </label>
         <label className="field">
-          كلمة المرور
+          كلمة السر
           <input
             type="password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            autoComplete="current-password"
+            autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
+            minLength={8}
             required
           />
         </label>
         {error ? <div className="notice warn">{error}</div> : null}
-        <button className="primary-btn" type="submit" disabled={busy || !username || !password}>
-          {busy ? 'جارٍ تسجيل الدخول…' : 'تسجيل الدخول'}
+        {info ? <div className="notice info">{info}</div> : null}
+        <button className="primary-btn" type="submit" disabled={busy || !email || !password}>
+          {busy ? 'لحظة…' : mode === 'in' ? 'تسجيل الدخول' : 'إنشاء الحساب'}
         </button>
-        <small className="muted">الدخول متاح لحسابات المالك المفعّلة فقط.</small>
+        <button
+          type="button"
+          className="linkbtn"
+          onClick={() => {
+            setMode(mode === 'in' ? 'up' : 'in')
+            setError('')
+            setInfo('')
+          }}
+        >
+          {mode === 'in' ? 'مفيش حساب؟ اعمل حساب جديد' : 'عندك حساب؟ سجّل دخول'}
+        </button>
+      </form>
+    </div>
+  )
+}
+
+function Onboarding({ onDone }: { onDone: () => void }) {
+  const [shopName, setShopName] = useState('')
+  const [branchName, setBranchName] = useState('')
+  const [currency, setCurrency] = useState('EGP')
+  const [timezone, setTimezone] = useState('Africa/Cairo')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [ingestKey, setIngestKey] = useState<string | null>(null)
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!supabase) return
+    setBusy(true)
+    setError('')
+    const { data, error: rpcError } = await supabase.rpc('create_shop_with_branch', {
+      p_shop_name: shopName.trim(),
+      p_branch_name: branchName.trim(),
+      p_branch_code: null,
+      p_currency: currency,
+      p_timezone: timezone
+    })
+    if (rpcError) {
+      setError(rpcError.message)
+      setBusy(false)
+      return
+    }
+    const result = data as { ingest_key?: string } | null
+    setIngestKey(result?.ingest_key ?? null)
+    setBusy(false)
+  }
+
+  if (ingestKey) {
+    return (
+      <div className="login-wrap">
+        <div className="login-card">
+          <span className="eyebrow">EGSOFT · OWNER</span>
+          <h1>المتجر جاهز</h1>
+          <p className="muted">
+            دي كلمة سر رفع البيانات بتاعة أول فرع. حطها في إعدادات تطبيق الفرع عشان يبدأ يرفع ملخص كل ساعة.
+          </p>
+          <code className="keybox">{ingestKey}</code>
+          <button className="primary-btn" type="button" onClick={onDone}>
+            افتح اللوحة
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="login-wrap">
+      <form className="login-card" onSubmit={submit}>
+        <span className="eyebrow">EGSOFT · OWNER</span>
+        <h1>خطوة واحدة قبل ما تبدأ</h1>
+        <p className="muted">اسم المتجر واسم أول فرع، وبعدها تقدر تضيف فروع تانية من جوه اللوحة.</p>
+        <label className="field">
+          اسم المتجر
+          <input value={shopName} onChange={(event) => setShopName(event.target.value)} required />
+        </label>
+        <label className="field">
+          اسم أول فرع
+          <input value={branchName} onChange={(event) => setBranchName(event.target.value)} required />
+        </label>
+        <label className="field">
+          عملة الفرع
+          <select value={currency} onChange={(event) => setCurrency(event.target.value)}>
+            <option value="EGP">جنيه مصري (ج.م)</option>
+            <option value="SAR">ريال سعودي (ر.س)</option>
+          </select>
+        </label>
+        <label className="field">
+          توقيت الفرع
+          <select value={timezone} onChange={(event) => setTimezone(event.target.value)}>
+            <option value="Africa/Cairo">Africa/Cairo</option>
+            <option value="Asia/Riyadh">Asia/Riyadh</option>
+          </select>
+        </label>
+        {error ? <div className="notice warn">{error}</div> : null}
+        <button className="primary-btn" type="submit" disabled={busy || !shopName || !branchName}>
+          {busy ? 'لحظة…' : 'إنشاء المتجر'}
+        </button>
       </form>
     </div>
   )
