@@ -2261,3 +2261,288 @@ input[type='time'] {
     margin: 12mm;
   }
 }
+
+/* ------------------------------ صفحة الطلب ------------------------------ */
+.ord-shell {
+  padding-bottom: 84px;
+}
+
+.ord-vars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  align-items: center;
+}
+
+.ord-var,
+.ord-add {
+  border: 1px solid #d9e6dc;
+  background: #f2f8f3;
+  color: #0f7a4f;
+  border-radius: 20px;
+  padding: 5px 11px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ord-var:disabled {
+  border-color: #ece7dd;
+  background: #f7f4ee;
+  color: #b3aa9e;
+  cursor: not-allowed;
+}
+
+.ord-incart {
+  font-size: 11.5px;
+  color: #8a8073;
+  font-weight: 600;
+}
+
+.ord-qty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.ord-qty button {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid #e2dbcf;
+  background: #fff;
+  font-size: 16px;
+  line-height: 1;
+  color: #2b3138;
+  cursor: pointer;
+}
+
+.ord-qty span {
+  font-weight: 700;
+  font-size: 13.5px;
+  min-width: 16px;
+  text-align: center;
+}
+
+.ord-unit {
+  font-size: 11.5px;
+  color: #9a9186;
+  font-weight: 400 !important;
+}
+
+.ord-note textarea {
+  width: 100%;
+  border: 1px solid #e2dbcf;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 13.5px;
+  resize: vertical;
+  margin-top: 6px;
+  background: #fff;
+  color: #1f2328;
+}
+
+.ord-sum {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 12px 0 6px;
+  font-size: 14px;
+  color: #4a4238;
+  border-top: 1px solid #f2ece1;
+  margin-top: 6px;
+}
+
+.ord-sum b {
+  font-size: 18px;
+  color: #0f7a4f;
+}
+
+.mi-var {
+  font-weight: 500;
+  color: #7a7166;
+  font-size: 12.5px;
+}
+
+.ord-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, #faf7f2 60%, rgba(250, 247, 242, 0));
+  z-index: 5;
+}
+
+.ord-bar-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 0;
+  border-radius: 14px;
+  padding: 13px 16px;
+  background: #0f7a4f;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.ord-bar-btn b {
+  font-size: 15px;
+}
+
+.ord-state {
+  background: #fff;
+  border: 1px solid #eee6d9;
+  border-radius: 16px;
+  padding: 26px 18px;
+  margin-top: 18px;
+  text-align: center;
+}
+
+.ord-badge {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 800;
+  border-radius: 20px;
+  padding: 3px 12px;
+  margin-bottom: 10px;
+}
+
+.ord-badge.wait {
+  background: #fdf1e2;
+  border: 1px solid #f2dfc4;
+  color: #9a6b3f;
+}
+
+.ord-badge.ok {
+  background: #eaf6ee;
+  border: 1px solid #cfe8d8;
+  color: #0f7a4f;
+}
+
+.ord-badge.no {
+  background: #fbeeee;
+  border: 1px solid #f0d3d3;
+  color: #a33;
+}
+
+.ord-title {
+  margin: 0 0 6px;
+  font-size: 19px;
+  font-weight: 800;
+  color: #171a1e;
+}
+
+.ord-sub {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #7a7166;
+}
+
+.ord-total {
+  margin: 10px 0 14px;
+  font-size: 20px;
+  font-weight: 800;
+  color: #0f7a4f;
+}
+
+.ord-no {
+  margin: 8px 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #171a1e;
+  letter-spacing: 0.5px;
+}
+
+/* --------------------------- ترابيزات المالك --------------------------- */
+.tbl-branch {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #8b93a3;
+  margin: 12px 0 6px;
+}
+
+.widebtn {
+  width: 100%;
+  margin: 4px 0 10px;
+}
+
+.tbl-branch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ورقة ترابيزات: تلاتة في العرض */
+.pg-page {
+  page-break-after: always;
+}
+
+.pg-page:last-child {
+  page-break-after: auto;
+}
+
+.pg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5mm 4mm;
+}
+
+.pg-cell {
+  text-align: center;
+  page-break-inside: avoid;
+}
+
+.pg-label {
+  font-size: 14px;
+  font-weight: 800;
+  margin-bottom: 1.5mm;
+}
+
+.pg-qr {
+  display: flex;
+  justify-content: center;
+}
+
+.pg-line {
+  font-size: 9.5px;
+  color: #333;
+  margin-top: 1mm;
+}
+
+.pg-branch {
+  font-size: 8px;
+  color: #777;
+  margin-top: 0.5mm;
+}
+
+/* صفحة الطلب: الأزرار تحت بعضها بعرض كامل، مش جنب بعض */
+.menu-cat .primary-btn {
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px 14px;
+  font-size: 14px;
+}
+
+.menu-cat .linkbtn {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  text-align: center;
+}
+
+.ord-note {
+  display: block;
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: #7a7166;
+}

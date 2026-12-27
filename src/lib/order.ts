@@ -1,0 +1,161 @@
+import { supabase } from './supabase'
+
+/** صنف في صفحة الطلب: فيه أرقام الصنف والحجم عشان السيرفر يتحقق منهم */
+export interface OrderItem {
+  id: string
+  name: string
+  description: string | null
+  price: number
+  available: boolean
+  image_url: string | null
+  variants: { id: string; name: string; price: number; available: boolean }[]
+}
+
+export interface OrderCategory {
+  name: string
+  description: string | null
+  available: boolean
+  items: OrderItem[]
+}
+
+export interface TableInfo {
+  ok: boolean
+  shop_name?: string
+  branch_name?: string
+  currency?: string
+  note?: string | null
+  updated_at?: string
+  table_label?: string
+  table_token?: string
+  table_url?: string
+  ttl_seconds?: number
+  categories?: OrderCategory[]
+  error?: string
+}
+
+export interface CartLine {
+  key: string
+  item_id: string
+  variant_id: string | null
+  name: string
+  variant_name: string | null
+  price: number
+  qty: number
+}
+
+export type OrderState = 'pending' | 'accepted' | 'refused' | 'expired'
+
+export interface OrderResult {
+  ok: boolean
+  order_id?: string
+  client_key?: string
+  total?: number
+  currency?: string
+  expires_at?: string
+  table_label?: string
+  error?: string
+  price_changed?: boolean
+}
+
+export interface OrderStatus {
+  ok: boolean
+  status?: OrderState
+  total?: number
+  currency?: string
+  app_order_no?: string | null
+  refuse_reason?: string | null
+  created_at?: string
+  expires_at?: string
+  decided_at?: string | null
+  error?: string
+}
+
+export function tableTokenFromHash(): string {
+  const match = window.location.hash.match(/^#\/t\/([a-z0-9]+)/i)
+  return match ? match[1].toLowerCase() : ''
+}
+
+export async function loadTable(token: string): Promise<TableInfo> {
+  if (!supabase) return { ok: false, error: 'الصفحة مش متاحة دلوقتي.' }
+  const { data, error } = await supabase.rpc('public_table', { p_token: token })
+  if (error) return { ok: false, error: 'الصفحة مش متاحة دلوقتي.' }
+  return (data ?? { ok: false }) as TableInfo
+}
+
+export async function submitOrder(
+  token: string,
+  lines: CartLine[],
+  note: string,
+  expectedTotal: number
+): Promise<OrderResult> {
+  if (!supabase) return { ok: false, error: 'الصفحة مش متاحة دلوقتي.' }
+  const items = lines.map((line) => ({
+    item_id: line.item_id,
+    variant_id: line.variant_id,
+    qty: line.qty
+  }))
+  const { data, error } = await supabase.rpc('submit_table_order', {
+    p_token: token,
+    p_items: items,
+    p_note: note.trim() ? note.trim() : null,
+    p_expected_total: expectedTotal
+  })
+  if (error) return { ok: false, error: 'الطلب مابعتش. جرّب تاني.' }
+  return (data ?? { ok: false }) as OrderResult
+}
+
+export async function orderStatus(orderId: string, clientKey: string): Promise<OrderStatus> {
+  if (!supabase) return { ok: false }
+  const { data, error } = await supabase.rpc('table_order_status', {
+    p_order_id: orderId,
+    p_client_key: clientKey
+  })
+  if (error) return { ok: false }
+  return (data ?? { ok: false }) as OrderStatus
+}
+
+/* ------------------------------ المالك ------------------------------ */
+
+export interface DiningTableRow {
+  id: string
+  branch_id: string
+  branch_name: string
+  label: string
+  qr_token: string
+  is_active: boolean
+  table_url: string
+}
+
+export async function listTables(): Promise<{ rows: DiningTableRow[]; error?: string }> {
+  if (!supabase) return { rows: [], error: 'مفيش اتصال بقاعدة البيانات.' }
+  const { data, error } = await supabase.rpc('list_dining_tables')
+  if (error) return { rows: [], error: error.message }
+  return { rows: Array.isArray(data) ? (data as DiningTableRow[]) : [] }
+}
+
+export async function createTable(
+  branchId: string,
+  label: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase) return { ok: false, error: 'مفيش اتصال بقاعدة البيانات.' }
+  const { data, error } = await supabase.rpc('create_dining_table', { p_branch_id: branchId, p_label: label })
+  if (error) return { ok: false, error: error.message }
+  const result = data as { ok?: boolean } | null
+  return { ok: Boolean(result?.ok) }
+}
+
+export async function regenerateTableToken(id: string): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase) return { ok: false, error: 'مفيش اتصال بقاعدة البيانات.' }
+  const { data, error } = await supabase.rpc('regenerate_table_token', { p_table_id: id })
+  if (error) return { ok: false, error: error.message }
+  const result = data as { ok?: boolean } | null
+  return { ok: Boolean(result?.ok) }
+}
+
+export async function setTableActive(id: string, active: boolean): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase) return { ok: false, error: 'مفيش اتصال بقاعدة البيانات.' }
+  const { data, error } = await supabase.rpc('set_dining_table_active', { p_table_id: id, p_active: active })
+  if (error) return { ok: false, error: error.message }
+  const result = data as { ok?: boolean } | null
+  return { ok: Boolean(result?.ok) }
+}

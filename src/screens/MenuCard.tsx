@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import { Card, CardHead, Empty } from '../components/ui'
+import { PrintSheet } from '../components/PrintSheet'
 import { listBranchMenus, regenerateMenuSlug, type BranchMenuRow } from '../lib/menu'
 
 const when = (iso: string | null) =>
@@ -165,23 +166,12 @@ export function MenuCard() {
         <Empty text="لسه مفيش فروع على حسابك." />
       )}
 
-      {printing ? createPortal(<MenuPrintSheet row={printing} />, document.body) : null}
+      {printing
+        ? createPortal(
+            <PrintSheet title={printing.name} value={printing.menu_url} line="امسح الكود تشوف المنيو" />,
+            document.body
+          )
+        : null}
     </Card>
-  )
-}
-
-/** ورقة QR للطربيزة: صفحة واحدة، الكود كبير، واسم الفرع فوقه. */
-export function MenuPrintSheet({ row }: { row: BranchMenuRow }) {
-  return (
-    <div className="printarea">
-      <div className="prints">
-        <div className="print-name">{row.name}</div>
-        <div className="print-qr">
-          <QRCodeSVG value={row.menu_url} size={520} level="M" marginSize={2} />
-        </div>
-        <div className="print-line">امسح الكود تشوف المنيو</div>
-        <div className="print-url">{row.menu_url}</div>
-      </div>
-    </div>
   )
 }

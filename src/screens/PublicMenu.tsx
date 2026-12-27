@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { loadMenu, menuVersion, money, slugFromHash, type PublicMenu } from '../lib/menu'
+import { loadMenu, menuRevision, money, slugFromHash, type PublicMenu } from '../lib/menu'
 
 /**
  * منيو الزائر: صفحة عامة، من غير تسجيل دخول، وبتقرا من دالة واحدة بالمفتاح اللطيف.
@@ -10,7 +10,7 @@ export function PublicMenuScreen() {
   const [menu, setMenu] = useState<PublicMenu | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
-  const versionRef = useRef<number | null>(null)
+  const revisionRef = useRef<number | null>(null)
 
   useEffect(() => {
     const onHash = () => setSlug(slugFromHash())
@@ -34,7 +34,7 @@ export function PublicMenuScreen() {
         setMenu(null)
         return
       }
-      versionRef.current = result.version ?? null
+      revisionRef.current = result.revision ?? null
       setMenu(result)
     })
     return () => {
@@ -49,16 +49,16 @@ export function PublicMenuScreen() {
 
     const check = async () => {
       if (stopped || document.visibilityState !== 'visible') return
-      const version = await menuVersion(slug)
-      if (stopped || version === null) return
-      if (versionRef.current !== null && version !== versionRef.current) {
+      const revision = await menuRevision(slug)
+      if (stopped || revision === null) return
+      if (revisionRef.current !== null && revision !== revisionRef.current) {
         const fresh = await loadMenu(slug)
         if (!stopped && fresh.ok) {
-          versionRef.current = fresh.version ?? version
+          revisionRef.current = fresh.revision ?? revision
           setMenu(fresh)
         }
-      } else if (versionRef.current === null) {
-        versionRef.current = version
+      } else if (revisionRef.current === null) {
+        revisionRef.current = revision
       }
     }
 

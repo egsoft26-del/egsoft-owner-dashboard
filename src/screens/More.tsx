@@ -7,6 +7,7 @@ import { readBranchSession } from '../lib/branchSession'
 import { createBranch, listInstallRows, reissueInstallCode, type InstallRow } from '../lib/install'
 import { AlertIcon, BagIcon, BoxIcon, WalletIcon } from '../components/icons'
 import { MenuCard } from './MenuCard'
+import { TablesCard } from './TablesCard'
 import type { Branch } from '../data/types'
 import type { Route } from '../components/ui'
 import type { ScreenProps } from './shared'
@@ -114,6 +115,8 @@ export function MoreScreen(props: MoreProps) {
       ) : null}
 
       {!props.isDemo && !readBranchSession() ? <MenuCard /> : null}
+
+      {!props.isDemo && !readBranchSession() ? <TablesCard branches={props.branches} /> : null}
 
       {!props.isDemo && !readBranchSession() ? <InstallCodesCard onChanged={props.onBranchAdded} /> : null}
 

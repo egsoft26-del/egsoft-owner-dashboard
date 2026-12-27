@@ -19,7 +19,7 @@ export interface PublicMenuCategory {
 
 export interface PublicMenu {
   ok: boolean
-  version?: number
+  revision?: number
   updated_at?: string
   currency?: string
   note?: string | null
@@ -41,12 +41,12 @@ export async function loadMenu(slug: string): Promise<PublicMenu> {
   return (data ?? { ok: false }) as PublicMenu
 }
 
-export async function menuVersion(slug: string): Promise<number | null> {
+export async function menuRevision(slug: string): Promise<number | null> {
   if (!supabase) return null
-  const { data, error } = await supabase.rpc('public_menu_version', { p_slug: slug })
+  const { data, error } = await supabase.rpc('public_menu_revision', { p_slug: slug })
   if (error) return null
-  const result = data as { ok?: boolean; version?: number } | null
-  return result?.ok && typeof result.version === 'number' ? result.version : null
+  const result = data as { ok?: boolean; revision?: number } | null
+  return result?.ok && typeof result.revision === 'number' ? result.revision : null
 }
 
 export function money(amount: number, currency: string): string {
@@ -65,7 +65,7 @@ export interface BranchMenuRow {
   name: string
   menu_slug: string | null
   menu_url: string
-  version: number
+  revision: number
   is_published: boolean
   updated_at: string | null
   items_count: number
