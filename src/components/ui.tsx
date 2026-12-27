@@ -257,13 +257,16 @@ export function TopItemsCard({
   note = 'بالعدد: عدد المرات اللي الصنف اتباع فيها في اليوم المختار. الأصناف اللي اتباعت في أكتر من ساعة بتتجمع مع بعض.',
   tag
 }: {
-  items: { name: string; quantity: number }[]
+  items: { name: string; quantity: number; category?: string }[]
   limit?: number
   title?: string
   note?: string
   tag?: ReactNode
 }) {
   const list = typeof limit === 'number' ? items.slice(0, limit) : items
+  // الاسم المتكرر جوه القايمة بيتكتب تحته التصنيف، عشان يبان إنه صنفين مش صنف مكرر
+  const nameCount = new Map<string, number>()
+  for (const item of list) nameCount.set(item.name, (nameCount.get(item.name) ?? 0) + 1)
   return (
     <Card>
       <CardHead title={title} tag={tag} />
@@ -274,7 +277,12 @@ export function TopItemsCard({
             {list.map((item, index) => (
               <div className="topitem" key={`${item.name}-${index}`}>
                 <span className="rank">{index + 1}</span>
-                <span className="nm">{item.name}</span>
+                <span className="nm">
+                  <span className="nm-t">{item.name}</span>
+                  {(nameCount.get(item.name) ?? 0) > 1 && item.category ? (
+                    <span className="cat">{item.category}</span>
+                  ) : null}
+                </span>
                 <span className="qty">
                   <b>{formatAmount(item.quantity)}</b>
                   <small>مرة</small>
