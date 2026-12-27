@@ -478,6 +478,7 @@ export function buildBranchDay(config: MockBranchConfig, date: string, today: st
     date,
     sales,
     collected,
+    deliveryCommission: Math.round(sales * 0.018),
     orders: paid.length,
     cancelledOrders: cancelled.length,
     cancelledAmount: cancelled.reduce((sum, order) => sum + order.total, 0),

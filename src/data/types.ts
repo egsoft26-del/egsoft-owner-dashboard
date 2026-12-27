@@ -85,6 +85,8 @@ export interface BranchDay {
   sales: number
   /** المحصّل: اللي اتقبض فعلًا (كاش + فيزا + محفظة). null = التطبيق لسه بيبعتش الرقم ده */
   collected: number | null
+  /** عمولة الدليفري على نفس الطلبات. null = مش مبعوتة */
+  deliveryCommission: number | null
   orders: number
   cancelledOrders: number
   cancelledAmount: number

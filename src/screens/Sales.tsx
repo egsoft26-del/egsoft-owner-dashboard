@@ -21,6 +21,7 @@ export function SalesScreen(props: ScreenProps) {
         label={isToday ? 'مبيعات اليوم' : 'مبيعات اليوم المختار'}
         billed={totals.sales}
         collected={totals.collected}
+        commission={totals.deliveryCommission}
         currency={currency}
         delta={null}
         foot={`${formatAmount(totals.orders)} طلب · متوسط ${formatMoney(totals.averageOrder, currency, true)}`}

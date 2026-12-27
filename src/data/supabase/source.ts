@@ -33,9 +33,12 @@ const num = (value: unknown): number => {
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
 
-// اسم حقل «المحصّل» في payload هييجي من التطبيق. لحد ما يوصل بنسيبه null
-// والموقع بيعرض المسجّل بس مع تنبيه صريح — مفيش تخمين لاسم الحقل.
-const COLLECTED_PAYLOAD_FIELD: string | null = null
+// أسماء الحقول زي ما التطبيق بيبعتها:
+//   billed_total             = المسجّل (نفس sales_total، مش بيتجمعوا مع بعض)
+//   collected_total          = المحصّل
+//   delivery_commissions_total = عمولة الدليفري على نفس الطلبات (اختياري)
+const COLLECTED_PAYLOAD_FIELD: string | null = 'collected_total'
+const COMMISSION_PAYLOAD_FIELD: string | null = 'delivery_commissions_total'
 
 const numOrNull = (value: unknown): number | null => {
   if (value === null || value === undefined || value === '') return null
@@ -43,13 +46,13 @@ const numOrNull = (value: unknown): number | null => {
   return Number.isFinite(parsed) ? parsed : null
 }
 
-/** مجموع المحصّل من صفوف اليوم. null لو الحقل مش معروف أو ناقص في أي صف. */
-function collectedFrom(rows: Row[]): number | null {
-  if (!COLLECTED_PAYLOAD_FIELD) return null
+/** مجموع حقل من payload صفوف اليوم. null لو الحقل مش معروف أو ناقص في أي صف. */
+function payloadTotal(rows: Row[], field: string | null): number | null {
+  if (!field) return null
   let total = 0
   for (const row of rows) {
     const payload = (row.payload ?? {}) as Record<string, unknown>
-    const value = numOrNull(payload[COLLECTED_PAYLOAD_FIELD])
+    const value = numOrNull(payload[field])
     if (value === null) return null
     total += value
   }
@@ -214,7 +217,8 @@ function buildBranchDay(branch: Branch, date: string, rows: SummaryRow[], previo
     currency: branch.currency,
     date,
     sales,
-    collected: collectedFrom(rows),
+    collected: payloadTotal(rows, COLLECTED_PAYLOAD_FIELD),
+    deliveryCommission: payloadTotal(rows, COMMISSION_PAYLOAD_FIELD),
     orders,
     cancelledOrders: rows.reduce((sum, row) => sum + num(row.cancelled_orders), 0),
     cancelledAmount: rows.reduce((sum, row) => sum + num(row.cancelled_amount), 0),

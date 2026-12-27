@@ -100,6 +100,7 @@ export function SalesHero({
   label,
   billed,
   collected,
+  commission,
   currency,
   delta,
   foot
@@ -109,6 +110,8 @@ export function SalesHero({
   billed: number
   /** المحصّل: اللي اتقبض فعلًا. null = التطبيق لسه بيبعتش الرقم */
   collected: number | null
+  /** عمولة الدليفري على نفس الطلبات. null = مش مبعوتة */
+  commission?: number | null
   currency: CurrencyCode
   delta: number | null
   foot?: string
@@ -143,6 +146,12 @@ export function SalesHero({
           ? 'المحصّل = اللي اتقبض فعلًا (كاش وفيزا ومحفظة). المسجّل = كل الفواتير المسجلة، بما فيها اللي لسه مفتوحة.'
           : 'المحصّل لسه مش بيوصل من تطبيق الفرع، فالرقم اللي فوق هو المسجّل: كل الفواتير المسجلة، بما فيها اللي لسه مفتوحة.'}
       </p>
+      {commission !== null && commission !== undefined ? (
+        <p className="hero-note hero-net">
+          بعد عمولة الدليفري ({formatMoney(commission, currency)}):{' '}
+          <b>{formatMoney(billed - commission, currency)}</b> — الرقم ده هو اللي تطبيق الفرع بيعرضه.
+        </p>
+      ) : null}
       {foot ? <div className="foot">{foot}</div> : null}
     </div>
   )
@@ -341,6 +350,7 @@ export function PaymentCard({ payments, currency }: { payments: PaymentSplit[]; 
   return (
     <Card>
       <CardHead title="طرق الدفع" tag={`${payments.filter((payment) => payment.amount > 0).length} طرق`} />
+      <p className="muted small">مجموع المدفوعات ده هو المحصّل نفسه.</p>
       <div className="split">
         <div
           className="donut"

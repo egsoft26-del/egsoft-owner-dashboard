@@ -13,6 +13,8 @@ export interface DayTotals {
   sales: number
   /** المحصّل لمجموعة الفروع. null لو فرع واحد على الأقل لسه مش بيبعت الرقم */
   collected: number | null
+  /** عمولة الدليفري لمجموعة الفروع. null لو مش مبعوتة */
+  deliveryCommission: number | null
   orders: number
   cancelledOrders: number
   cancelledAmount: number
@@ -35,9 +37,15 @@ export function dayTotals(days: BranchDay[]): DayTotals {
     collectedValues.length && collectedValues.every((value) => value !== null)
       ? (collectedValues as number[]).reduce((sum, value) => sum + value, 0)
       : null
+  const commissionValues = days.map((day) => day.deliveryCommission)
+  const deliveryCommission =
+    commissionValues.length && commissionValues.every((value) => value !== null)
+      ? (commissionValues as number[]).reduce((sum, value) => sum + value, 0)
+      : null
   return {
     sales,
     collected,
+    deliveryCommission,
     orders,
     cancelledOrders: days.reduce((sum, day) => sum + day.cancelledOrders, 0),
     cancelledAmount: days.reduce((sum, day) => sum + day.cancelledAmount, 0),

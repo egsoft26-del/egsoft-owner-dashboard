@@ -538,6 +538,14 @@ input[type='time'] {
   color: #41c98e;
 }
 
+.hero-note.hero-net {
+  color: #b9c6d2;
+}
+
+.hero-note.hero-net b {
+  color: var(--text);
+}
+
 .hero-note {
   font-size: 11px;
   line-height: 1.65;

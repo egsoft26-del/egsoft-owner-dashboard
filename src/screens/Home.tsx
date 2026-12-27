@@ -22,6 +22,7 @@ export function HomeScreen(props: ScreenProps) {
         label={isToday ? 'مبيعات اليوم' : `مبيعات ${shortDayLabel(date)}`}
         billed={totals.sales}
         collected={totals.collected}
+        commission={totals.deliveryCommission}
         currency={currency}
         delta={delta}
         foot={
