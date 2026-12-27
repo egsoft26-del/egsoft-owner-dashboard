@@ -63,7 +63,8 @@ export interface OrderStatus {
   total?: number
   currency?: string
   app_order_no?: string | null
-  refuse_reason?: string | null
+  refuse_code?: string | null
+  refuse_note?: string | null
   created_at?: string
   expires_at?: string
   decided_at?: string | null

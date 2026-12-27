@@ -15,6 +15,20 @@ import {
 const STORE_PREFIX = 'egsoft-table-order:'
 const MAX_QTY = 20
 
+/**
+ * جمل الرفض الخمسة. النص ده هو اللي العميل بيشوفه، ومربوط بالكود اللي الكاشير
+ * بيبعته. مفيش أي نص حر من الكاشير بيوصل للعميل.
+ */
+const REFUSAL_TEXT: Record<string, string> = {
+  sold_out: 'الطلب ما اتقبلش: فيه صنف خلص دلوقتي. كلّم الكاشير لو تحب تطلب حاجة تانية.',
+  table_busy: 'الطلب ما اتقبلش: الطاولة عليها طلب مفتوح. كلّم الكاشير.',
+  closed: 'الطلب ما اتقبلش: المطعم مش بيستقبل طلبات دلوقتي.',
+  duplicate: 'الطلب ما اتقبلش: فيه طلب زي ده اتبعت بالفعل.',
+  other: 'الطلب ما اتقبلش. كلّم الكاشير.'
+}
+
+const refusalText = (code?: string | null) => REFUSAL_TEXT[code ?? ''] ?? REFUSAL_TEXT.other
+
 interface Sent {
   id: string
   key: string
@@ -44,6 +58,7 @@ export function OrderPage() {
   const [status, setStatus] = useState<OrderStatus | null>(null)
   const [now, setNow] = useState(Date.now())
   const resumed = useRef(false)
+  const expiryChecked = useRef(false)
 
   // فتح الصفحة: منيو + لو فيه طلب محفوظ من مرة قبل كده نكمّل متابعته
   useEffect(() => {
@@ -112,6 +127,21 @@ export function OrderPage() {
       window.clearTimeout(timer)
     }
   }, [sent, status?.status])
+
+  // لما الخمس دقايق تخلص: بنسأل مرة أخيرة، ولو لسه مستني بنقفلها expired عند العميل
+  useEffect(() => {
+    if (!sent || status?.status !== 'pending' || expiryChecked.current) return
+    const left = new Date(sent.expiresAt).getTime() - now
+    if (!Number.isFinite(left) || left > 0) return
+    expiryChecked.current = true
+    void orderStatus(sent.id, sent.key).then((result) => {
+      if (result.ok && result.status && result.status !== 'pending') {
+        setStatus(result)
+        return
+      }
+      setStatus({ ok: true, status: 'expired', total: sent.total })
+    })
+  }, [sent, now, status?.status])
 
   // لو الطلب خلص، بنمسح المحفوظ
   useEffect(() => {
@@ -291,7 +321,9 @@ export function OrderPage() {
                 <div className="ord-badge ok">تم التأكيد</div>
                 <h2 className="ord-title">تم تأكيد طلبك</h2>
                 <p className="ord-sub">المطبخ استلم الطلب.</p>
-                {status?.app_order_no ? <p className="ord-no">طلبك رقم {status.app_order_no}</p> : null}
+                {status?.app_order_no ? (
+                  <p className="ord-no">رقم الفاتورة عند الكاشير: {status.app_order_no}</p>
+                ) : null}
                 <p className="ord-total">{money(Number(status?.total ?? sent.total), currency)}</p>
                 <button type="button" className="primary-btn" onClick={startAgain}>
                   طلب جديد
@@ -303,8 +335,7 @@ export function OrderPage() {
               <>
                 <div className="ord-badge no">ما اتقبلش</div>
                 <h2 className="ord-title">الطلب ما اتقبلش</h2>
-                <p className="ord-sub">{status?.refuse_reason || 'الطلب ما اتقبلش.'}</p>
-                <p className="ord-sub">لو محتاج حاجة تانية، نده الويتر أو ابعت طلب جديد.</p>
+                <p className="ord-sub">{refusalText(status?.refuse_code)}</p>
                 <button type="button" className="primary-btn" onClick={startAgain}>
                   طلب جديد
                 </button>
@@ -313,9 +344,11 @@ export function OrderPage() {
 
             {state === 'expired' ? (
               <>
-                <div className="ord-badge no">محدش رد</div>
-                <h2 className="ord-title">محدش رد على الطلب</h2>
-                <p className="ord-sub">الطلب مبقاش شغال. تقدر تبعته تاني أو تنادي الويتر.</p>
+                <div className="ord-badge no">خلص وقته</div>
+                <h2 className="ord-title">الطلب خلص وقته</h2>
+                <p className="ord-sub">
+                  الطلب ما اتأكدش في الخمس دقايق، فبقى لاغي. كلّم الكاشير لو لسه عايزه، أو ابعته تاني.
+                </p>
                 <button
                   type="button"
                   className="primary-btn"
