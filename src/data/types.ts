@@ -12,6 +12,8 @@ export interface Branch {
   isOpen: boolean
   opensAt: string
   closesAt: string
+  /** آخر مرة تطبيق الفرع رفع بيانات (null = عمره ما رفع) */
+  lastSeenAt: string | null
 }
 
 export interface BusinessDay {
@@ -140,6 +142,13 @@ export interface InventoryRow {
   reorderLevel: number
 }
 
+export interface SyncRequestResult {
+  /** عدد الفروع اللي اتطلب منها ترفع */
+  requested: number
+  /** المصدر ده بيدعم طلب الرفع أصلًا؟ */
+  supported: boolean
+}
+
 export interface SourceMeta {
   label: string
   isDemo: boolean
@@ -161,4 +170,6 @@ export interface DashboardSource {
   loadTrend(branchIds: string[], endDate: string, days: number): Promise<TrendPoint[]>
   loadTodayOps(branchIds: string[]): Promise<BranchOps[]>
   loadInventory(branchIds: string[]): Promise<InventoryRow[]>
+  /** يطلب من تطبيقات الفروع ترفع حالًا. المصدر التجريبي مش بيدعمها. */
+  requestSync(branchIds: string[]): Promise<SyncRequestResult>
 }

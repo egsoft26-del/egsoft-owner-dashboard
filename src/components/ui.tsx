@@ -19,6 +19,8 @@ import {
   weekdayShort
 } from '../lib/format'
 import { sumSales } from '../lib/aggregate'
+import type { BranchHealth } from '../lib/health'
+import { durationLabel } from '../lib/format'
 import {
   AlertIcon,
   BellIcon,
@@ -529,13 +531,15 @@ export function Header({
   sub,
   alertCount,
   onAlerts,
-  onRefresh
+  onRefresh,
+  refreshing = false
 }: {
   title: string
   sub: string
   alertCount: number
   onAlerts: () => void
   onRefresh: () => void
+  refreshing?: boolean
 }) {
   return (
     <div className="head">
@@ -544,7 +548,7 @@ export function Header({
         <div className="sub">{sub}</div>
       </div>
       <div className="head-actions">
-        <button type="button" className="iconbtn" onClick={onRefresh} aria-label="تحديث">
+        <button type="button" className={`iconbtn ${refreshing ? 'busy' : ''}`} onClick={onRefresh} aria-label="تحديث" disabled={refreshing}>
           <RefreshIcon size={17} />
         </button>
         <button type="button" className="bell" onClick={onAlerts} aria-label={`التنبيهات، ${alertCount}`}>
@@ -635,5 +639,54 @@ export function MoreRow({
       </div>
       <ChevronRightIcon size={16} />
     </button>
+  )
+}
+
+
+/* ------------------------------ حالة رفع الفروع ------------------------------ */
+
+export function healthText(item: BranchHealth): string {
+  if (item.state === 'never') return 'لسه ما وصلش أي رفع من الفرع ده'
+  const time = item.lastSeenAt ? timeLabel(item.lastSeenAt) : ''
+  const since = durationLabel(item.minutes ?? 0)
+  if (item.state === 'stale') return `الجهاز ما رفعش من ${time} · بقاله ${since}`
+  return `متصل · آخر رفع ${time} · بقاله ${since}`
+}
+
+export function SyncBanner({ items }: { items: BranchHealth[] }) {
+  const problems = items.filter((item) => item.state !== 'live')
+  if (!problems.length) return null
+  return (
+    <div className="notice warn syncbanner" role="status">
+      {problems.map((item) => (
+        <div key={item.branchId}>
+          <b>{item.name}: </b>
+          {item.state === 'never'
+            ? 'لسه ما وصلش أي رفع. الجهاز ما اتربطش بالرفع لسه.'
+            : `ما رفعش بيانات من ${item.lastSeenAt ? timeLabel(item.lastSeenAt) : '—'} (بقاله ${durationLabel(
+                item.minutes ?? 0
+              )}). اللي على الموقع آخر حاجة وصلت بس.`}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function BranchStatusStrip({ items }: { items: BranchHealth[] }) {
+  if (!items.length) return null
+  const live = items.filter((item) => item.state === 'live').length
+  return (
+    <Card>
+      <CardHead title="حالة رفع البيانات" tag={`${live} من ${items.length} متصل`} />
+      {items.map((item) => (
+        <div className="hrow" key={item.branchId}>
+          <span className={`hdot ${item.state}`} aria-hidden="true" />
+          <div className="hit">
+            <b>{item.name}</b>
+            <span>{healthText(item)}</span>
+          </div>
+        </div>
+      ))}
+    </Card>
   )
 }

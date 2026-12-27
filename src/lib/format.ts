@@ -87,3 +87,14 @@ export function paymentLabel(method: string): string {
   if (method === 'wallet') return 'محفظة'
   return method
 }
+
+/** "5 دقائق" / "ساعتين و20 دقيقة" / "3 أيام" — للمدة اللي عدّت. */
+export function durationLabel(minutes: number): string {
+  if (!Number.isFinite(minutes) || minutes < 1) return 'أقل من دقيقة'
+  if (minutes < 60) return `${minutes} دقيقة`
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  if (hours < 24) return rest ? `${hours} ساعة و${rest} دقيقة` : `${hours} ساعة`
+  const days = Math.floor(hours / 24)
+  return days === 1 ? 'يوم' : `${days} أيام`
+}

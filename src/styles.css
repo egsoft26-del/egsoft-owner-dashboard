@@ -1135,6 +1135,72 @@ button {
   gap: 8px;
 }
 
+/* ------------------------------ حالة رفع الفروع ------------------------------ */
+
+.hrow {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 0;
+}
+
+.hrow + .hrow {
+  border-top: 1px solid var(--line-2);
+}
+
+.hdot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-top: 6px;
+  flex: 0 0 8px;
+  background: var(--green);
+}
+
+.hdot.stale {
+  background: var(--amber);
+  box-shadow: 0 0 0 3px rgba(227, 176, 75, 0.15);
+}
+
+.hdot.never {
+  background: var(--muted);
+}
+
+.hit {
+  flex: 1;
+  min-width: 0;
+}
+
+.hit b {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.hit span {
+  display: block;
+  font-size: 10.5px;
+  color: var(--dim);
+  margin-top: 2px;
+  line-height: 1.5;
+}
+
+.syncbanner {
+  margin-bottom: 10px;
+  line-height: 1.7;
+}
+
+.syncbanner b {
+  font-weight: 700;
+  color: #f0d9a8;
+}
+
+.iconbtn.busy {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* ------------------------------ الفروع في الملخص ------------------------------ */
 
 .branchrows {
@@ -1470,6 +1536,42 @@ button {
   padding: 4px 0;
   cursor: pointer;
   text-decoration: underline;
+}
+
+.rowline {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.inlineinput {
+  flex: 1;
+  min-width: 0;
+  background: var(--card-2);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 10px 12px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12.5px;
+}
+
+.secondarybtn {
+  background: var(--card-2);
+  border: 1px solid var(--line);
+  color: var(--text-2);
+  border-radius: 11px;
+  padding: 10px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.secondarybtn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .keybox {

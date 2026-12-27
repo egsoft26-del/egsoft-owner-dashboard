@@ -68,6 +68,10 @@ export const mockSource: DashboardSource = {
     )
   },
 
+  async requestSync() {
+    return { requested: 0, supported: false }
+  },
+
   async loadInventory(branchIds) {
     return MOCK_BRANCHES.filter((config) => branchIds.includes(config.id)).flatMap((config) =>
       buildInventory(config)

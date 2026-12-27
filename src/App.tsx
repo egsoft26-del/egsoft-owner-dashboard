@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { dataSource } from './data'
 import { supabase } from './lib/supabase'
+import { clearBranchSession, readBranchSession } from './lib/branchSession'
 import type { Branch, BranchDay, CurrencyCode } from './data/types'
 import { useDashboardData } from './hooks/useDashboardData'
 import { dayLabel, localDayKey, shortDayLabel } from './lib/format'
 import { buildAlerts } from './lib/alerts'
+import { healthFor } from './lib/health'
 import {
   BranchBar,
   DayNav,
+  SyncBanner,
   DaySheet,
   Header,
   TabBar,
@@ -56,6 +59,8 @@ export default function Dashboard() {
   const [currency, setCurrency] = useState<CurrencyCode | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [branches, setBranches] = useState<Branch[]>([])
+  const [syncBusy, setSyncBusy] = useState(false)
+  const [syncNote, setSyncNote] = useState<{ tone: 'info' | 'ok' | 'warn'; text: string } | null>(null)
 
   useEffect(() => {
     const onHash = () => setRoute(readRoute())
@@ -63,18 +68,17 @@ export default function Dashboard() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
-  useEffect(() => {
-    let alive = true
-    dataSource
-      .loadBranches()
-      .then((list) => {
-        if (alive) setBranches(list)
-      })
-      .catch(() => undefined)
-    return () => {
-      alive = false
+  const loadBranches = useCallback(async () => {
+    try {
+      setBranches(await dataSource.loadBranches())
+    } catch {
+      // الشاشة هتفضل على آخر حالة معروفة
     }
   }, [])
+
+  useEffect(() => {
+    void loadBranches()
+  }, [loadBranches])
 
   const navigate = useCallback((next: Route) => {
     window.location.hash = `#/${next}`
@@ -88,6 +92,60 @@ export default function Dashboard() {
   )
 
   const data = useDashboardData(selectedIds, date)
+
+  // حالة الرفع لكل الفروع المختارة، مش للعملة المعروضة بس
+  const health = useMemo(
+    () => healthFor(branches.filter((branch) => selectedIds.includes(branch.id))),
+    [branches, selectedIds]
+  )
+
+  const handleRefresh = useCallback(async () => {
+    if (syncBusy) return
+    setSyncBusy(true)
+    setSyncNote(null)
+    try {
+      const before = new Map(branches.map((branch) => [branch.id, branch.lastSeenAt ?? '']))
+      const result = await dataSource.requestSync(selectedIds)
+      if (!result.supported) {
+        data.reload()
+        setSyncNote({
+          tone: 'info',
+          text: dataSource.meta.isDemo
+            ? 'دي بيانات تجريبية، التحديث بيعيد قراءة نفس البيانات المحلية.'
+            : 'التحديث بيقرا آخر حاجة وصلت من الفرع.'
+        })
+        return
+      }
+      if (!result.requested) {
+        setSyncNote({ tone: 'warn', text: 'مقدرناش نبعت طلب الرفع للفرع. جرّب تاني.' })
+        return
+      }
+      setSyncNote({
+        tone: 'info',
+        text: `بعتنا طلب رفع لـ ${result.requested} فرع، ومستنيين يرفع…`
+      })
+      let fresh = false
+      for (let attempt = 0; attempt < 7 && !fresh; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 3000))
+        const list = await dataSource.loadBranches()
+        fresh = list.some((branch) => before.get(branch.id) !== (branch.lastSeenAt ?? ''))
+      }
+      await loadBranches()
+      data.reload()
+      setSyncNote(
+        fresh
+          ? { tone: 'ok', text: 'وصلت بيانات جديدة من الفرع.' }
+          : {
+              tone: 'warn',
+              text: 'الفرع ما رفعش حاجة جديدة. اللي على الشاشة هو آخر حاجة وصلت، مش أرقام محدثة.'
+            }
+      )
+    } catch (reason) {
+      setSyncNote({ tone: 'warn', text: `تعذر طلب الرفع: ${(reason as Error).message}` })
+    } finally {
+      setSyncBusy(false)
+    }
+  }, [syncBusy, branches, selectedIds, data, loadBranches])
 
   useEffect(() => {
     if (!data.days.length) return
@@ -138,7 +196,8 @@ export default function Dashboard() {
     ops: data.ops,
     inventory: data.inventory,
     loading: data.loading,
-    hasOrderRows: dataSource.meta.hasOrderRows
+    hasOrderRows: dataSource.meta.hasOrderRows,
+    health
   }
 
   const alertCount = buildAlerts(activeDays, data.ops, data.inventory, activeCurrency).length
@@ -159,8 +218,13 @@ export default function Dashboard() {
           sub={sub}
           alertCount={alertCount}
           onAlerts={() => navigate('alerts')}
-          onRefresh={data.reload}
+          onRefresh={() => void handleRefresh()}
+          refreshing={syncBusy}
         />
+
+        <SyncBanner items={health} />
+
+        {syncNote ? <div className={`notice ${syncNote.tone === 'warn' ? 'warn' : 'info'}`}>{syncNote.text}</div> : null}
 
         <BranchBar branches={branches} value={branchId} onChange={setBranchId} />
 
@@ -211,10 +275,20 @@ export default function Dashboard() {
             sourceLabel={dataSource.meta.label}
             sourceNote={dataSource.meta.note}
             branches={branches}
+            isDemo={dataSource.meta.isDemo}
+            onBranchAdded={() => {
+              void loadBranches()
+              data.reload()
+            }}
             onSignOut={
               dataSource.meta.isDemo
                 ? undefined
                 : () => {
+                    if (readBranchSession()) {
+                      clearBranchSession()
+                      window.location.reload()
+                      return
+                    }
                     void supabase?.auth.signOut()
                   }
             }

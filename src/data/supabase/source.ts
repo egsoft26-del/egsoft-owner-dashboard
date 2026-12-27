@@ -69,7 +69,8 @@ function toBranch(row: Row): Branch {
     currency: (currency === 'SAR' ? 'SAR' : 'EGP') as CurrencyCode,
     isOpen: isLive(row.last_seen_at),
     opensAt: clock(row.opens_at, '10:00'),
-    closesAt: clock(row.closes_at, '02:00')
+    closesAt: clock(row.closes_at, '02:00'),
+    lastSeenAt: text(row.last_seen_at) || null
   }
 }
 
@@ -329,6 +330,16 @@ export const supabaseSource: DashboardSource = {
           }
         })
     }))
+  },
+
+  async requestSync(branchIds) {
+    if (!branchIds.length) return { requested: 0, supported: true }
+    let requested = 0
+    for (const branchId of branchIds) {
+      const { error } = await client().rpc('request_branch_sync', { p_branch_id: branchId })
+      if (!error) requested += 1
+    }
+    return { requested, supported: true }
   },
 
   async loadInventory(branchIds): Promise<InventoryRow[]> {

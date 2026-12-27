@@ -499,6 +499,14 @@ export function buildBranchDay(config: MockBranchConfig, date: string, today: st
   return result
 }
 
+// في البيانات التجريبية: فرعين بيرفعوا عادي، وفرع مدينة نصر متوقف عن الرفع
+// من 3 ساعات عشان تشوف شكل الحالة دي قبل ما تحصل بجد.
+const MOCK_LAST_SEEN_MINUTES: Record<string, number> = {
+  'br-kfs': 8,
+  'br-cai': 188,
+  'br-ruh': 12
+}
+
 export function buildBranches(now: Date = new Date()): Branch[] {
   return MOCK_BRANCHES.map((config) => ({
     id: config.id,
@@ -507,7 +515,8 @@ export function buildBranches(now: Date = new Date()): Branch[] {
     currency: config.currency,
     isOpen: isOpenNow(config, now),
     opensAt: config.opensAt,
-    closesAt: config.closesAt
+    closesAt: config.closesAt,
+    lastSeenAt: new Date(now.getTime() - MOCK_LAST_SEEN_MINUTES[config.id] * 60000).toISOString()
   }))
 }
 

@@ -1,4 +1,5 @@
 import type { BranchDay, BranchOps, CurrencyCode, InventoryRow, TrendPoint } from '../data/types'
+import type { BranchHealth } from '../lib/health'
 
 export interface CurrencyOption {
   currency: CurrencyCode
@@ -21,4 +22,5 @@ export interface ScreenProps {
   inventory: InventoryRow[]
   loading: boolean
   hasOrderRows: boolean
+  health: BranchHealth[]
 }

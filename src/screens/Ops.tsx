@@ -1,4 +1,5 @@
-import { formatMoney } from '../lib/format'
+import { formatMoney, timeLabel } from '../lib/format'
+import { branchHealth } from '../lib/health'
 import { Card, CardHead, Empty, KeyValue, StaffCard } from '../components/ui'
 import type { ScreenProps } from './shared'
 
@@ -33,6 +34,13 @@ export function OpsScreen(props: ScreenProps) {
                       </div>
                       <div className="s">
                         فتح {branch.opensAt} · يقفل {branch.closesAt}
+                      </div>
+                      <div className="s">
+                        {(() => {
+                          const health = props.health.find((item) => item.branchId === branch.branchId)
+                          if (!health || health.state === 'never') return 'آخر رفع: لسه ما وصلش'
+                          return `آخر رفع: ${health.lastSeenAt ? timeLabel(health.lastSeenAt) : '—'}`
+                        })()}
                       </div>
                     </div>
                   </div>

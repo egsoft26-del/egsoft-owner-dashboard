@@ -1,6 +1,6 @@
 import { dayTotals, growth, previousDaySales, salesSeries } from '../lib/aggregate'
 import { CURRENCY_SYMBOL, formatAmount, formatMoney, shortDayLabel, timeLabel } from '../lib/format'
-import { Card, CardHead, CurrencySwitch, Empty, Hero, StatCard, TrendCard } from '../components/ui'
+import { BranchStatusStrip, Card, CardHead, CurrencySwitch, Empty, Hero, StatCard, TrendCard } from '../components/ui'
 import type { ScreenProps } from './shared'
 
 export function HomeScreen(props: ScreenProps) {
@@ -13,6 +13,8 @@ export function HomeScreen(props: ScreenProps) {
 
   return (
     <div className="stack home-stack">
+      <BranchStatusStrip items={props.health} />
+
       <CurrencySwitch options={props.currencyOptions} value={currency} onChange={props.onCurrency} />
 
       <Hero
