@@ -60,18 +60,33 @@ export function mergePayments(days: BranchDay[]): PaymentSplit[] {
   }))
 }
 
+/**
+ * ترتيب الأصناف: الأكتر عددًا الأول، ولو العدد متساوي بالاسم أبجديًا
+ * (بالعربي) عشان الترتيب يبقى ثابت ومش بيتغيّر بين تحميل وتحميل.
+ */
+export function byQuantity(a: SoldItem, b: SoldItem): number {
+  if (b.quantity !== a.quantity) return b.quantity - a.quantity
+  return a.name.localeCompare(b.name, 'ar')
+}
+
+/** مفتاح توحيد اسم الصنف: المسافات الزيادة وحالة الحروف ما تفرّقش صنف واحد لصنفين. */
+export function itemKey(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ar')
+}
+
 export function mergeItems(days: BranchDay[]): SoldItem[] {
   const map = new Map<string, SoldItem>()
   for (const day of days) {
     for (const item of day.items) {
-      const current = map.get(item.name) ?? { name: item.name, category: item.category, quantity: 0, revenue: 0 }
+      const key = itemKey(item.name)
+      const current = map.get(key) ?? { name: item.name.trim(), category: item.category, quantity: 0, revenue: 0 }
       current.quantity += item.quantity
       current.revenue += item.revenue
       if (!current.category && item.category) current.category = item.category
-      map.set(item.name, current)
+      map.set(key, current)
     }
   }
-  return [...map.values()].sort((a, b) => b.quantity - a.quantity)
+  return [...map.values()].sort(byQuantity)
 }
 
 export function mergeExpenses(days: BranchDay[]): ExpenseLine[] {

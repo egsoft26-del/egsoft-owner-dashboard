@@ -1,6 +1,6 @@
-import { dayTotals, growth, previousDaySales, salesSeries } from '../lib/aggregate'
+import { dayTotals, growth, mergeItems, previousDaySales, salesSeries } from '../lib/aggregate'
 import { CURRENCY_SYMBOL, formatAmount, formatMoney, shortDayLabel, timeLabel } from '../lib/format'
-import { BranchStatusStrip, Card, CardHead, CurrencySwitch, Empty, SalesHero, StatCard, TrendCard } from '../components/ui'
+import { BranchStatusStrip, Card, CardHead, CurrencySwitch, Empty, SalesHero, StatCard, TopItemsCard, TrendCard } from '../components/ui'
 import type { ScreenProps } from './shared'
 
 export function HomeScreen(props: ScreenProps) {
@@ -9,6 +9,7 @@ export function HomeScreen(props: ScreenProps) {
   const previous = previousDaySales(days)
   const delta = growth(totals.sales, previous)
   const series = salesSeries(props.trend, currency)
+  const items = mergeItems(days)
   const lastUpdated = timeLabel(new Date().toISOString())
 
   return (
@@ -36,6 +37,12 @@ export function HomeScreen(props: ScreenProps) {
       </div>
 
       <TrendCard series={series} currency={currency} title={isToday ? 'آخر 7 أيام' : 'الأيام السبعة حتى اليوم المختار'} />
+
+      <TopItemsCard
+        items={items}
+        limit={5}
+        tag={items.length > 5 ? `أول 5 من ${formatAmount(items.length)} صنف` : `${formatAmount(items.length)} صنف`}
+      />
 
       {props.allBranches ? (
         <Card>

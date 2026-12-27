@@ -240,6 +240,47 @@ export function TrendCard({
   )
 }
 
+/** أكتر الأصناف مبيعًا بالعدد — من غير أي أسعار أو أرباح. */
+export function TopItemsCard({
+  items,
+  limit,
+  title = 'أكتر الأصناف مبيعًا',
+  note = 'بالعدد: عدد المرات اللي الصنف اتباع فيها في اليوم المختار. الأصناف اللي اتباعت في أكتر من ساعة بتتجمع مع بعض.',
+  tag
+}: {
+  items: { name: string; quantity: number }[]
+  limit?: number
+  title?: string
+  note?: string
+  tag?: ReactNode
+}) {
+  const list = typeof limit === 'number' ? items.slice(0, limit) : items
+  return (
+    <Card>
+      <CardHead title={title} tag={tag} />
+      {list.length ? (
+        <>
+          <p className="muted small">{note}</p>
+          <div className="topitems">
+            {list.map((item, index) => (
+              <div className="topitem" key={`${item.name}-${index}`}>
+                <span className="rank">{index + 1}</span>
+                <span className="nm">{item.name}</span>
+                <span className="qty">
+                  <b>{formatAmount(item.quantity)}</b>
+                  <small>مرة</small>
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        <Empty text="مفيش أصناف مسجّلة لليوم ده." />
+      )}
+    </Card>
+  )
+}
+
 export function RankedCard({
   items,
   currency,

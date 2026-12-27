@@ -1,6 +1,6 @@
 import { dayTotals, mergeItems, mergePayments } from '../lib/aggregate'
 import { formatAmount, formatMoney } from '../lib/format'
-import { CurrencySwitch, OrdersCard, PaymentCard, RankedCard, SalesHero } from '../components/ui'
+import { CurrencySwitch, OrdersCard, PaymentCard, SalesHero, TopItemsCard } from '../components/ui'
 import type { ScreenProps } from './shared'
 
 export function SalesScreen(props: ScreenProps) {
@@ -27,7 +27,7 @@ export function SalesScreen(props: ScreenProps) {
       />
 
       <div className="grid2">
-        <RankedCard items={items} currency={currency} limit={6} tag={`${formatAmount(totals.orders)} طلب`} />
+        <TopItemsCard items={items} tag={`${formatAmount(items.length)} صنف · ${formatAmount(totals.orders)} طلب`} />
         <div className="col">
           <PaymentCard payments={payments} currency={currency} />
           {props.hasOrderRows ? <OrdersCard orders={orders.slice(0, 8)} currency={currency} /> : null}

@@ -22,6 +22,7 @@ import type {
   TrendPoint
 } from '../types'
 import { localDayKey } from '../../lib/format'
+import { byQuantity, itemKey } from '../../lib/aggregate'
 
 type Row = Record<string, unknown>
 
@@ -122,18 +123,37 @@ interface SummaryRow extends Row {
   returns_items?: unknown
 }
 
+// التطبيق ممكن يبعت اسم الصنف أو عدده بمفاتيح مختلفة، فبنسيب احتمالين لكل حقل
+// بدل ما نرجّع صفر من غير ما نلاحظ.
+function firstNumber(item: Row, keys: string[]): number {
+  for (const key of keys) {
+    const value = numOrNull(item[key])
+    if (value !== null) return value
+  }
+  return 0
+}
+
+function firstText(item: Row, keys: string[]): string {
+  for (const key of keys) {
+    const value = text(item[key])
+    if (value) return value
+  }
+  return ''
+}
+
 function mergeItems(rows: SummaryRow[]): SoldItem[] {
   const map = new Map<string, SoldItem>()
   for (const row of rows) {
     for (const item of asArray(row.top_items)) {
-      const name = text(item.name) || 'صنف'
-      const current = map.get(name) ?? { name, category: text(item.category), quantity: 0, revenue: 0 }
-      current.quantity += num(item.quantity)
-      current.revenue += num(item.revenue)
-      map.set(name, current)
+      const name = firstText(item, ['name', 'item', 'title', 'item_name']) || 'صنف'
+      const key = itemKey(name)
+      const current = map.get(key) ?? { name: name.trim(), category: firstText(item, ['category', 'group']), quantity: 0, revenue: 0 }
+      current.quantity += firstNumber(item, ['quantity', 'qty', 'count', 'units', 'sold'])
+      current.revenue += firstNumber(item, ['revenue', 'amount', 'total', 'sales'])
+      map.set(key, current)
     }
   }
-  return [...map.values()].sort((a, b) => b.quantity - a.quantity)
+  return [...map.values()].sort(byQuantity)
 }
 
 function mergeExpenses(rows: SummaryRow[]): ExpenseLine[] {
