@@ -1,0 +1,172 @@
+import { useEffect, useRef, useState } from 'react'
+import { loadMenu, menuVersion, money, slugFromHash, type PublicMenu } from '../lib/menu'
+
+/**
+ * منيو الزائر: صفحة عامة، من غير تسجيل دخول، وبتقرا من دالة واحدة بالمفتاح اللطيف.
+ * بتسحب المنيو مرة واحدة، وبعدها بتسأل على رقم النسخة بس كل دقيقة وهي ظاهرة.
+ */
+export function PublicMenuScreen() {
+  const [slug, setSlug] = useState(slugFromHash())
+  const [menu, setMenu] = useState<PublicMenu | null>(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const versionRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    const onHash = () => setSlug(slugFromHash())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  useEffect(() => {
+    if (!slug) {
+      setError('الرابط مش مظبوط.')
+      setLoading(false)
+      return
+    }
+    let cancelled = false
+    setLoading(true)
+    void loadMenu(slug).then((result) => {
+      if (cancelled) return
+      setLoading(false)
+      if (!result.ok) {
+        setError('المنيو ده مش متاح دلوقتي.')
+        setMenu(null)
+        return
+      }
+      versionRef.current = result.version ?? null
+      setMenu(result)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [slug])
+
+  // نسأل على رقم النسخة بس، ولما يتغيّر بنسحب المنيو كامل
+  useEffect(() => {
+    if (!slug) return
+    let stopped = false
+
+    const check = async () => {
+      if (stopped || document.visibilityState !== 'visible') return
+      const version = await menuVersion(slug)
+      if (stopped || version === null) return
+      if (versionRef.current !== null && version !== versionRef.current) {
+        const fresh = await loadMenu(slug)
+        if (!stopped && fresh.ok) {
+          versionRef.current = fresh.version ?? version
+          setMenu(fresh)
+        }
+      } else if (versionRef.current === null) {
+        versionRef.current = version
+      }
+    }
+
+    const timer = window.setInterval(() => void check(), 60_000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void check()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      stopped = true
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [slug])
+
+  useEffect(() => {
+    if (menu?.shop_name) document.title = `${menu.shop_name} — المنيو`
+  }, [menu])
+
+  if (loading) {
+    return (
+      <div className="menu-page">
+        <div className="menu-shell">
+          <p className="menu-loading">بنحمّل المنيو…</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (error || !menu) {
+    return (
+      <div className="menu-page">
+        <div className="menu-shell">
+          <h1 className="menu-title">المنيو</h1>
+          <p className="menu-note">{error || 'المنيو ده مش متاح دلوقتي.'}</p>
+        </div>
+      </div>
+    )
+  }
+
+  const currency = menu.currency ?? 'EGP'
+  const categories = menu.categories ?? []
+
+  return (
+    <div className="menu-page">
+      <header className="menu-head">
+        <h1 className="menu-title">{menu.shop_name}</h1>
+        <p className="menu-branch">{menu.branch_name}</p>
+        {menu.note ? <p className="menu-note">{menu.note}</p> : null}
+      </header>
+
+      <nav className="menu-tabs" aria-label="أقسام المنيو">
+        {categories.map((category) => (
+          <a key={category.name} href={`#cat-${encodeURIComponent(category.name)}`}>
+            {category.name}
+          </a>
+        ))}
+      </nav>
+
+      <main className="menu-shell">
+        {categories.length ? (
+          categories.map((category) => (
+            <section className="menu-cat" key={category.name} id={`cat-${encodeURIComponent(category.name)}`}>
+              <h2>{category.name}</h2>
+              {category.description ? <p className="menu-cat-note">{category.description}</p> : null}
+              <ul>
+                {category.items.map((item) => (
+                  <li key={item.name} className={item.available ? '' : 'off'}>
+                    <div className="mi-top">
+                      <span className="mi-name">{item.name}</span>
+                      <span className="mi-price">{money(item.price, currency)}</span>
+                    </div>
+                    {item.description ? <p className="mi-desc">{item.description}</p> : null}
+                    {item.variants.length ? (
+                      <ul className="mi-variants">
+                        {item.variants.map((variant) => (
+                          <li key={variant.name} className={variant.available ? '' : 'off'}>
+                            <span>{variant.name}</span>
+                            <span>{money(variant.price, currency)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {!item.available ? <span className="mi-off">غير متوفر</span> : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))
+        ) : (
+          <p className="menu-note">المنيو لسه ما اترفعش.</p>
+        )}
+      </main>
+
+      <footer className="menu-foot">
+        <span>{menu.shop_name}</span>
+        {menu.updated_at ? (
+          <span>
+            آخر تحديث{' '}
+            {new Date(menu.updated_at).toLocaleString('ar-EG-u-nu-latn', {
+              day: 'numeric',
+              month: 'long',
+              hour: 'numeric',
+              minute: '2-digit'
+            })}
+          </span>
+        ) : null}
+      </footer>
+    </div>
+  )
+}

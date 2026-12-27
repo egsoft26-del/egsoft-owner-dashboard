@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase'
 import { readBranchSession } from '../lib/branchSession'
 import { createBranch, listInstallRows, reissueInstallCode, type InstallRow } from '../lib/install'
 import { AlertIcon, BagIcon, BoxIcon, WalletIcon } from '../components/icons'
+import { MenuCard } from './MenuCard'
 import type { Branch } from '../data/types'
 import type { Route } from '../components/ui'
 import type { ScreenProps } from './shared'
@@ -111,6 +112,8 @@ export function MoreScreen(props: MoreProps) {
           />
         </Card>
       ) : null}
+
+      {!props.isDemo && !readBranchSession() ? <MenuCard /> : null}
 
       {!props.isDemo && !readBranchSession() ? <InstallCodesCard onChanged={props.onBranchAdded} /> : null}
 
