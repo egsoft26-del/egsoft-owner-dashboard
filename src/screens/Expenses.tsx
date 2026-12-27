@@ -1,5 +1,5 @@
 import { dayTotals, mergeExpenses } from '../lib/aggregate'
-import { formatAmount, formatMoney, shortDayLabel } from '../lib/format'
+import { currencySymbol, formatAmount, formatMoney, shortDayLabel } from '../lib/format'
 import { Card, CardHead, CurrencySwitch, Empty, Hero, KeyValue } from '../components/ui'
 import type { ScreenProps } from './shared'
 
@@ -33,7 +33,7 @@ export function ExpensesScreen(props: ScreenProps) {
                     <span className="n">{line.category}</span>
                     <span className="qty">
                       <b>{formatAmount(line.amount)}</b>
-                      <span>{currency === 'EGP' ? 'ج.م' : 'ر.س'}</span>
+                      <span>{currencySymbol(currency)}</span>
                     </span>
                   </div>
                   <div className="bar">

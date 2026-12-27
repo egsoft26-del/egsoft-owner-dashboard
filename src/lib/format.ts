@@ -1,13 +1,36 @@
 import type { CurrencyCode } from '../data/types'
 
-export const CURRENCY_SYMBOL: Record<CurrencyCode, string> = {
+export const CURRENCY_SYMBOL: Record<string, string> = {
   EGP: 'ج.م',
   SAR: 'ر.س'
 }
 
-export const CURRENCY_NAME: Record<CurrencyCode, string> = {
+export const CURRENCY_NAME: Record<string, string> = {
   EGP: 'الجنيه المصري',
   SAR: 'الريال السعودي'
+}
+
+export const CURRENCY_COUNTRY: Record<string, string> = {
+  EGP: 'مصر',
+  SAR: 'السعودية'
+}
+
+const currencyKey = (currency: CurrencyCode): string => String(currency ?? '').trim().toUpperCase()
+
+/** رمز العملة العربي لو معروف، وأي كود تاني بيتعرض زي ما هو مكتوب. */
+export function currencySymbol(currency: CurrencyCode): string {
+  const code = currencyKey(currency)
+  return CURRENCY_SYMBOL[code] ?? (code || 'ج.م')
+}
+
+export function currencyName(currency: CurrencyCode): string {
+  const code = currencyKey(currency)
+  return CURRENCY_NAME[code] ?? code
+}
+
+export function currencyCountry(currency: CurrencyCode): string {
+  const code = currencyKey(currency)
+  return CURRENCY_COUNTRY[code] ?? code
 }
 
 const intFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
@@ -20,7 +43,7 @@ export function formatAmount(value: number, decimals = false): string {
 
 /** رقم + رمز العملة. العملة دايمًا جاية من الفرع، مفيش جمع بين عملتين. */
 export function formatMoney(value: number, currency: CurrencyCode, decimals = false): string {
-  return `${formatAmount(value, decimals)} ${CURRENCY_SYMBOL[currency]}`
+  return `${formatAmount(value, decimals)} ${currencySymbol(currency)}`
 }
 
 export function formatPercent(value: number): string {

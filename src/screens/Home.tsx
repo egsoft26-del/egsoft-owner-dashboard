@@ -1,5 +1,5 @@
 import { dayTotals, growth, mergeItems, previousDaySales, salesSeries } from '../lib/aggregate'
-import { CURRENCY_SYMBOL, formatAmount, formatMoney, shortDayLabel, timeLabel } from '../lib/format'
+import { currencySymbol, formatAmount, formatMoney, shortDayLabel, timeLabel } from '../lib/format'
 import { BranchStatusStrip, Card, CardHead, CurrencySwitch, Empty, SalesHero, StatCard, TopItemsCard, TrendCard } from '../components/ui'
 import type { ScreenProps } from './shared'
 
@@ -34,7 +34,7 @@ export function HomeScreen(props: ScreenProps) {
 
       <div className="pair">
         <StatCard label="عدد الطلبات" value={formatAmount(totals.orders)} unit="طلب" />
-        <StatCard label="متوسط الطلب" value={formatAmount(totals.averageOrder, true)} unit={CURRENCY_SYMBOL[currency]} />
+        <StatCard label="متوسط الطلب" value={formatAmount(totals.averageOrder, true)} unit={currencySymbol(currency)} />
       </div>
 
       <TrendCard series={series} currency={currency} title={isToday ? 'آخر 7 أيام' : 'الأيام السبعة حتى اليوم المختار'} />
@@ -85,7 +85,7 @@ export function HomeScreen(props: ScreenProps) {
         ) : (
           <>
             <StatCard label="طلبات ملغية" value={formatAmount(totals.cancelledOrders)} unit="طلب" />
-            <StatCard label="مصروفات اليوم" value={formatAmount(totals.expenseTotal)} unit={CURRENCY_SYMBOL[currency]} />
+            <StatCard label="مصروفات اليوم" value={formatAmount(totals.expenseTotal)} unit={currencySymbol(currency)} />
           </>
         )}
       </div>

@@ -93,7 +93,8 @@ function toBranch(row: Row): Branch {
     id: text(row.id),
     name: text(row.name),
     city: text(row.code),
-    currency: (currency === 'SAR' ? 'SAR' : 'EGP') as CurrencyCode,
+    // الفرع ممكن يكون شغال بأي كود عملة كتبه وقت التثبيت، فبناخده زي ما هو.
+    currency: (currency || 'EGP') as CurrencyCode,
     isOpen: isLive(row.last_seen_at),
     handedOverAt: (row.handed_over_at as string | null) ?? null,
     opensAt: clock(row.opens_at, '10:00'),

@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { currencySymbol } from './format'
 
 /** صنف زي ما الزائر بيشوفه. مفيش أي حاجة عن التكلفة أو المخزون هنا. */
 export interface PublicMenuItem {
@@ -50,7 +51,7 @@ export async function menuRevision(slug: string): Promise<number | null> {
 }
 
 export function money(amount: number, currency: string): string {
-  const symbol = currency === 'SAR' ? 'ر.س' : 'ج.م'
+  const symbol = currencySymbol(currency)
   const value = Number.isFinite(amount) ? amount : 0
   const text = value.toLocaleString('ar-EG-u-nu-latn', {
     minimumFractionDigits: Number.isInteger(value) ? 0 : 2,

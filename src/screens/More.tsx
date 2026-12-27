@@ -1,5 +1,5 @@
 import { dayTotals, mergeExpenses, mergeReturns } from '../lib/aggregate'
-import { CURRENCY_SYMBOL, formatAmount, formatMoney, shortDayLabel, timeLabel } from '../lib/format'
+import { currencySymbol, formatAmount, formatMoney, shortDayLabel, timeLabel } from '../lib/format'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Card, CardHead, Empty, MoreRow } from '../components/ui'
 import { supabase } from '../lib/supabase'
@@ -80,7 +80,7 @@ export function MoreScreen(props: MoreProps) {
                 <span className="br-city">{branch.city}</span>
               </div>
               <div className="br-fig">
-                <b>{CURRENCY_SYMBOL[branch.currency]}</b>
+                <b>{currencySymbol(branch.currency)}</b>
                 <span>{lastSyncLabel(branch)}</span>
               </div>
             </div>

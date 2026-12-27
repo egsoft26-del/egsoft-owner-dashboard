@@ -9,7 +9,8 @@ import type {
   StaffShift
 } from '../data/types'
 import {
-  CURRENCY_SYMBOL,
+  currencyCountry,
+  currencySymbol,
   dayLabel,
   formatAmount,
   formatMoney,
@@ -88,7 +89,7 @@ export function Hero({
       </div>
       <div className="money">
         <b>{formatAmount(amount)}</b>
-        <span>{CURRENCY_SYMBOL[currency]}</span>
+        <span>{currencySymbol(currency)}</span>
       </div>
       {foot ? <div className="foot">{foot}</div> : null}
     </div>
@@ -132,13 +133,13 @@ export function SalesHero({
           <div className="fig collected">
             <span className="k">المحصّل</span>
             <b>{formatAmount(collected)}</b>
-            <span className="cur">{CURRENCY_SYMBOL[currency]}</span>
+            <span className="cur">{currencySymbol(currency)}</span>
           </div>
         ) : null}
         <div className="fig">
           <span className="k">المسجّل</span>
           <b>{formatAmount(billed)}</b>
-          <span className="cur">{CURRENCY_SYMBOL[currency]}</span>
+          <span className="cur">{currencySymbol(currency)}</span>
         </div>
       </div>
       <p className="hero-note">
@@ -368,7 +369,7 @@ export function PaymentCard({ payments, currency }: { payments: PaymentSplit[]; 
         >
           <div className="in">
             <b>{formatAmount(total)}</b>
-            <span>{CURRENCY_SYMBOL[currency]}</span>
+            <span>{currencySymbol(currency)}</span>
           </div>
         </div>
         <div className="legend">
@@ -415,7 +416,7 @@ export function OrdersCard({
             </div>
             <div className="amt">
               {formatAmount(order.total)}
-              <span>{CURRENCY_SYMBOL[currency]}</span>
+              <span>{currencySymbol(currency)}</span>
             </div>
             <span className={`state ${order.status === 'paid' ? 'paid' : order.status === 'open' ? 'open' : 'cancelled'}`}>
               {order.status === 'paid' ? 'مدفوع' : order.status === 'open' ? 'مفتوح' : 'ملغي'}
@@ -517,7 +518,7 @@ export function CurrencySwitch({
         >
           <b>{formatMoney(option.amount, option.currency)}</b>
           <small>
-            {option.currency === 'EGP' ? 'مصر' : 'السعودية'} · {option.branches} فرع
+            {currencyCountry(option.currency)} · {option.branches} فرع
           </small>
         </button>
       ))}
@@ -554,7 +555,7 @@ export function BranchBar({
           aria-pressed={value === branch.id}
         >
           {branch.name}
-          <span className="cur">{CURRENCY_SYMBOL[branch.currency]}</span>
+          <span className="cur">{currencySymbol(branch.currency)}</span>
         </button>
       ))}
     </div>
