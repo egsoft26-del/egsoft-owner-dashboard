@@ -35,6 +35,8 @@ export interface PaymentSplit {
 }
 
 export interface SoldItem {
+  /** product_id من التطبيق. التجميع بيه هو، مش بالاسم: الأسماء ممكن تتكرر أو تتغيّر */
+  id: string
   name: string
   category: string
   quantity: number

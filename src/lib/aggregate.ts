@@ -69,25 +69,34 @@ export function mergePayments(days: BranchDay[]): PaymentSplit[] {
 }
 
 /**
- * ترتيب الأصناف: الأكتر عددًا الأول، ولو العدد متساوي بالاسم أبجديًا
- * (بالعربي) عشان الترتيب يبقى ثابت ومش بيتغيّر بين تحميل وتحميل.
+ * ترتيب الأصناف: الأكتر عددًا الأول، وبعدها الأعلى إيرادًا، وبعدها الاسم أبجديًا
+ * بالعربي. كده الترتيب ثابت ومش بيتغيّر بين تحميل وتحميل.
  */
 export function byQuantity(a: SoldItem, b: SoldItem): number {
   if (b.quantity !== a.quantity) return b.quantity - a.quantity
+  if (b.revenue !== a.revenue) return b.revenue - a.revenue
   return a.name.localeCompare(b.name, 'ar')
 }
 
-/** مفتاح توحيد اسم الصنف: المسافات الزيادة وحالة الحروف ما تفرّقش صنف واحد لصنفين. */
-export function itemKey(name: string): string {
-  return name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ar')
-}
-
+/**
+ * تجميع الأصناف بمعرّف المنتج (product_id) — مش بالاسم.
+ * الاسم ممكن يتكرر لصنفين مختلفين، والصنف المسمّى غلط في طلب قديم بيفضل باسمه،
+ * فالتجميع بالاسم كان هيخلط صنفين أو يفرّق صنف واحد.
+ * لو صف جه من غير معرّف، بيتحسب صف لوحده بدل ما يتخلط باسمه مع غيره.
+ */
 export function mergeItems(days: BranchDay[]): SoldItem[] {
   const map = new Map<string, SoldItem>()
+  let anonymous = 0
   for (const day of days) {
     for (const item of day.items) {
-      const key = itemKey(item.name)
-      const current = map.get(key) ?? { name: item.name.trim(), category: item.category, quantity: 0, revenue: 0 }
+      const key = item.id ? `id:${item.id}` : `anonymous:${anonymous++}`
+      const current = map.get(key) ?? {
+        id: item.id,
+        name: item.name.trim(),
+        category: item.category,
+        quantity: 0,
+        revenue: 0
+      }
       current.quantity += item.quantity
       current.revenue += item.revenue
       if (!current.category && item.category) current.category = item.category

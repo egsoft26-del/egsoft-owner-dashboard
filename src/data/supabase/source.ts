@@ -22,7 +22,7 @@ import type {
   TrendPoint
 } from '../types'
 import { localDayKey } from '../../lib/format'
-import { byQuantity, itemKey } from '../../lib/aggregate'
+import { byQuantity } from '../../lib/aggregate'
 
 type Row = Record<string, unknown>
 
@@ -146,11 +146,20 @@ function firstText(item: Row, keys: string[]): string {
 
 function mergeItems(rows: SummaryRow[]): SoldItem[] {
   const map = new Map<string, SoldItem>()
+  let anonymous = 0
   for (const row of rows) {
     for (const item of asArray(row.top_items)) {
+      const id = firstText(item, ['product_id', 'id'])
       const name = firstText(item, ['name', 'item', 'title', 'item_name']) || 'صنف'
-      const key = itemKey(name)
-      const current = map.get(key) ?? { name: name.trim(), category: firstText(item, ['category', 'group']), quantity: 0, revenue: 0 }
+      // التجميع بمعرّف المنتج. الاسم للعرض بس.
+      const key = id ? `id:${id}` : `anonymous:${anonymous++}`
+      const current = map.get(key) ?? {
+        id,
+        name: name.trim(),
+        category: firstText(item, ['category', 'group']),
+        quantity: 0,
+        revenue: 0
+      }
       current.quantity += firstNumber(item, ['quantity', 'qty', 'count', 'units', 'sold'])
       current.revenue += firstNumber(item, ['revenue', 'amount', 'total', 'sales'])
       map.set(key, current)

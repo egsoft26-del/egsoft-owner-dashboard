@@ -394,10 +394,11 @@ export function buildBranchDay(config: MockBranchConfig, date: string, today: st
   const itemMap = new Map<string, SoldItem>()
   for (const order of paid) {
     for (const item of order.items) {
-      const current = itemMap.get(item.name) ?? { name: item.name, category: item.category, quantity: 0, revenue: 0 }
+      const id = `mock-${item.name}`
+      const current = itemMap.get(id) ?? { id, name: item.name, category: item.category, quantity: 0, revenue: 0 }
       current.quantity += item.quantity
       current.revenue += item.price * item.quantity
-      itemMap.set(item.name, current)
+      itemMap.set(id, current)
     }
   }
   const items = [...itemMap.values()].sort((a, b) => b.quantity - a.quantity)

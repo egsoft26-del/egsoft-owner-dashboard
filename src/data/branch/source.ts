@@ -50,7 +50,7 @@ interface Payload {
     returns_amount: number
     open_tables: number
     running_delivery: number
-    items: { name: string; category: string; quantity: number; revenue: number }[]
+    items: { product_id?: string; id?: string; name: string; category: string; quantity: number; revenue: number }[]
     expenses: { category: string; amount: number }[]
     returns: { kind: string; reference: string; amount: number; reason: string; by: string; at: string }[]
   } | null
@@ -103,6 +103,7 @@ function toBranchDay(payload: Payload, branch: Branch): BranchDay {
   const sales = num(day?.sales)
   const orders = num(day?.orders)
   const items: SoldItem[] = (day?.items ?? []).map((item) => ({
+    id: text(item.product_id) || text(item.id),
     name: text(item.name) || 'صنف',
     category: text(item.category),
     quantity: num(item.quantity),
