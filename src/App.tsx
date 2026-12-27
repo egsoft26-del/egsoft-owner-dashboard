@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { dataSource } from './data'
 import { supabase } from './lib/supabase'
-import { clearBranchSession, readBranchSession } from './lib/branchSession'
 import type { Branch, BranchDay, CurrencyCode } from './data/types'
 import { useDashboardData } from './hooks/useDashboardData'
 import { dayLabel, localDayKey, shortDayLabel } from './lib/format'
@@ -39,7 +38,7 @@ const TITLES: Record<Route, string> = {
   expenses: 'المصروفات',
   returns: 'المرتجعات',
   alerts: 'التنبيهات',
-  admin: 'أكواد الاشتراك'
+  admin: 'صاحب النظام'
 }
 
 function readRoute(): Route {
@@ -266,9 +265,15 @@ export default function Dashboard() {
         ) : null}
 
         {data.error ? <div className="notice warn">تعذر تحميل البيانات: {data.error}</div> : null}
-        {data.loading && !data.day ? <div className="notice info">جارٍ تحميل البيانات…</div> : null}
+        {data.loading && !data.day && date ? <div className="notice info">جارٍ تحميل البيانات…</div> : null}
 
-        {!date ? <div className="notice info">جارٍ تحميل الأيام…</div> : null}
+        {!date && !data.daysLoaded ? <div className="notice info">جارٍ تحميل الأيام…</div> : null}
+        {!date && data.daysLoaded ? (
+          <div className="notice info">
+            لسه مفيش يوم بيانات وصل من الفروع. أول ما فرع يرفع، الأرقام هتظهر هنا. الفروع نفسها ومواعيد آخر رفع
+            موجودة في «المزيد».
+          </div>
+        ) : null}
 
         {date && route === 'home' ? <HomeScreen {...screenProps} /> : null}
         {date && route === 'sales' ? <SalesScreen {...screenProps} /> : null}
@@ -284,7 +289,7 @@ export default function Dashboard() {
             <div className="notice warn">الصفحة دي لصاحب النظام بس.</div>
           )
         ) : null}
-        {date && route === 'more' ? (
+        {route === 'more' ? (
           <MoreScreen
             {...screenProps}
             onNavigate={navigate}
@@ -294,19 +299,10 @@ export default function Dashboard() {
             branches={branches}
             isDemo={dataSource.meta.isDemo}
             isAdmin={isAdmin}
-            onBranchAdded={() => {
-              void loadBranches()
-              data.reload()
-            }}
             onSignOut={
               dataSource.meta.isDemo
                 ? undefined
                 : () => {
-                    if (readBranchSession()) {
-                      clearBranchSession()
-                      window.location.reload()
-                      return
-                    }
                     void supabase?.auth.signOut()
                   }
             }

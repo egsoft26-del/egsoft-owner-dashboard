@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
-import { readBranchSession, saveBranchSession } from '../lib/branchSession'
 import { dataSource } from '../data'
 
 /**
  * بوابة الدخول بتتفتح بس لما يكون في قاعدة بيانات حقيقية.
  * البيانات التجريبية بتفتح من غير تسجيل دخول.
+ *
+ * المسار واحد: حساب بإيميل وكلمة سر، وبعدها كود المتجر مرة واحدة.
+ * مفيش كلمة سر لكل فرع.
  */
 export default function LoginGate({ children }: { children: ReactNode }) {
   if (dataSource.meta.isDemo) return <>{children}</>
-  if (readBranchSession()) return <>{children}</>
   return <SupabaseGate>{children}</SupabaseGate>
 }
 
@@ -90,12 +91,15 @@ function SupabaseGate({ children }: { children: ReactNode }) {
     return () => data.subscription.unsubscribe()
   }, [])
 
+  // الحساب بيملك متجر واحد بس: المتجر اللي كوده اتكتب هنا.
+  // الفروع بتظهر كلها لوحدها من غير ما حد يضيفها بكود أو كلمة سر.
   const loadShop = useCallback(async () => {
     if (!supabase || !session) return
     setOwner(undefined)
+    setError('')
     const [shopResult, branchResult] = await Promise.all([
       supabase.from('shops').select('id').limit(1).maybeSingle(),
-      supabase.from('branches').select('id').limit(50)
+      supabase.from('branches').select('id').limit(200)
     ])
     if (shopResult.error) setError(shopResult.error.message)
     setOwner({
@@ -122,51 +126,21 @@ function SupabaseGate({ children }: { children: ReactNode }) {
   if (isRecoveryLink() && session) return <SetNewPassword />
   if (!session) return <AuthForm />
   if (owner === undefined) return <div className="login-wrap">جارٍ تحميل حسابك…</div>
-  if (!owner.hasShop && owner.branches === 0) return <Onboarding onDone={loadShop} />
+  if (!owner.hasShop) return <Onboarding onDone={loadShop} />
   if (error) return <div className="login-wrap">{error}</div>
   return <>{children}</>
 }
 
 function AuthForm() {
-  const [mode, setMode] = useState<'in' | 'up' | 'branch' | 'reset'>('in')
+  const [mode, setMode] = useState<'in' | 'up' | 'reset'>('in')
   const [fullName, setFullName] = useState('')
   const [mobile, setMobile] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [branchCode, setBranchCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const [pendingConfirm, setPendingConfirm] = useState('')
-
-  const submitBranch = async () => {
-    if (!supabase) return
-    const { data, error: rpcError } = await supabase.rpc('branch_login', {
-      p_code: branchCode.trim(),
-      p_password: password
-    })
-    if (rpcError) {
-      setError(rpcError.message)
-      return
-    }
-    const result = data as
-      | { ok?: boolean; error?: string; token?: string; expires_at?: string; branch?: Record<string, string>; shop?: Record<string, string> }
-      | null
-    if (!result?.ok || !result.token) {
-      setError(result?.error ?? 'كود الفرع أو كلمة السر غلط.')
-      return
-    }
-    saveBranchSession({
-      token: result.token,
-      expiresAt: String(result.expires_at ?? ''),
-      branchId: String(result.branch?.id ?? ''),
-      branchName: String(result.branch?.name ?? ''),
-      branchCode: String(result.branch?.code ?? branchCode.trim().toUpperCase()),
-      currency: String(result.branch?.currency ?? 'EGP'),
-      shopName: String(result.shop?.name ?? '')
-    })
-    window.location.reload()
-  }
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -174,11 +148,6 @@ function AuthForm() {
     setBusy(true)
     setError('')
     setInfo('')
-    if (mode === 'branch') {
-      await submitBranch()
-      setBusy(false)
-      return
-    }
     if (mode === 'reset') {
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
         redirectTo: `${window.location.origin}${window.location.pathname}?mode=recovery`
@@ -247,13 +216,11 @@ function AuthForm() {
         <span className="eyebrow">EGSOFT · OWNER</span>
         <h1>لوحة تحكم المالك</h1>
         <p className="muted">
-          {mode === 'branch'
-            ? 'دخول فرع بكوده وكلمة السر. الحساب ده بيشوف بيانات الفرع ده بس.'
-            : mode === 'in'
-              ? 'سجّل دخول بحساب المالك.'
-              : mode === 'up'
-                ? 'اعمل حساب المالك على نفس الإيميل اللي هتستخدمه.'
-                : 'اكتب إيميلك وهنبعتلك لينك تغيّر منه كلمة السر.'}
+          {mode === 'in'
+            ? 'سجّل دخول بحساب المالك.'
+            : mode === 'up'
+              ? 'اعمل حساب المالك على نفس الإيميل اللي هتستخدمه.'
+              : 'اكتب إيميلك وهنبعتلك لينك تغيّر منه كلمة السر.'}
         </p>
         {mode === 'up' ? (
           <>
@@ -273,29 +240,16 @@ function AuthForm() {
             </label>
           </>
         ) : null}
-        {mode === 'branch' ? (
-          <label className="field">
-            كود الفرع
-            <input
-              value={branchCode}
-              onChange={(event) => setBranchCode(event.target.value)}
-              placeholder="KFS"
-              autoComplete="off"
-              required
-            />
-          </label>
-        ) : (
-          <label className="field">
-            الإيميل
-            <input
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              autoComplete="email"
-              required
-            />
-          </label>
-        )}
+        <label className="field">
+          الإيميل
+          <input
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            autoComplete="email"
+            required
+          />
+        </label>
         {mode !== 'reset' ? (
           <label className="field">
             كلمة السر
@@ -304,7 +258,7 @@ function AuthForm() {
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
-              minLength={mode === 'branch' ? undefined : 8}
+              minLength={8}
               required
             />
           </label>
@@ -316,37 +270,18 @@ function AuthForm() {
           type="submit"
           disabled={
             busy ||
-            (mode === 'branch'
-              ? !branchCode || !password
-              : mode === 'reset'
-                ? !email
-                : mode === 'up'
-                  ? !email || !password || !fullName || !mobile
-                  : !email || !password)
+            (mode === 'reset' ? !email : mode === 'up' ? !email || !password || !fullName || !mobile : !email || !password)
           }
         >
           {busy
             ? 'لحظة…'
-            : mode === 'branch'
-              ? 'دخول الفرع'
-              : mode === 'in'
-                ? 'تسجيل الدخول'
-                : mode === 'up'
-                  ? 'إنشاء الحساب'
-                  : 'ابعت لينك الاسترجاع'}
+            : mode === 'in'
+              ? 'تسجيل الدخول'
+              : mode === 'up'
+                ? 'إنشاء الحساب'
+                : 'ابعت لينك الاسترجاع'}
         </button>
-        <button
-          type="button"
-          className="linkbtn"
-          onClick={() => {
-            setMode(mode === 'branch' ? 'in' : 'branch')
-            setError('')
-            setInfo('')
-          }}
-        >
-          {mode === 'branch' ? 'دخول المالك بالإيميل' : 'دخول فرع بكود وكلمة سر'}
-        </button>
-        {mode !== 'branch' && mode !== 'reset' ? (
+        {mode !== 'reset' ? (
           <>
             <button
               type="button"
@@ -373,8 +308,7 @@ function AuthForm() {
               </button>
             ) : null}
           </>
-        ) : null}
-        {mode === 'reset' ? (
+        ) : (
           <button
             type="button"
             className="linkbtn"
@@ -386,28 +320,20 @@ function AuthForm() {
           >
             رجوع لتسجيل الدخول
           </button>
-        ) : null}
+        )}
       </form>
     </div>
   )
 }
 
 interface OnboardingResult {
-  title: string
-  shopCode?: string
-  ingestKey?: string
-  branchCount?: number
+  shopName: string
+  shopCode: string
+  branchCount: number
 }
 
 function Onboarding({ onDone }: { onDone: () => void }) {
-  const [mode, setMode] = useState<'branch' | 'shop-code' | 'new-shop'>('branch')
-  const [branchCode, setBranchCode] = useState('')
-  const [branchPassword, setBranchPassword] = useState('')
   const [shopCodeInput, setShopCodeInput] = useState('')
-  const [shopName, setShopName] = useState('')
-  const [branchName, setBranchName] = useState('')
-  const [currency, setCurrency] = useState('EGP')
-  const [timezone, setTimezone] = useState('Africa/Cairo')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState<OnboardingResult | null>(null)
@@ -417,65 +343,21 @@ function Onboarding({ onDone }: { onDone: () => void }) {
     if (!supabase) return
     setBusy(true)
     setError('')
-
-    if (mode === 'branch') {
-      const { data, error: rpcError } = await supabase.rpc('attach_branch', {
-        p_code: branchCode.trim(),
-        p_password: branchPassword
-      })
-      if (rpcError) {
-        setError(rpcError.message)
-        setBusy(false)
-        return
-      }
-      const attached = data as { ok?: boolean; error?: string; branch?: { name?: string } } | null
-      if (!attached?.ok) {
-        setError(attached?.error ?? 'كود الفرع أو كلمة السر غلط.')
-        setBusy(false)
-        return
-      }
-      setResult({ title: attached.branch?.name ?? branchCode.trim().toUpperCase() })
-      setBusy(false)
-      return
-    }
-
-    if (mode === 'shop-code') {
-      const { data, error: rpcError } = await supabase.rpc('claim_shop_by_code', {
-        p_code: shopCodeInput.trim()
-      })
-      if (rpcError) {
-        setError(rpcError.message)
-        setBusy(false)
-        return
-      }
-      const claimed = data as { shop_name?: string; shop_code?: string; branches?: unknown[] } | null
-      setResult({
-        title: claimed?.shop_name ?? shopName.trim(),
-        shopCode: claimed?.shop_code ?? shopCodeInput.trim().toUpperCase(),
-        branchCount: Array.isArray(claimed?.branches) ? claimed.branches.length : 0
-      })
-      setBusy(false)
-      return
-    }
-
-    const { data, error: rpcError } = await supabase.rpc('create_shop_with_branch', {
-      p_shop_name: shopName.trim(),
-      p_branch_name: branchName.trim(),
-      p_branch_code: null,
-      p_currency: currency,
-      p_timezone: timezone
+    const { data, error: rpcError } = await supabase.rpc('claim_shop_by_code', {
+      p_code: shopCodeInput.trim()
     })
     if (rpcError) {
       setError(rpcError.message)
       setBusy(false)
       return
     }
-    const created = data as { shop_name?: string; shop_code?: string; ingest_key?: string } | null
+    const claimed = data as
+      | { ok?: boolean; shop_name?: string; shop_code?: string; branches?: unknown[] }
+      | null
     setResult({
-      title: created?.shop_name ?? shopName.trim(),
-      shopCode: created?.shop_code ?? '',
-      ingestKey: created?.ingest_key ?? undefined,
-      branchCount: 1
+      shopName: claimed?.shop_name ?? '',
+      shopCode: claimed?.shop_code ?? shopCodeInput.trim().toUpperCase(),
+      branchCount: Array.isArray(claimed?.branches) ? claimed.branches.length : 0
     })
     setBusy(false)
   }
@@ -485,26 +367,16 @@ function Onboarding({ onDone }: { onDone: () => void }) {
       <div className="login-wrap">
         <div className="login-card">
           <span className="eyebrow">EGSOFT · OWNER</span>
-          <h1>«{result.title}» جاهز</h1>
-          {result.shopCode ? (
-            <div className="field">
-              كود المتجر
-              <code className="keybox">{result.shopCode}</code>
-            </div>
-          ) : null}
-          {result.ingestKey ? (
-            <div className="field">
-              مفتاح رفع أول فرع
-              <code className="keybox">{result.ingestKey}</code>
-            </div>
-          ) : null}
-          {result.branchCount !== undefined && !result.ingestKey ? (
-            <div className="notice info">
-              {result.branchCount
-                ? `الفروع المربوطة بحسابك: ${result.branchCount}.`
-                : 'مفيش فروع مربوطة لسه. ضيف فرع بكوده وكلمة السر بتاعته من اللوحة.'}
-            </div>
-          ) : null}
+          <h1>«{result.shopName || 'متجرك'}» بقى على حسابك</h1>
+          <div className="field">
+            كود المتجر
+            <code className="keybox">{result.shopCode}</code>
+          </div>
+          <div className="notice info">
+            {result.branchCount
+              ? `الفروع اللي على المتجر: ${result.branchCount}. كلها هتظهر في اللوحة.`
+              : 'لسه مفيش فرع رفع بياناته. أول ما جهاز فرع يشتغل بكود المتجر ده هيظهر هنا لوحده.'}
+          </div>
           <button className="primary-btn" type="button" onClick={onDone}>
             افتح اللوحة
           </button>
@@ -517,114 +389,27 @@ function Onboarding({ onDone }: { onDone: () => void }) {
     <div className="login-wrap">
       <form className="login-card" onSubmit={submit}>
         <span className="eyebrow">EGSOFT · OWNER</span>
-        <h1>اربط فرعك</h1>
+        <h1>اربط متجرك</h1>
         <p className="muted">
-          {mode === 'branch'
-            ? 'اكتب كود الفرع وكلمة السر اللي بيظهرهم تطبيق الفرع. الفرع ده هو اللي هتشوفه في اللوحة.'
-            : mode === 'shop-code'
-              ? 'لو معاك كود متجر من اللي باعلك البرنامج، اكتبه هنا.'
-              : 'لو مش عندك فرع مسجل لسه، اعمل متجر وأول فرع من هنا.'}
+          اكتب كود المتجر مرة واحدة. الكود بيظهر في شاشة الإدارة في جهاز الكاشير الرئيسي، وبعدها كل فروع المتجر
+          بتظهر في اللوحة على طول.
         </p>
-
-        {mode === 'branch' ? (
-          <>
-            <label className="field">
-              كود الفرع
-              <input
-                value={branchCode}
-                onChange={(event) => setBranchCode(event.target.value)}
-                placeholder="TST184"
-                autoComplete="off"
-              />
-            </label>
-            <label className="field">
-              كلمة سر الفرع
-              <input
-                type="password"
-                value={branchPassword}
-                onChange={(event) => setBranchPassword(event.target.value)}
-                autoComplete="off"
-              />
-            </label>
-          </>
-        ) : null}
-
-        {mode === 'shop-code' ? (
-          <label className="field">
-            كود المتجر
-            <input
-              value={shopCodeInput}
-              onChange={(event) => setShopCodeInput(event.target.value)}
-              placeholder="A3F9C21B7D"
-              autoComplete="off"
-            />
-          </label>
-        ) : null}
-
-        {mode === 'new-shop' ? (
-          <>
-            <label className="field">
-              اسم المتجر
-              <input value={shopName} onChange={(event) => setShopName(event.target.value)} />
-            </label>
-            <label className="field">
-              اسم أول فرع
-              <input value={branchName} onChange={(event) => setBranchName(event.target.value)} />
-            </label>
-            <label className="field">
-              عملة الفرع
-              <select value={currency} onChange={(event) => setCurrency(event.target.value)}>
-                <option value="EGP">جنيه مصري (ج.م)</option>
-                <option value="SAR">ريال سعودي (ر.س)</option>
-              </select>
-            </label>
-            <label className="field">
-              توقيت الفرع
-              <select value={timezone} onChange={(event) => setTimezone(event.target.value)}>
-                <option value="Africa/Cairo">Africa/Cairo</option>
-                <option value="Asia/Riyadh">Asia/Riyadh</option>
-              </select>
-            </label>
-          </>
-        ) : null}
-
+        <label className="field">
+          كود المتجر
+          <input
+            value={shopCodeInput}
+            onChange={(event) => setShopCodeInput(event.target.value)}
+            placeholder="A3F9C21B7D"
+            autoComplete="off"
+          />
+        </label>
         {error ? <div className="notice warn">{error}</div> : null}
-
-        <button
-          className="primary-btn"
-          type="submit"
-          disabled={
-            busy ||
-            (mode === 'branch'
-              ? !branchCode || !branchPassword
-              : mode === 'shop-code'
-                ? !shopCodeInput
-                : !shopName || !branchName)
-          }
-        >
-          {busy ? 'لحظة…' : mode === 'branch' ? 'ربط الفرع' : mode === 'shop-code' ? 'اربط المتجر' : 'إنشاء المتجر'}
+        <button className="primary-btn" type="submit" disabled={busy || !shopCodeInput.trim()}>
+          {busy ? 'لحظة…' : 'اربط المتجر'}
         </button>
-
-        <button
-          type="button"
-          className="linkbtn"
-          onClick={() => {
-            setMode(mode === 'new-shop' ? 'branch' : 'new-shop')
-            setError('')
-          }}
-        >
-          {mode === 'new-shop' ? 'عندي كود فرع' : 'معنديش كود فرع'}
-        </button>
-        <button
-          type="button"
-          className="linkbtn"
-          onClick={() => {
-            setMode(mode === 'shop-code' ? 'branch' : 'shop-code')
-            setError('')
-          }}
-        >
-          {mode === 'shop-code' ? 'رجوع لكود الفرع' : 'عندي كود متجر'}
-        </button>
+        <p className="muted small">
+          لو الكود مش معاك، افتح تطبيق الكاشير على الجهاز الرئيسي، وروح لإعدادات المتجر، وهتلاقي الكود مكتوب هناك.
+        </p>
         <button
           type="button"
           className="linkbtn"
@@ -638,7 +423,6 @@ function Onboarding({ onDone }: { onDone: () => void }) {
     </div>
   )
 }
-
 
 function SetNewPassword() {
   const [password, setPassword] = useState('')

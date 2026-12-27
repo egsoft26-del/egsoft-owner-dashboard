@@ -10,6 +10,8 @@ export interface DashboardData {
   ops: BranchOps[]
   inventory: InventoryRow[]
   loading: boolean
+  /** خلص تحميل قايمة الأيام، حتى لو رجعت فاضية */
+  daysLoaded: boolean
   error: string
   reload: () => void
 }
@@ -22,6 +24,7 @@ export function useDashboardData(branchIds: string[], date: string): DashboardDa
   const [ops, setOps] = useState<BranchOps[]>([])
   const [inventory, setInventory] = useState<InventoryRow[]>([])
   const [loading, setLoading] = useState(true)
+  const [daysLoaded, setDaysLoaded] = useState(false)
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
   const key = branchIds.join(',')
@@ -52,6 +55,9 @@ export function useDashboardData(branchIds: string[], date: string): DashboardDa
       })
       .catch((reason: Error) => {
         if (alive) setError(reason.message)
+      })
+      .finally(() => {
+        if (alive) setDaysLoaded(true)
       })
     return () => {
       alive = false
@@ -91,10 +97,13 @@ export function useDashboardData(branchIds: string[], date: string): DashboardDa
       .catch((reason: Error) => {
         if (alive) setError(reason.message)
       })
+      .finally(() => {
+        if (alive) setDaysLoaded(true)
+      })
     return () => {
       alive = false
     }
   }, [key, version])
 
-  return { branches, days, day, trend, ops, inventory, loading, error, reload }
+  return { branches, days, day, trend, ops, inventory, loading, daysLoaded, error, reload }
 }

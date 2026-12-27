@@ -1,58 +1,15 @@
 import { supabase } from './supabase'
 
 /**
- * صفحة أكواد الاشتراك بتظهر لصاحب النظام بس.
+ * صفحة صاحب النظام بتظهر لحساب المنصة بس.
  * الفحص الحقيقي على السيرفر: كل دالة في قاعدة البيانات بترفض أي حساب مش أدمن،
  * فالواجهة دي بتخفي الصفحة وخلاص، مش هي القفل.
  */
-export interface IssuedCode {
-  id: string
-  branch_code: string
-  branch_name: string | null
-  period_month: string
-  expires_on: string
-  code: string
-  issued_at: string
-  issued_by_email: string | null
-  revoked_at: string | null
-  expired: boolean
-}
-
 export async function checkAdmin(): Promise<boolean> {
   if (!supabase) return false
   const { data, error } = await supabase.rpc('is_platform_admin')
   if (error) return false
   return data === true
-}
-
-export async function issueCode(
-  branchCode: string,
-  month: string
-): Promise<{ ok: boolean; error?: string; code?: string; expiresOn?: string; branchFound?: boolean }> {
-  if (!supabase) return { ok: false, error: 'إعدادات Supabase ناقصة.' }
-  const monthDate = /^\d{4}-\d{2}$/.test(month) ? `${month}-01` : month
-  const { data, error } = await supabase.rpc('issue_subscription_code', {
-    p_branch_code: branchCode.trim().toUpperCase(),
-    p_month: monthDate
-  })
-  if (error) return { ok: false, error: error.message }
-  const result = data as
-    | { ok?: boolean; error?: string; code?: string; expires_on?: string; branch_found?: boolean }
-    | null
-  if (!result?.ok) return { ok: false, error: result?.error ?? 'مقدرناش نصدر الكود.' }
-  return {
-    ok: true,
-    code: result.code,
-    expiresOn: result.expires_on,
-    branchFound: result.branch_found
-  }
-}
-
-export async function listCodes(limit = 200): Promise<{ rows: IssuedCode[]; error?: string }> {
-  if (!supabase) return { rows: [], error: 'إعدادات Supabase ناقصة.' }
-  const { data, error } = await supabase.rpc('list_subscription_codes', { p_limit: limit })
-  if (error) return { rows: [], error: error.message }
-  return { rows: (data ?? []) as IssuedCode[] }
 }
 
 /* ------------------------- طلبات نقل الأجهزة ------------------------- */
