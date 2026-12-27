@@ -2607,3 +2607,470 @@ input[type='time'] {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* --------------------------- صفحة الشكوى العامة --------------------------- */
+/* نفس لغة صفحة المنيو: خلفية دافية فاتحة، وكارت أبيض. الصفحة دي بتتفتح من موبايل العميل. */
+
+.cmp-page {
+  min-height: 100dvh;
+  background: #faf7f2;
+  color: #1f2328;
+  padding: 0 0 28px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.cmp-head {
+  padding: 26px 18px 16px;
+  text-align: center;
+  border-bottom: 1px solid #e8e0d4;
+  background: #fffdf9;
+}
+
+.cmp-eyebrow {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: #0f7a4f;
+  background: #eef7f1;
+  border: 1px solid #d9ebe0;
+  border-radius: 20px;
+  padding: 3px 12px;
+  margin-bottom: 10px;
+}
+
+.cmp-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  color: #171a1e;
+}
+
+.cmp-branch {
+  margin: 5px 0 0;
+  font-size: 12.5px;
+  color: #7a7166;
+}
+
+.cmp-shell {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 0 14px;
+}
+
+.cmp-loading {
+  text-align: center;
+  color: #8a8073;
+  padding: 40px 0;
+}
+
+.cmp-card {
+  margin-top: 16px;
+  background: #fff;
+  border: 1px solid #eee6d9;
+  border-radius: 18px;
+  padding: 16px;
+}
+
+.cmp-question {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #171a1e;
+}
+
+.cmp-hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: #7a7166;
+}
+
+.cmp-faces {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.cmp-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 2px 7px;
+  background: #fff;
+  border: 1px solid #ece4d8;
+  border-radius: 14px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.cmp-face:active {
+  transform: scale(0.96);
+}
+
+.cmp-face.on {
+  border-color: #0f7a4f;
+  background: #f1f8f3;
+  box-shadow: inset 0 0 0 1px #0f7a4f;
+}
+
+.cmp-face-emoji {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.cmp-face-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #6b6358;
+}
+
+.cmp-face.on .cmp-face-label {
+  color: #0f7a4f;
+}
+
+.cmp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.cmp-chip {
+  border: 1px solid #e6ded1;
+  background: #fdfbf7;
+  color: #4a4238;
+  border-radius: 20px;
+  padding: 6px 13px;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.cmp-chip.on {
+  border-color: #0f7a4f;
+  background: #eef7f1;
+  color: #0f7a4f;
+}
+
+.cmp-field {
+  display: block;
+  margin-top: 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #4a4238;
+}
+
+.cmp-field textarea,
+.cmp-field input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  border: 1px solid #e2dbcf;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 400;
+  color: #1f2328;
+  background: #fff;
+  resize: vertical;
+}
+
+.cmp-field textarea:focus,
+.cmp-field input:focus {
+  outline: none;
+  border-color: #0f7a4f;
+}
+
+.cmp-count {
+  display: block;
+  text-align: left;
+  font-size: 10.5px;
+  font-weight: 400;
+  color: #9a9186;
+  margin-top: 3px;
+}
+
+.cmp-error {
+  margin-top: 12px;
+  background: #fbeeee;
+  border: 1px solid #f0d3d3;
+  color: #a33;
+  border-radius: 12px;
+  padding: 9px 12px;
+  font-size: 12.5px;
+}
+
+.cmp-submit {
+  width: 100%;
+  margin-top: 16px;
+  border: 0;
+  border-radius: 14px;
+  padding: 13px 16px;
+  background: #0f7a4f;
+  color: #fff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.cmp-submit:disabled {
+  background: #cfd8d2;
+  color: #7d8a83;
+  cursor: not-allowed;
+}
+
+.cmp-foot-note {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 11.5px;
+  color: #9a9186;
+}
+
+.cmp-done {
+  text-align: center;
+  padding: 28px 18px;
+}
+
+.cmp-done-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #eef7f1;
+  border: 1px solid #cfe8d8;
+  color: #0f7a4f;
+  font-size: 22px;
+  font-weight: 800;
+  margin-bottom: 12px;
+}
+
+.cmp-done h2 {
+  margin: 0 0 6px;
+  font-size: 19px;
+  font-weight: 800;
+  color: #171a1e;
+}
+
+.cmp-linkbtn {
+  margin-top: 14px;
+  background: none;
+  border: 0;
+  color: #0f7a4f;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.cmp-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 560px;
+  margin: 20px auto 0;
+  padding: 0 18px;
+  font-size: 11.5px;
+  color: #8a8073;
+}
+
+/* --------------------------- صندوق الشكاوى في اللوحة --------------------------- */
+
+.bell.has-unread .badge {
+  background: var(--amber);
+  color: #1b1408;
+}
+
+.inbox-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 2px 0 10px;
+}
+
+.inbox-tab {
+  border: 1px solid #2e3945;
+  background: var(--card-2);
+  color: var(--muted);
+  border-radius: 20px;
+  padding: 4px 12px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.inbox-tab.on {
+  background: rgba(65, 201, 142, 0.14);
+  border-color: rgba(65, 201, 142, 0.35);
+  color: var(--green-2);
+}
+
+.inbox-row {
+  display: flex;
+  align-items: stretch;
+  gap: 9px;
+  width: 100%;
+  text-align: right;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line-2);
+  padding: 11px 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.inbox-row:first-of-type {
+  border-top: 0;
+}
+
+/* غير المقروء: خط جانبي أخضر وخلفية خفيفة — زي رسالة لسه ما اتفتحتش */
+.inbox-row.unread {
+  background: rgba(65, 201, 142, 0.06);
+  border-radius: 12px;
+  padding: 11px 9px;
+  border-top-color: transparent;
+  margin-bottom: 4px;
+}
+
+.inbox-row.open {
+  background: var(--card-2);
+  border-radius: 12px;
+  padding: 11px 9px;
+}
+
+.inbox-mark {
+  flex: 0 0 3px;
+  border-radius: 2px;
+  background: transparent;
+}
+
+.inbox-row.unread .inbox-mark {
+  background: var(--green);
+}
+
+.inbox-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.inbox-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inbox-branch {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.inbox-row.unread .inbox-branch {
+  color: #f2f8f5;
+  font-weight: 800;
+}
+
+.inbox-time {
+  font-size: 10.5px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.inbox-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.inbox-rating,
+.inbox-reason {
+  font-size: 10.5px;
+  color: var(--text-2);
+  background: var(--card-2);
+  border: 1px solid #2e3945;
+  border-radius: 20px;
+  padding: 1px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.inbox-new {
+  font-size: 10px;
+  font-weight: 800;
+  color: #0e1a15;
+  background: var(--green);
+  border-radius: 20px;
+  padding: 1px 8px;
+}
+
+.inbox-body {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.55;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.inbox-body.full {
+  -webkit-line-clamp: unset;
+  display: block;
+  color: var(--text-2);
+}
+
+.inbox-body.empty {
+  color: var(--dim);
+  font-style: italic;
+}
+
+.inbox-phone,
+.inbox-read {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.inbox-phone {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: right;
+  color: var(--text-2);
+}
+
+/* وش التقييم مرسوم، مش إيموجي: نفس الشكل على كل موبايل */
+.cmp-face-emoji {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #bdb3a4;
+}
+
+.cmp-face-emoji svg {
+  display: block;
+}
+
+.cmp-face.on .cmp-face-emoji {
+  color: #0f7a4f;
+}
+
+.inbox-rating svg {
+  display: block;
+  color: var(--green-2);
+}

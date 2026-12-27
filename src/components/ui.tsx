@@ -26,6 +26,7 @@ import {
   AlertIcon,
   BellIcon,
   BoxIcon,
+  MailIcon,
   CalendarIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -38,7 +39,17 @@ import {
   StoreIcon
 } from './icons'
 
-export type Route = 'home' | 'sales' | 'ops' | 'inventory' | 'more' | 'expenses' | 'returns' | 'alerts' | 'admin'
+export type Route =
+  | 'home'
+  | 'sales'
+  | 'ops'
+  | 'inventory'
+  | 'more'
+  | 'expenses'
+  | 'returns'
+  | 'alerts'
+  | 'complaints'
+  | 'admin'
 
 export const PAYMENT_COLORS: Record<string, string> = {
   cash: '#41C98E',
@@ -656,6 +667,8 @@ export function Header({
   sub,
   alertCount,
   onAlerts,
+  complaintCount = 0,
+  onComplaints,
   onRefresh,
   refreshing = false
 }: {
@@ -663,6 +676,9 @@ export function Header({
   sub: string
   alertCount: number
   onAlerts: () => void
+  /** عدد الشكاوى اللي لسه ما اتقريتش. الشكاوى زي الرسايل، فليها عدّاد لوحدها. */
+  complaintCount?: number
+  onComplaints?: () => void
   onRefresh: () => void
   refreshing?: boolean
 }) {
@@ -676,6 +692,17 @@ export function Header({
         <button type="button" className={`iconbtn ${refreshing ? 'busy' : ''}`} onClick={onRefresh} aria-label="تحديث" disabled={refreshing}>
           <RefreshIcon size={17} />
         </button>
+        {onComplaints ? (
+          <button
+            type="button"
+            className={`bell ${complaintCount > 0 ? 'has-unread' : ''}`}
+            onClick={onComplaints}
+            aria-label={`شكاوى العملاء، ${complaintCount} غير مقروءة`}
+          >
+            <MailIcon />
+            {complaintCount > 0 ? <span className="badge">{complaintCount}</span> : null}
+          </button>
+        ) : null}
         <button type="button" className="bell" onClick={onAlerts} aria-label={`التنبيهات، ${alertCount}`}>
           <BellIcon />
           {alertCount > 0 ? <span className="badge">{alertCount}</span> : null}
@@ -697,7 +724,8 @@ const TABS: { route: Route; label: string; icon: (props: { size?: number }) => R
 ]
 
 export function TabBar({ route, onNavigate }: { route: Route; onNavigate: (route: Route) => void }) {
-  const active: Route = route === 'expenses' || route === 'returns' || route === 'alerts' ? 'more' : route
+  const active: Route =
+    route === 'expenses' || route === 'returns' || route === 'alerts' || route === 'complaints' ? 'more' : route
   return (
     <nav className="nav" aria-label="أقسام التطبيق">
       {TABS.map((tab) => (

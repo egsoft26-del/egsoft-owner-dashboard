@@ -3,7 +3,7 @@ import { currencySymbol, formatAmount, formatMoney, shortDayLabel, timeLabel } f
 import { useEffect, useState, type FormEvent } from 'react'
 import { Card, CardHead, Empty, MoreRow } from '../components/ui'
 import { supabase } from '../lib/supabase'
-import { AlertIcon, BagIcon, BoxIcon, WalletIcon } from '../components/icons'
+import { AlertIcon, BagIcon, BoxIcon, MailIcon, WalletIcon } from '../components/icons'
 import { MenuCard } from './MenuCard'
 import { TablesCard } from './TablesCard'
 import type { Branch } from '../data/types'
@@ -13,6 +13,7 @@ import type { ScreenProps } from './shared'
 interface MoreProps extends ScreenProps {
   onNavigate: (route: Route) => void
   alertCount: number
+  complaintCount: number
   sourceLabel: string
   sourceNote: string
   branches: Branch[]
@@ -39,6 +40,12 @@ export function MoreScreen(props: MoreProps) {
   return (
     <div className="stack">
       <Card>
+        <MoreRow
+          icon={<MailIcon size={16} />}
+          label="شكاوى العملاء"
+          value={props.complaintCount ? `${props.complaintCount} شكوى جديدة` : 'مفيش شكاوى جديدة'}
+          onClick={() => props.onNavigate('complaints')}
+        />
         <MoreRow
           icon={<AlertIcon size={16} />}
           label="التنبيهات"

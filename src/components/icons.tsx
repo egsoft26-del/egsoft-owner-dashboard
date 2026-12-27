@@ -70,6 +70,15 @@ export function BellIcon({ size = 18 }: IconProps) {
   )
 }
 
+export function MailIcon({ size = 18 }: IconProps) {
+  return (
+    <svg {...base(size)}>
+      <rect x="3" y="5.5" width="18" height="13" rx="3" />
+      <path d="m4.5 8 6.4 4.6a2 2 0 0 0 2.2 0L19.5 8" />
+    </svg>
+  )
+}
+
 export function CalendarIcon({ size = 18 }: IconProps) {
   return (
     <svg {...base(size)}>

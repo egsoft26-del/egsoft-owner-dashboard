@@ -23,12 +23,26 @@ import { InventoryScreen } from './screens/Inventory'
 import { ExpensesScreen } from './screens/Expenses'
 import { ReturnsScreen } from './screens/Returns'
 import { AlertsScreen } from './screens/Alerts'
+import { ComplaintsScreen } from './screens/Complaints'
+import { loadOwnerComplaints } from './lib/complaints'
+import { COMPLAINTS_CHANGED_EVENT } from './hooks/useComplaints'
 import { MoreScreen } from './screens/More'
 import { AdminScreen } from './screens/Admin'
 import { checkAdmin } from './lib/admin'
 import type { ScreenProps } from './screens/shared'
 
-const ROUTES: Route[] = ['home', 'sales', 'ops', 'inventory', 'more', 'expenses', 'returns', 'alerts', 'admin']
+const ROUTES: Route[] = [
+  'home',
+  'sales',
+  'ops',
+  'inventory',
+  'more',
+  'expenses',
+  'returns',
+  'alerts',
+  'complaints',
+  'admin'
+]
 const TITLES: Record<Route, string> = {
   home: 'ملخص اليوم',
   sales: 'المبيعات',
@@ -38,6 +52,7 @@ const TITLES: Record<Route, string> = {
   expenses: 'المصروفات',
   returns: 'المرتجعات',
   alerts: 'التنبيهات',
+  complaints: 'شكاوى العملاء',
   admin: 'صاحب النظام'
 }
 
@@ -65,10 +80,30 @@ export default function Dashboard() {
   const [syncNote, setSyncNote] = useState<{ tone: 'info' | 'ok' | 'warn'; text: string } | null>(null)
   // الأدمن بيتحدد على السيرفر؛ لو مش أدمن الرابط ده مش بيتفتح
   const [isAdmin, setIsAdmin] = useState(false)
+  // عدد الشكاوى اللي لسه ما اتقريتش: بيظهر على أيقونة الرسايل في الهيدر
+  const [complaintUnread, setComplaintUnread] = useState(0)
 
   useEffect(() => {
     if (dataSource.meta.isDemo) return
     void checkAdmin().then(setIsAdmin)
+  }, [])
+
+  // الشكاوى بتتسأل كل دقيقة، وأي شكوى اتقريت في الشاشة بتحدّث العدّاد على طول.
+  useEffect(() => {
+    if (dataSource.meta.isDemo) return
+    let alive = true
+    const load = async () => {
+      const result = await loadOwnerComplaints(1)
+      if (alive && result.ok) setComplaintUnread(result.unread)
+    }
+    void load()
+    const timer = window.setInterval(() => void load(), 60_000)
+    window.addEventListener(COMPLAINTS_CHANGED_EVENT, load)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+      window.removeEventListener(COMPLAINTS_CHANGED_EVENT, load)
+    }
   }, [])
 
   useEffect(() => {
@@ -217,7 +252,8 @@ export default function Dashboard() {
       : `${branchLabel} · ${date ? dayLabel(date) : dayLabel(todayKey)}`
 
   const title = route === 'home' && !isToday && date ? `ملخص ${shortDayLabel(date)}` : TITLES[route]
-  const isSubRoute = route === 'expenses' || route === 'returns' || route === 'alerts'
+  const isSubRoute =
+    route === 'expenses' || route === 'returns' || route === 'alerts' || route === 'complaints'
 
   return (
     <div className="shell">
@@ -227,6 +263,8 @@ export default function Dashboard() {
           sub={sub}
           alertCount={alertCount}
           onAlerts={() => navigate('alerts')}
+          complaintCount={complaintUnread}
+          onComplaints={() => navigate('complaints')}
           onRefresh={() => void handleRefresh()}
           refreshing={syncBusy}
         />
@@ -282,6 +320,7 @@ export default function Dashboard() {
         {date && route === 'expenses' ? <ExpensesScreen {...screenProps} /> : null}
         {date && route === 'returns' ? <ReturnsScreen {...screenProps} /> : null}
         {date && route === 'alerts' ? <AlertsScreen {...screenProps} /> : null}
+        {route === 'complaints' ? <ComplaintsScreen /> : null}
         {route === 'admin' ? (
           isAdmin ? (
             <AdminScreen />
@@ -294,6 +333,7 @@ export default function Dashboard() {
             {...screenProps}
             onNavigate={navigate}
             alertCount={alertCount}
+            complaintCount={complaintUnread}
             sourceLabel={dataSource.meta.label}
             sourceNote={dataSource.meta.note}
             branches={branches}
