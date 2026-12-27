@@ -2601,3 +2601,9 @@ input[type='time'] {
   justify-content: space-between;
   gap: 8px;
 }
+
+.devactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

@@ -67,6 +67,7 @@ export interface DeviceRequest {
   to_machine_id: string
   to_machine_label: string | null
   state: 'pending' | 'approved' | 'refused'
+  decision: 'handover' | 'replacement' | 'refuse' | null
   requested_at: string
   decided_at: string | null
   decided_by_email: string | null
@@ -103,18 +104,20 @@ export async function listBranchDevices(): Promise<{ rows: BranchDevice[]; error
   return { rows: Array.isArray(data) ? (data as BranchDevice[]) : [] }
 }
 
+export type DeviceDecision = 'handover' | 'replacement' | 'refuse'
+
 export async function decideDeviceRequest(
   requestId: string,
-  approve: boolean,
+  decision: DeviceDecision,
   reason?: string
-): Promise<{ ok: boolean; state?: string; error?: string }> {
+): Promise<{ ok: boolean; state?: string; decision?: string; error?: string }> {
   if (!supabase) return { ok: false, error: 'إعدادات Supabase ناقصة.' }
   const { data, error } = await supabase.rpc('decide_device_request', {
     p_request_id: requestId,
-    p_approve: approve,
-    p_reason: approve ? null : reason?.trim() || 'مرفوض'
+    p_decision: decision,
+    p_reason: decision === 'refuse' ? reason?.trim() || 'مرفوض' : null
   })
   if (error) return { ok: false, error: error.message }
-  const result = data as { ok?: boolean; state?: string; error?: string } | null
-  return { ok: Boolean(result?.ok), state: result?.state, error: result?.error }
+  const result = data as { ok?: boolean; state?: string; decision?: string; error?: string } | null
+  return { ok: Boolean(result?.ok), state: result?.state, decision: result?.decision, error: result?.error }
 }
