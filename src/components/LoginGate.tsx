@@ -21,6 +21,23 @@ interface OwnerState {
 
 const PENDING_PROFILE_KEY = 'egsoft.pending.profile'
 
+// رسايل الأخطاء الجاية من Supabase بالإنجليزي بتتحول لعربي واضح
+function plainAuthError(message: string): string {
+  if (/already registered|already exists|user already/i.test(message)) {
+    return 'الإيميل ده معمول بيه حساب قبل كده. سجّل دخول، أو استرجع كلمة السر.'
+  }
+  if (/rate limit|too many/i.test(message)) {
+    return 'محاولات كتير في وقت قصير. استنى شوية وجرّب تاني.'
+  }
+  if (/email/i.test(message) && /invalid/i.test(message)) {
+    return 'الإيميل ده مش مقبول. اكتب إيميل حقيقي.'
+  }
+  if (/not confirmed/i.test(message)) {
+    return 'الإيميل لسه مش متأكد. افتح لينك التأكيد اللي في إيميلك الأول، وبعدها سجّل دخول.'
+  }
+  return message
+}
+
 function isRecoveryLink(): boolean {
   return new URLSearchParams(window.location.search).get('mode') === 'recovery'
 }
@@ -120,6 +137,7 @@ function AuthForm() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
+  const [pendingConfirm, setPendingConfirm] = useState('')
 
   const submitBranch = async () => {
     if (!supabase) return
@@ -179,7 +197,7 @@ function AuthForm() {
         setError(
           authError.message === 'Invalid login credentials'
             ? 'الإيميل أو كلمة السر غلط.'
-            : authError.message
+            : plainAuthError(authError.message)
         )
       }
     } else {
@@ -188,11 +206,39 @@ function AuthForm() {
         JSON.stringify({ full_name: fullName.trim(), mobile: mobile.trim() })
       )
       const { data, error: authError } = await supabase.auth.signUp({ email: email.trim(), password })
-      if (authError) setError(authError.message)
-      else if (!data.session) setInfo('بعتنا لينك تأكيد على الإيميل. افتحه، وبعدها سجّل دخول من هنا.')
+      if (authError) setError(plainAuthError(authError.message))
+      else if (!data.session) setPendingConfirm(email.trim())
       else setInfo('الحساب اتعمل.')
     }
     setBusy(false)
+  }
+
+  if (pendingConfirm) {
+    return (
+      <div className="login-wrap">
+        <div className="login-card">
+          <span className="eyebrow">EGSOFT · OWNER</span>
+          <h1>الحساب مستني تأكيد الإيميل</h1>
+          <p className="muted">
+            الحساب اتعمل على <b dir="ltr">{pendingConfirm}</b>، بس لسه مش مفعّل. مش هتقدر تسجّل دخول قبل ما تفتح لينك
+            التأكيد اللي اتبعت على الإيميل ده.
+          </p>
+          <div className="notice warn">
+            لو اللينك مش في الوارد، بص في السبام. من غير تأكيد الإيميل الحساب مش هيفتح.
+          </div>
+          <button
+            className="primary-btn"
+            type="button"
+            onClick={() => {
+              setPendingConfirm('')
+              setMode('in')
+            }}
+          >
+            فعّلت الإيميل — سجّل دخول
+          </button>
+        </div>
+      </div>
+    )
   }
 
   return (
