@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import type { Session } from '@supabase/supabase-js'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { dataSource } from '../data'
+import SiteLogin from './SiteLogin'
+import { hasSession } from '../lib/session'
 
 /**
  * بوابة الدخول بتتفتح بس لما يكون في قاعدة بيانات حقيقية.
@@ -12,6 +14,9 @@ import { dataSource } from '../data'
  */
 export default function LoginGate({ children }: { children: ReactNode }) {
   if (dataSource.meta.isDemo) return <>{children}</>
+  // جلسة الموقع (اسم مستخدم أو كود فرع) بتفتح اللوحة على طول.
+  // التوكن بيتأكد منه السيرفر مع أول قراءة؛ لو انتهى، المصدر بيرجّعنا هنا.
+  if (hasSession()) return <>{children}</>
   return <SupabaseGate>{children}</SupabaseGate>
 }
 
@@ -124,14 +129,14 @@ function SupabaseGate({ children }: { children: ReactNode }) {
   }
   if (checking) return <div className="login-wrap">جارٍ التحقق من الجلسة…</div>
   if (isRecoveryLink() && session) return <SetNewPassword />
-  if (!session) return <AuthForm />
+  if (!session) return <SiteLogin emailForm={<AuthForm bare />} />
   if (owner === undefined) return <div className="login-wrap">جارٍ تحميل حسابك…</div>
   if (!owner.hasShop) return <Onboarding onDone={loadShop} />
   if (error) return <div className="login-wrap">{error}</div>
   return <>{children}</>
 }
 
-function AuthForm() {
+function AuthForm({ bare = false }: { bare?: boolean }) {
   const [mode, setMode] = useState<'in' | 'up' | 'reset'>('in')
   const [fullName, setFullName] = useState('')
   const [mobile, setMobile] = useState('')
@@ -183,144 +188,158 @@ function AuthForm() {
   }
 
   if (pendingConfirm) {
+    const body = (
+      <>
+        <h1>الحساب مستني تأكيد الإيميل</h1>
+        <p className="muted">
+          الحساب اتعمل على <b dir="ltr">{pendingConfirm}</b>، بس لسه مش مفعّل. مش هتقدر تسجّل دخول قبل ما تفتح لينك
+          التأكيد اللي اتبعت على الإيميل ده.
+        </p>
+        <div className="notice warn">
+          لو اللينك مش في الوارد، بص في السبام. من غير تأكيد الإيميل الحساب مش هيفتح.
+        </div>
+        <button
+          className="primary-btn"
+          type="button"
+          onClick={() => {
+            setPendingConfirm('')
+            setMode('in')
+          }}
+        >
+          فعّلت الإيميل — سجّل دخول
+        </button>
+      </>
+    )
+    if (bare) return <div className="loginform">{body}</div>
     return (
       <div className="login-wrap">
         <div className="login-card">
           <span className="eyebrow">EGSOFT · OWNER</span>
-          <h1>الحساب مستني تأكيد الإيميل</h1>
-          <p className="muted">
-            الحساب اتعمل على <b dir="ltr">{pendingConfirm}</b>، بس لسه مش مفعّل. مش هتقدر تسجّل دخول قبل ما تفتح لينك
-            التأكيد اللي اتبعت على الإيميل ده.
-          </p>
-          <div className="notice warn">
-            لو اللينك مش في الوارد، بص في السبام. من غير تأكيد الإيميل الحساب مش هيفتح.
-          </div>
-          <button
-            className="primary-btn"
-            type="button"
-            onClick={() => {
-              setPendingConfirm('')
-              setMode('in')
-            }}
-          >
-            فعّلت الإيميل — سجّل دخول
-          </button>
+          {body}
         </div>
       </div>
     )
   }
+
+  const fields = (
+    <>
+      <p className="muted">
+        {mode === 'in'
+          ? 'سجّل دخول بحساب المالك.'
+          : mode === 'up'
+            ? 'اعمل حساب المالك على نفس الإيميل اللي هتستخدمه.'
+            : 'اكتب إيميلك وهنبعتلك لينك تغيّر منه كلمة السر.'}
+      </p>
+      {mode === 'up' ? (
+        <>
+          <label className="field">
+            الاسم
+            <input value={fullName} onChange={(event) => setFullName(event.target.value)} required />
+          </label>
+          <label className="field">
+            الموبايل
+            <input
+              value={mobile}
+              onChange={(event) => setMobile(event.target.value)}
+              inputMode="tel"
+              placeholder="01xxxxxxxxx"
+              required
+            />
+          </label>
+        </>
+      ) : null}
+      <label className="field">
+        الإيميل
+        <input
+          type="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          autoComplete="email"
+          required
+        />
+      </label>
+      {mode !== 'reset' ? (
+        <label className="field">
+          كلمة السر
+          <input
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
+            minLength={8}
+            required
+          />
+        </label>
+      ) : null}
+      {error ? <div className="notice warn">{error}</div> : null}
+      {info ? <div className="notice info">{info}</div> : null}
+      <button
+        className="primary-btn"
+        type="submit"
+        disabled={
+          busy ||
+          (mode === 'reset' ? !email : mode === 'up' ? !email || !password || !fullName || !mobile : !email || !password)
+        }
+      >
+        {busy
+          ? 'لحظة…'
+          : mode === 'in'
+            ? 'تسجيل الدخول'
+            : mode === 'up'
+              ? 'إنشاء الحساب'
+              : 'ابعت لينك الاسترجاع'}
+      </button>
+      {mode !== 'reset' ? (
+        <>
+          <button
+            type="button"
+            className="linkbtn"
+            onClick={() => {
+              setMode(mode === 'in' ? 'up' : 'in')
+              setError('')
+              setInfo('')
+            }}
+          >
+            {mode === 'in' ? 'مفيش حساب؟ اعمل حساب جديد' : 'عندك حساب؟ سجّل دخول'}
+          </button>
+          {mode === 'in' ? (
+            <button
+              type="button"
+              className="linkbtn"
+              onClick={() => {
+                setMode('reset')
+                setError('')
+                setInfo('')
+              }}
+            >
+              نسيت كلمة السر؟
+            </button>
+          ) : null}
+        </>
+      ) : (
+        <button
+          type="button"
+          className="linkbtn"
+          onClick={() => {
+            setMode('in')
+            setError('')
+            setInfo('')
+          }}
+        >
+          رجوع لتسجيل الدخول
+        </button>
+      )}
+    </>
+  )
+
+  if (bare) return <form className="loginform" onSubmit={submit}>{fields}</form>
 
   return (
     <div className="login-wrap">
       <form className="login-card" onSubmit={submit}>
         <span className="eyebrow">EGSOFT · OWNER</span>
         <h1>لوحة تحكم المالك</h1>
-        <p className="muted">
-          {mode === 'in'
-            ? 'سجّل دخول بحساب المالك.'
-            : mode === 'up'
-              ? 'اعمل حساب المالك على نفس الإيميل اللي هتستخدمه.'
-              : 'اكتب إيميلك وهنبعتلك لينك تغيّر منه كلمة السر.'}
-        </p>
-        {mode === 'up' ? (
-          <>
-            <label className="field">
-              الاسم
-              <input value={fullName} onChange={(event) => setFullName(event.target.value)} required />
-            </label>
-            <label className="field">
-              الموبايل
-              <input
-                value={mobile}
-                onChange={(event) => setMobile(event.target.value)}
-                inputMode="tel"
-                placeholder="01xxxxxxxxx"
-                required
-              />
-            </label>
-          </>
-        ) : null}
-        <label className="field">
-          الإيميل
-          <input
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            autoComplete="email"
-            required
-          />
-        </label>
-        {mode !== 'reset' ? (
-          <label className="field">
-            كلمة السر
-            <input
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
-              minLength={8}
-              required
-            />
-          </label>
-        ) : null}
-        {error ? <div className="notice warn">{error}</div> : null}
-        {info ? <div className="notice info">{info}</div> : null}
-        <button
-          className="primary-btn"
-          type="submit"
-          disabled={
-            busy ||
-            (mode === 'reset' ? !email : mode === 'up' ? !email || !password || !fullName || !mobile : !email || !password)
-          }
-        >
-          {busy
-            ? 'لحظة…'
-            : mode === 'in'
-              ? 'تسجيل الدخول'
-              : mode === 'up'
-                ? 'إنشاء الحساب'
-                : 'ابعت لينك الاسترجاع'}
-        </button>
-        {mode !== 'reset' ? (
-          <>
-            <button
-              type="button"
-              className="linkbtn"
-              onClick={() => {
-                setMode(mode === 'in' ? 'up' : 'in')
-                setError('')
-                setInfo('')
-              }}
-            >
-              {mode === 'in' ? 'مفيش حساب؟ اعمل حساب جديد' : 'عندك حساب؟ سجّل دخول'}
-            </button>
-            {mode === 'in' ? (
-              <button
-                type="button"
-                className="linkbtn"
-                onClick={() => {
-                  setMode('reset')
-                  setError('')
-                  setInfo('')
-                }}
-              >
-                نسيت كلمة السر؟
-              </button>
-            ) : null}
-          </>
-        ) : (
-          <button
-            type="button"
-            className="linkbtn"
-            onClick={() => {
-              setMode('in')
-              setError('')
-              setInfo('')
-            }}
-          >
-            رجوع لتسجيل الدخول
-          </button>
-        )}
+        {fields}
       </form>
     </div>
   )

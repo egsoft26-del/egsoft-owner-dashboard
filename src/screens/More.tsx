@@ -20,6 +20,13 @@ interface MoreProps extends ScreenProps {
   onSignOut?: () => void
   isDemo: boolean
   isAdmin?: boolean
+  /** جلسة الموقع: اسم مستخدم بيفتح كل فروعه، أو كود فرع بيفتح فرعه */
+  account?: {
+    kind: 'owner' | 'branch'
+    label: string
+    branches: number
+    expiresAt: string
+  } | null
 }
 
 /** آخر مرة جهاز الفرع رفع بيانات — الوقت نفسه، مش تقدير. */
@@ -94,7 +101,9 @@ export function MoreScreen(props: MoreProps) {
           ))
         )}
         <p className="muted small">
-          كل فروع المتجر بتظهر هنا لوحدها، فرع واحد أو عشرين. اللي مكتوب جنب كل فرع هو آخر مرة جهازه رفع بيانات.
+          {props.account?.kind === 'owner'
+            ? 'كل فرع متسجل بنفس اسم المستخدم ده بيظهر هنا لوحده، من غير ما تضيفه. اللي مكتوب جنب كل فرع هو آخر مرة جهازه رفع بيانات.'
+            : 'كل فروع المتجر بتظهر هنا لوحدها، فرع واحد أو عشرين. اللي مكتوب جنب كل فرع هو آخر مرة جهازه رفع بيانات.'}
         </p>
       </Card>
 
@@ -113,7 +122,37 @@ export function MoreScreen(props: MoreProps) {
 
       {!props.isDemo ? <TablesCard branches={props.branches} /> : null}
 
-      {!props.isDemo ? <AccountCard /> : null}
+      {props.account ? (
+        <Card>
+          <CardHead
+            title="الحساب"
+            tag={props.account.kind === 'owner' ? 'اسم مستخدم' : 'كود فرع'}
+          />
+          <div className="kv">
+            <span>{props.account.kind === 'owner' ? 'اسم المستخدم' : 'الفرع'}</span>
+            <b dir="ltr">{props.account.label}</b>
+          </div>
+          <div className="kv">
+            <span>
+              {props.account.kind === 'owner' ? 'الفروع اللي بتفتح مع الحساب' : 'الفرع اللي بيفتح مع الكود'}
+            </span>
+            <b>{formatAmount(props.account.branches)} فرع</b>
+          </div>
+          <div className="kv">
+            <span>الجلسة بتنتهي</span>
+            <b>
+              {shortDayLabel(props.account.expiresAt)} · {timeLabel(props.account.expiresAt)}
+            </b>
+          </div>
+          <p className="muted small">
+            {props.account.kind === 'owner'
+              ? 'أي فرع يتسجل بنفس اسم المستخدم ده هيظهر هنا لوحده. كلمة السر بتتغير من جهاز الفرع، من إعدادات الجهاز.'
+              : 'الدخول بكود الفرع بيفتح الفرع ده بس. عايز كل فروعك مع بعض؟ ادخل باسم المستخدم بدل الكود.'}
+          </p>
+        </Card>
+      ) : null}
+
+      {!props.isDemo && !props.account ? <AccountCard /> : null}
 
       {props.onSignOut ? (
         <Card>

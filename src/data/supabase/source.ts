@@ -75,7 +75,7 @@ function isLive(lastSeen: unknown): boolean {
   return Number.isFinite(stamp) && Date.now() - stamp < 90 * 60 * 1000
 }
 
-function shiftDay(dayKey: string, delta: number): string {
+export function shiftDay(dayKey: string, delta: number): string {
   const date = new Date(`${dayKey}T12:00:00`)
   date.setDate(date.getDate() + delta)
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -87,7 +87,7 @@ async function branchRows(): Promise<Row[]> {
   return (data ?? []) as Row[]
 }
 
-function toBranch(row: Row): Branch {
+export function toBranch(row: Row): Branch {
   const currency = text(row.currency).toUpperCase()
   return {
     id: text(row.id),
@@ -107,7 +107,7 @@ function asArray(value: unknown): Row[] {
   return Array.isArray(value) ? (value as Row[]) : []
 }
 
-interface SummaryRow extends Row {
+export interface SummaryRow extends Row {
   branch_id?: unknown
   business_date?: unknown
   bucket_hour?: unknown
@@ -213,7 +213,7 @@ async function summariesFor(branchIds: string[], date: string): Promise<SummaryR
   return (data ?? []) as SummaryRow[]
 }
 
-function buildBranchDay(branch: Branch, date: string, rows: SummaryRow[], previousSales: number | null): BranchDay {
+export function buildBranchDay(branch: Branch, date: string, rows: SummaryRow[], previousSales: number | null): BranchDay {
   const sales = rows.reduce((sum, row) => sum + num(row.sales_total), 0)
   const orders = rows.reduce((sum, row) => sum + num(row.orders_count), 0)
   const latest = rows.length ? rows[rows.length - 1] : undefined

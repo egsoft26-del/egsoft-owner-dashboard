@@ -1,13 +1,19 @@
 import { isSupabaseConfigured } from '../lib/supabase'
+import { hasSession } from '../lib/session'
 import { mockSource } from './mock/source'
 import { supabaseSource } from './supabase/source'
+import { tokenSource } from './supabase/tokenSource'
 import type { DashboardSource } from './types'
 
 /**
  * مكان تبديل مصدر البيانات الوحيد.
  * - من غير إعدادات Supabase: بيانات تجريبية محلية.
- * - بإعدادات Supabase وحساب مالك: قراءة من متجره وكل فروعه.
- * - لما تيجي جداول الرفع كل ساعة: اتعمل ملف بنفس واجهة DashboardSource
- *   وحطه هنا، والشاشات مش هتتغير.
+ * - في جلسة موقع محفوظة (اسم مستخدم أو كود فرع): قراءة بدوال الجلسة،
+ *   فاللي بيتفتح هو فروع الجلسة بس.
+ * - غير كده بحساب إيميل: قراءة من متجره وكل فروعه.
  */
-export const dataSource: DashboardSource = isSupabaseConfigured ? supabaseSource : mockSource
+export const dataSource: DashboardSource = hasSession()
+  ? tokenSource
+  : isSupabaseConfigured
+    ? supabaseSource
+    : mockSource

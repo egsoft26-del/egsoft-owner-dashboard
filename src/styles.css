@@ -1748,6 +1748,38 @@ input[type='time'] {
   color: var(--text);
 }
 
+/* طرق الدخول: اسم المستخدم / كود الفرع / الإيميل */
+.logintabs {
+  display: flex;
+  gap: 4px;
+  background: var(--card-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 4px;
+}
+.logintab {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 8px 4px;
+  border-radius: 9px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.logintab.on {
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+.loginform {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .eyebrow {
   font-size: 10px;
   letter-spacing: 1px;

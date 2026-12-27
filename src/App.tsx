@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { dataSource } from './data'
 import { supabase } from './lib/supabase'
+import { clearSession, readSession } from './lib/session'
 import type { Branch, BranchDay, CurrencyCode } from './data/types'
 import { useDashboardData } from './hooks/useDashboardData'
 import { dayLabel, localDayKey, shortDayLabel } from './lib/format'
@@ -227,6 +228,36 @@ export default function Dashboard() {
   const branchLabel =
     branchId === 'all' ? 'كل الفروع' : (branches.find((branch) => branch.id === branchId)?.name ?? 'فرع')
 
+  // جلسة الموقع (اسم مستخدم أو كود فرع): بتظهر في «المزيد» بدل بطاقة الإيميل
+  const session = readSession()
+  const account = session
+    ? {
+        kind: session.kind,
+        label: session.label,
+        branches: session.branches,
+        expiresAt: session.expiresAt
+      }
+    : null
+
+  const signOut = useCallback(async () => {
+    const current = readSession()
+    if (current) {
+      try {
+        // بنلغي التوكن على السيرفر كمان، مش بنمسحه من الجهاز بس
+        await supabase?.rpc('dashboard_logout', { p_token: current.token })
+      } catch {
+        // التوكن ممكن يكون منتهي أصلًا؛ بنمسحه من الجهاز برضه
+      }
+      clearSession()
+    }
+    try {
+      await supabase?.auth.signOut()
+    } catch {
+      // مفيش جلسة إيميل أصلًا
+    }
+    window.location.reload()
+  }, [])
+
   const screenProps: ScreenProps = {
     date,
     isToday,
@@ -339,13 +370,8 @@ export default function Dashboard() {
             branches={branches}
             isDemo={dataSource.meta.isDemo}
             isAdmin={isAdmin}
-            onSignOut={
-              dataSource.meta.isDemo
-                ? undefined
-                : () => {
-                    void supabase?.auth.signOut()
-                  }
-            }
+            account={account}
+            onSignOut={dataSource.meta.isDemo ? undefined : () => void signOut()}
           />
         ) : null}
 
