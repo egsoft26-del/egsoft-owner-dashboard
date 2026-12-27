@@ -14,6 +14,8 @@ export interface Branch {
   closesAt: string
   /** آخر مرة تطبيق الفرع رفع بيانات (null = عمره ما رفع) */
   lastSeenAt: string | null
+  /** الفرع اتسلّم لجهاز تاني ومابقاش شغال (null = شغال) */
+  handedOverAt?: string | null
 }
 
 export interface BusinessDay {

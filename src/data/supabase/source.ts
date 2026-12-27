@@ -95,6 +95,7 @@ function toBranch(row: Row): Branch {
     city: text(row.code),
     currency: (currency === 'SAR' ? 'SAR' : 'EGP') as CurrencyCode,
     isOpen: isLive(row.last_seen_at),
+    handedOverAt: (row.handed_over_at as string | null) ?? null,
     opensAt: clock(row.opens_at, '10:00'),
     closesAt: clock(row.closes_at, '02:00'),
     lastSeenAt: text(row.last_seen_at) || null

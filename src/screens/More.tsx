@@ -88,6 +88,7 @@ export function MoreScreen(props: MoreProps) {
               <b>{CURRENCY_SYMBOL[branch.currency]}</b>
               <span>
                 {(() => {
+                  if (branch.handedOverAt) return 'اتسلّم لجهاز تاني'
                   const health = props.health.find((item) => item.branchId === branch.id)
                   if (!health || health.state === 'never') return 'لسه ما رفعش'
                   return health.state === 'live'

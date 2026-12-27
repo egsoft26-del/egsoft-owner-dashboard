@@ -3,6 +3,7 @@ import { Card, CardHead, Empty } from '../components/ui'
 import { issueCode, listCodes, type IssuedCode } from '../lib/admin'
 import { setShopInstallRequired } from '../lib/install'
 import { shortDayLabel } from '../lib/format'
+import { DevicesCard } from './DevicesCard'
 
 function monthKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
@@ -174,6 +175,8 @@ export function AdminScreen() {
         </div>
         {installNote ? <div className="notice info">{installNote}</div> : null}
       </Card>
+
+      <DevicesCard />
 
       <Card>
         <CardHead title="الأكواد اللي اتصدرت" tag={`${rows.length} كود`} />
