@@ -95,6 +95,59 @@ export function Hero({
   )
 }
 
+/** كارت المبيعات برقمين: المحصّل والمسجّل. */
+export function SalesHero({
+  label,
+  billed,
+  collected,
+  currency,
+  delta,
+  foot
+}: {
+  label: string
+  /** المسجّل: كل الفواتير المسجلة، بما فيها المفتوحة */
+  billed: number
+  /** المحصّل: اللي اتقبض فعلًا. null = التطبيق لسه بيبعتش الرقم */
+  collected: number | null
+  currency: CurrencyCode
+  delta: number | null
+  foot?: string
+}) {
+  const up = delta !== null && delta >= 0
+  return (
+    <div className="hero">
+      <div className="lbl">
+        <span>{label}</span>
+        {delta !== null ? (
+          <span className={`chip ${up ? 'up' : 'down'}`}>
+            {up ? 'زيادة' : 'أقل'} {Math.abs(Math.round(delta))}% عن أمس
+          </span>
+        ) : null}
+      </div>
+      <div className={`duo ${collected === null ? 'single' : ''}`}>
+        {collected !== null ? (
+          <div className="fig collected">
+            <span className="k">المحصّل</span>
+            <b>{formatAmount(collected)}</b>
+            <span className="cur">{CURRENCY_SYMBOL[currency]}</span>
+          </div>
+        ) : null}
+        <div className="fig">
+          <span className="k">المسجّل</span>
+          <b>{formatAmount(billed)}</b>
+          <span className="cur">{CURRENCY_SYMBOL[currency]}</span>
+        </div>
+      </div>
+      <p className="hero-note">
+        {collected !== null
+          ? 'المحصّل = اللي اتقبض فعلًا (كاش وفيزا ومحفظة). المسجّل = كل الفواتير المسجلة، بما فيها اللي لسه مفتوحة.'
+          : 'المحصّل لسه مش بيوصل من تطبيق الفرع، فالرقم اللي فوق هو المسجّل: كل الفواتير المسجلة، بما فيها اللي لسه مفتوحة.'}
+      </p>
+      {foot ? <div className="foot">{foot}</div> : null}
+    </div>
+  )
+}
+
 export function StatCard({ label, value, unit }: { label: string; value: string; unit?: string }) {
   return (
     <div className="card stat">
@@ -110,11 +163,14 @@ export function StatCard({ label, value, unit }: { label: string; value: string;
 export function TrendCard({
   series,
   currency,
-  title = 'آخر 7 أيام'
+  title = 'آخر 7 أيام',
+  metric = 'billed'
 }: {
   series: { date: string; sales: number }[]
   currency: CurrencyCode
   title?: string
+  /** أي رقم بيرسمه الخط: المسجّل (افتراضي) أو المحصّل */
+  metric?: 'billed' | 'collected'
 }) {
   const total = sumSales(series)
   const width = 640
@@ -137,10 +193,19 @@ export function TrendCard({
   return (
     <Card>
       <CardHead title={title} tag={formatMoney(total, currency)} />
+      <p className="muted small">
+        {metric === 'collected'
+          ? 'الخط بيوضّح المحصّل: اللي اتقبض فعلًا.'
+          : 'الخط بيوضّح المسجّل: كل الفواتير المسجلة، بما فيها اللي لسه مفتوحة.'}
+      </p>
       {series.length > 1 ? (
         <>
           <div className="chart">
-            <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`مبيعات ${title}`}>
+            <svg
+              viewBox={`0 0 ${width} ${height}`}
+              role="img"
+              aria-label={`${metric === 'collected' ? 'المحصّل' : 'المسجّل'} — ${title}`}
+            >
               <defs>
                 <linearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#41C98E" stopOpacity="0.3" />
@@ -676,7 +741,7 @@ export function BranchStatusStrip({ items }: { items: BranchHealth[] }) {
   if (!items.length) return null
   const live = items.filter((item) => item.state === 'live').length
   return (
-    <Card>
+    <Card className="branchstatus">
       <CardHead title="حالة رفع البيانات" tag={`${live} من ${items.length} متصل`} />
       {items.map((item) => (
         <div className="hrow" key={item.branchId}>

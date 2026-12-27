@@ -434,6 +434,76 @@ button {
   margin-top: 6px;
   position: relative;
 }
+/* حقول التاريخ بتطلع بيضاء على الخلفية الغامقة من غير السطر ده */
+input[type='date'],
+input[type='time'] {
+  color-scheme: dark;
+}
+
+.hero .duo {
+  display: flex;
+  gap: 22px;
+  margin: 8px 0 0;
+  position: relative;
+  flex-wrap: wrap;
+}
+
+.hero .fig {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.hero .fig .k {
+  font-size: 11px;
+  font-weight: 600;
+  color: #93a2b0;
+}
+
+.hero .fig b {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+  line-height: 1.15;
+}
+
+.hero .fig .cur {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #8fa0ae;
+}
+
+.hero .fig.collected b {
+  color: #41c98e;
+}
+
+.hero-note {
+  font-size: 11px;
+  line-height: 1.65;
+  color: var(--dim);
+  margin: 9px 0 0;
+  position: relative;
+}
+
+.branchrow .br-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.branchrow .brk {
+  font-size: 10.5px;
+  color: var(--dim);
+}
+
+.branchrow .br-line b {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
 
 /* ------------------------------ أرقام صغيرة ------------------------------ */
 
@@ -1676,7 +1746,8 @@ button {
 
   .home-stack > .hero,
   .home-stack > .pair,
-  .home-stack > .currency-switch {
+  .home-stack > .currency-switch,
+  .home-stack > .branchstatus {
     grid-column: 1 / -1;
   }
 

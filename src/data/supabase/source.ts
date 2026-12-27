@@ -32,6 +32,29 @@ const num = (value: unknown): number => {
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
 
+// اسم حقل «المحصّل» في payload هييجي من التطبيق. لحد ما يوصل بنسيبه null
+// والموقع بيعرض المسجّل بس مع تنبيه صريح — مفيش تخمين لاسم الحقل.
+const COLLECTED_PAYLOAD_FIELD: string | null = null
+
+const numOrNull = (value: unknown): number | null => {
+  if (value === null || value === undefined || value === '') return null
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+/** مجموع المحصّل من صفوف اليوم. null لو الحقل مش معروف أو ناقص في أي صف. */
+function collectedFrom(rows: Row[]): number | null {
+  if (!COLLECTED_PAYLOAD_FIELD) return null
+  let total = 0
+  for (const row of rows) {
+    const payload = (row.payload ?? {}) as Record<string, unknown>
+    const value = numOrNull(payload[COLLECTED_PAYLOAD_FIELD])
+    if (value === null) return null
+    total += value
+  }
+  return total
+}
+
 function client() {
   if (!supabase) throw new Error('إعدادات Supabase غير مكتملة.')
   return supabase
@@ -171,6 +194,7 @@ function buildBranchDay(branch: Branch, date: string, rows: SummaryRow[], previo
     currency: branch.currency,
     date,
     sales,
+    collected: collectedFrom(rows),
     orders,
     cancelledOrders: rows.reduce((sum, row) => sum + num(row.cancelled_orders), 0),
     cancelledAmount: rows.reduce((sum, row) => sum + num(row.cancelled_amount), 0),

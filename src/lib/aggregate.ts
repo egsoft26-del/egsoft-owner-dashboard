@@ -11,6 +11,8 @@ import type {
 
 export interface DayTotals {
   sales: number
+  /** المحصّل لمجموعة الفروع. null لو فرع واحد على الأقل لسه مش بيبعت الرقم */
+  collected: number | null
   orders: number
   cancelledOrders: number
   cancelledAmount: number
@@ -27,8 +29,15 @@ export interface DayTotals {
 export function dayTotals(days: BranchDay[]): DayTotals {
   const sales = days.reduce((sum, day) => sum + day.sales, 0)
   const orders = days.reduce((sum, day) => sum + day.orders, 0)
+  // مفيش جمع جزئي: لو فرع مش بيبعت المحصّل، مجموع الفروع يبقى غير معروف مش أقل من الحقيقة
+  const collectedValues = days.map((day) => day.collected)
+  const collected =
+    collectedValues.length && collectedValues.every((value) => value !== null)
+      ? (collectedValues as number[]).reduce((sum, value) => sum + value, 0)
+      : null
   return {
     sales,
+    collected,
     orders,
     cancelledOrders: days.reduce((sum, day) => sum + day.cancelledOrders, 0),
     cancelledAmount: days.reduce((sum, day) => sum + day.cancelledAmount, 0),

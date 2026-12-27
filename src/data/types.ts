@@ -81,7 +81,10 @@ export interface BranchDay {
   branchName: string
   currency: CurrencyCode
   date: string
+  /** المسجّل: قيمة كل الفواتير المسجلة، بما فيها اللي لسه مفتوحة */
   sales: number
+  /** المحصّل: اللي اتقبض فعلًا (كاش + فيزا + محفظة). null = التطبيق لسه بيبعتش الرقم ده */
+  collected: number | null
   orders: number
   cancelledOrders: number
   cancelledAmount: number

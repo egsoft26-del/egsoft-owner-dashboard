@@ -1,6 +1,6 @@
 import { dayTotals, growth, previousDaySales, salesSeries } from '../lib/aggregate'
 import { CURRENCY_SYMBOL, formatAmount, formatMoney, shortDayLabel, timeLabel } from '../lib/format'
-import { BranchStatusStrip, Card, CardHead, CurrencySwitch, Empty, Hero, StatCard, TrendCard } from '../components/ui'
+import { BranchStatusStrip, Card, CardHead, CurrencySwitch, Empty, SalesHero, StatCard, TrendCard } from '../components/ui'
 import type { ScreenProps } from './shared'
 
 export function HomeScreen(props: ScreenProps) {
@@ -17,9 +17,10 @@ export function HomeScreen(props: ScreenProps) {
 
       <CurrencySwitch options={props.currencyOptions} value={currency} onChange={props.onCurrency} />
 
-      <Hero
+      <SalesHero
         label={isToday ? 'مبيعات اليوم' : `مبيعات ${shortDayLabel(date)}`}
-        amount={totals.sales}
+        billed={totals.sales}
+        collected={totals.collected}
         currency={currency}
         delta={delta}
         foot={
@@ -48,7 +49,14 @@ export function HomeScreen(props: ScreenProps) {
                 <div className="branchrow" key={day.branchId}>
                   <div className="br-name">{day.branchName}</div>
                   <div className="br-fig">
-                    <b>{formatMoney(day.sales, currency)}</b>
+                    <div className="br-line">
+                      <span className="brk">المحصّل</span>
+                      <b>{day.collected !== null ? formatMoney(day.collected, currency) : '—'}</b>
+                    </div>
+                    <div className="br-line">
+                      <span className="brk">المسجّل</span>
+                      <b>{formatMoney(day.sales, currency)}</b>
+                    </div>
                     <span>{formatAmount(day.orders)} طلب</span>
                   </div>
                 </div>

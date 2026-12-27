@@ -128,6 +128,8 @@ function toBranchDay(payload: Payload, branch: Branch): BranchDay {
     currency: branch.currency,
     date: payload.date,
     sales,
+    // المصدر ده لسه مش بيقرأ المحصّل من رفع الفرع
+    collected: null,
     orders,
     cancelledOrders: num(day?.cancelled_orders),
     cancelledAmount: num(day?.cancelled_amount),

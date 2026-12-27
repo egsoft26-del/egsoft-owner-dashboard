@@ -1,6 +1,6 @@
 import { dayTotals, mergeItems, mergePayments } from '../lib/aggregate'
 import { formatAmount, formatMoney } from '../lib/format'
-import { CurrencySwitch, Hero, OrdersCard, PaymentCard, RankedCard } from '../components/ui'
+import { CurrencySwitch, OrdersCard, PaymentCard, RankedCard, SalesHero } from '../components/ui'
 import type { ScreenProps } from './shared'
 
 export function SalesScreen(props: ScreenProps) {
@@ -17,9 +17,10 @@ export function SalesScreen(props: ScreenProps) {
     <div className="stack">
       <CurrencySwitch options={props.currencyOptions} value={currency} onChange={props.onCurrency} />
 
-      <Hero
+      <SalesHero
         label={isToday ? 'مبيعات اليوم' : 'مبيعات اليوم المختار'}
-        amount={totals.sales}
+        billed={totals.sales}
+        collected={totals.collected}
         currency={currency}
         delta={null}
         foot={`${formatAmount(totals.orders)} طلب · متوسط ${formatMoney(totals.averageOrder, currency, true)}`}

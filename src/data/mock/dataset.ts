@@ -385,7 +385,9 @@ export function buildBranchDay(config: MockBranchConfig, date: string, today: st
   const cancelled = orders.filter((order) => order.status === 'cancelled')
   const open = orders.filter((order) => order.status === 'open')
 
-  const sales = paid.reduce((sum, order) => sum + order.total, 0)
+  // المحصّل = اللي اتقبض فعلًا. المسجّل = المحصّل + الفواتير اللي لسه مفتوحة.
+  const collected = paid.reduce((sum, order) => sum + order.total, 0)
+  const sales = collected + open.reduce((sum, order) => sum + order.total, 0)
   const paymentTotals: Record<PaymentMethod, number> = { cash: 0, card: 0, wallet: 0 }
   for (const order of paid) paymentTotals[order.method] += order.total
 
@@ -475,6 +477,7 @@ export function buildBranchDay(config: MockBranchConfig, date: string, today: st
     currency: config.currency,
     date,
     sales,
+    collected,
     orders: paid.length,
     cancelledOrders: cancelled.length,
     cancelledAmount: cancelled.reduce((sum, order) => sum + order.total, 0),
