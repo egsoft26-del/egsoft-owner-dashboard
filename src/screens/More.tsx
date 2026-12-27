@@ -1,9 +1,10 @@
 import { dayTotals, mergeExpenses, mergeReturns } from '../lib/aggregate'
 import { CURRENCY_SYMBOL, durationLabel, formatAmount, formatMoney, timeLabel } from '../lib/format'
 import { useEffect, useState, type FormEvent } from 'react'
-import { Card, CardHead, MoreRow } from '../components/ui'
+import { Card, CardHead, Empty, MoreRow } from '../components/ui'
 import { supabase } from '../lib/supabase'
 import { readBranchSession } from '../lib/branchSession'
+import { createBranch, listInstallRows, reissueInstallCode, type InstallRow } from '../lib/install'
 import { AlertIcon, BagIcon, BoxIcon, WalletIcon } from '../components/icons'
 import type { Branch } from '../data/types'
 import type { Route } from '../components/ui'
@@ -17,6 +18,7 @@ interface MoreProps extends ScreenProps {
   branches: Branch[]
   onSignOut?: () => void
   isDemo: boolean
+  isAdmin?: boolean
   onBranchAdded: () => void
 }
 
@@ -98,6 +100,19 @@ export function MoreScreen(props: MoreProps) {
           الفروع جاية من البيانات نفسها، فأي فرع جديد يضاف في المصدر يظهر هنا من غير أي تعديل في الموقع.
         </p>
       </Card>
+
+      {!props.isDemo && !readBranchSession() && props.isAdmin ? (
+        <Card>
+          <MoreRow
+            icon={<BagIcon size={16} />}
+            label="أكواد الاشتراك"
+            value="إصدار كود لفرع"
+            onClick={() => props.onNavigate('admin')}
+          />
+        </Card>
+      ) : null}
+
+      {!props.isDemo && !readBranchSession() ? <InstallCodesCard onChanged={props.onBranchAdded} /> : null}
 
       {!props.isDemo && !readBranchSession() ? <AttachBranchCard onAdded={props.onBranchAdded} /> : null}
 
@@ -353,6 +368,150 @@ function AccountCard() {
         استرجاع كلمة السر المتنسية بيشتغل بالإيميل بس دلوقتي. الاسترجاع بالموبايل مش متاح لحد ما يبقى فيه مسار رسائل
         SMS شغال، فمش بنعرضه على إنه شغال.
       </p>
+    </Card>
+  )
+}
+
+
+/**
+ * أكواد تنصيب الفروع: المالك بيعمل الفرع هنا وياخد كود لمرة واحدة يكتبه في تطبيق الفرع.
+ * الكود بيظهر مرة واحدة بس وقت الإنشاء أو التجديد.
+ */
+function InstallCodesCard({ onChanged }: { onChanged: () => void }) {
+  const [rows, setRows] = useState<InstallRow[]>([])
+  const [name, setName] = useState('')
+  const [currency, setCurrency] = useState('EGP')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [fresh, setFresh] = useState<{ branchName: string; installCode: string } | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  const reload = async () => {
+    const result = await listInstallRows()
+    setRows(result.rows)
+    if (result.error) setError(result.error)
+  }
+
+  useEffect(() => {
+    void reload()
+  }, [])
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    setFresh(null)
+    const result = await createBranch(name, currency)
+    setBusy(false)
+    if (!result.ok) {
+      setError(result.error ?? 'مقدرناش نعمل الفرع.')
+      return
+    }
+    setFresh({ branchName: name.trim(), installCode: result.installCode ?? '' })
+    setName('')
+    await reload()
+    onChanged()
+  }
+
+  const reissue = async (row: InstallRow) => {
+    setBusy(true)
+    setError('')
+    const result = await reissueInstallCode(row.id)
+    setBusy(false)
+    if (!result.ok) {
+      setError(result.error ?? 'مقدرناش نعمل كود جديد.')
+      return
+    }
+    setFresh({ branchName: row.name, installCode: result.installCode ?? '' })
+    await reload()
+  }
+
+  const copy = async () => {
+    if (!fresh?.installCode) return
+    try {
+      await navigator.clipboard.writeText(fresh.installCode)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2500)
+    } catch {
+      setError('النسخ مش متاح في المتصفح ده. اكتب الكود بإيدك.')
+    }
+  }
+
+  const required = rows.some((row) => row.require_install_code)
+
+  return (
+    <Card>
+      <CardHead title="فروعي وأكواد التنصيب" tag={`${rows.length} فرع`} />
+      <p className="muted small">
+        كل فرع بيتعمل هنا وبياخد كود تنصيب لمرة واحدة تكتبه في تطبيق الفرع وقت التنصيب. الكود بيظهر مرة واحدة بس،
+        ولو ضاع اعمل واحد جديد.
+      </p>
+
+      <form onSubmit={submit}>
+        <label className="field">
+          اسم الفرع الجديد
+          <input value={name} onChange={(event) => setName(event.target.value)} placeholder="فرع المنصورة" />
+        </label>
+        <label className="field">
+          عملة الفرع
+          <select value={currency} onChange={(event) => setCurrency(event.target.value)}>
+            <option value="EGP">جنيه مصري (ج.م)</option>
+            <option value="SAR">ريال سعودي (ر.س)</option>
+          </select>
+        </label>
+        <button className="primary-btn" type="submit" disabled={busy || !name.trim()}>
+          {busy ? 'لحظة…' : 'إنشاء فرع وكود تنصيب'}
+        </button>
+      </form>
+
+      {error ? <div className="notice warn">{error}</div> : null}
+
+      {fresh ? (
+        <div className="codebox">
+          <span className="k">كود تنصيب «{fresh.branchName}» — يظهر مرة واحدة</span>
+          <code>{fresh.installCode}</code>
+          <div className="codefoot">
+            <span>{required ? 'مطلوب في التطبيق وقت التنصيب' : 'التطبيق بيقبله لو المتجر بيطلب كود تنصيب'}</span>
+            <button type="button" className="secondarybtn" onClick={() => void copy()}>
+              {copied ? 'اتنسخ' : 'نسخ الكود'}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {rows.length ? (
+        <div className="codelist">
+          {rows.map((row) => (
+            <div className="coderow" key={row.id}>
+              <div className="cl-top">
+                <b>{row.name}</b>
+                <span className={`pill ${row.install_pending ? 'on' : row.install_code_used_at ? 'on' : 'off'}`}>
+                  {row.install_pending ? 'كود جاهز' : row.install_code_used_at ? 'اتنصّب' : 'مفيش كود'}
+                </span>
+              </div>
+              <div className="cl-mid">
+                <span>{row.code}</span>
+                <span>{row.currency === 'SAR' ? 'ر.س' : 'ج.م'}</span>
+                {row.last_seen_at ? <span>آخر رفع {new Date(row.last_seen_at).toLocaleDateString('ar-EG-u-nu-latn')}</span> : null}
+              </div>
+              <div className="cl-foot">
+                <span>
+                  {row.install_code_used_at
+                    ? `اتنصّب ${new Date(row.install_code_used_at).toLocaleDateString('ar-EG-u-nu-latn')}`
+                    : row.install_pending
+                      ? 'كود لسه ما اتستخدمش'
+                      : 'مفيش كود شغال'}
+                </span>
+                <button type="button" className="secondarybtn" onClick={() => void reissue(row)} disabled={busy}>
+                  كود تنصيب جديد
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <Empty text="لسه مفيش فروع. اعمل فرع من فوق." />
+      )}
     </Card>
   )
 }

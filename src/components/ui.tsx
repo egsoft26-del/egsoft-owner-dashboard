@@ -37,7 +37,7 @@ import {
   StoreIcon
 } from './icons'
 
-export type Route = 'home' | 'sales' | 'ops' | 'inventory' | 'more' | 'expenses' | 'returns' | 'alerts'
+export type Route = 'home' | 'sales' | 'ops' | 'inventory' | 'more' | 'expenses' | 'returns' | 'alerts' | 'admin'
 
 export const PAYMENT_COLORS: Record<string, string> = {
   cash: '#41C98E',

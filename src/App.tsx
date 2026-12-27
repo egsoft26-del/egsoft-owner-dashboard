@@ -25,9 +25,11 @@ import { ExpensesScreen } from './screens/Expenses'
 import { ReturnsScreen } from './screens/Returns'
 import { AlertsScreen } from './screens/Alerts'
 import { MoreScreen } from './screens/More'
+import { AdminScreen } from './screens/Admin'
+import { checkAdmin } from './lib/admin'
 import type { ScreenProps } from './screens/shared'
 
-const ROUTES: Route[] = ['home', 'sales', 'ops', 'inventory', 'more', 'expenses', 'returns', 'alerts']
+const ROUTES: Route[] = ['home', 'sales', 'ops', 'inventory', 'more', 'expenses', 'returns', 'alerts', 'admin']
 const TITLES: Record<Route, string> = {
   home: 'ملخص اليوم',
   sales: 'المبيعات',
@@ -36,7 +38,8 @@ const TITLES: Record<Route, string> = {
   more: 'المزيد',
   expenses: 'المصروفات',
   returns: 'المرتجعات',
-  alerts: 'التنبيهات'
+  alerts: 'التنبيهات',
+  admin: 'أكواد الاشتراك'
 }
 
 function readRoute(): Route {
@@ -61,6 +64,13 @@ export default function Dashboard() {
   const [branches, setBranches] = useState<Branch[]>([])
   const [syncBusy, setSyncBusy] = useState(false)
   const [syncNote, setSyncNote] = useState<{ tone: 'info' | 'ok' | 'warn'; text: string } | null>(null)
+  // الأدمن بيتحدد على السيرفر؛ لو مش أدمن الرابط ده مش بيتفتح
+  const [isAdmin, setIsAdmin] = useState(false)
+
+  useEffect(() => {
+    if (dataSource.meta.isDemo) return
+    void checkAdmin().then(setIsAdmin)
+  }, [])
 
   useEffect(() => {
     const onHash = () => setRoute(readRoute())
@@ -267,6 +277,13 @@ export default function Dashboard() {
         {date && route === 'expenses' ? <ExpensesScreen {...screenProps} /> : null}
         {date && route === 'returns' ? <ReturnsScreen {...screenProps} /> : null}
         {date && route === 'alerts' ? <AlertsScreen {...screenProps} /> : null}
+        {route === 'admin' ? (
+          isAdmin ? (
+            <AdminScreen />
+          ) : (
+            <div className="notice warn">الصفحة دي لصاحب النظام بس.</div>
+          )
+        ) : null}
         {date && route === 'more' ? (
           <MoreScreen
             {...screenProps}
@@ -276,6 +293,7 @@ export default function Dashboard() {
             sourceNote={dataSource.meta.note}
             branches={branches}
             isDemo={dataSource.meta.isDemo}
+            isAdmin={isAdmin}
             onBranchAdded={() => {
               void loadBranches()
               data.reload()
