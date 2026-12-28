@@ -78,6 +78,7 @@ export default function Dashboard() {
   const [currency, setCurrency] = useState<CurrencyCode | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [navOpen, setNavOpen] = useState(false)
+  const [accountOpen, setAccountOpen] = useState(false)
   // لما يختار يوم بنفسه، ما نغيّرش الاختيار تحته.
   const [dayPickedByUser, setDayPickedByUser] = useState(false)
   const [branches, setBranches] = useState<Branch[]>([])
@@ -405,6 +406,16 @@ export default function Dashboard() {
           <button type="button" className="btn refresh" onClick={() => void handleRefresh()} disabled={syncBusy}>
             {syncBusy ? 'بيحدّث…' : 'تحديث'}
           </button>
+          {/* الحساب: من هنا بيدخل بحساب مطعم تاني، فالفروع اللي بتظهر هي فروع الحساب ده بس. */}
+          <button
+            type="button"
+            className="iconbtn account"
+            onClick={() => setAccountOpen(true)}
+            aria-label="الحساب وتسجيل الخروج"
+            title={account?.label || 'الحساب'}
+          >
+            <span className="avatar-letter">{(account?.label || 'ح').trim().slice(0, 1).toUpperCase()}</span>
+          </button>
         </div>
       </header>
 
@@ -593,6 +604,54 @@ export default function Dashboard() {
                 </button>
               ) : null}
             </div>
+          </div>
+        </div>
+      ) : null}
+
+      {accountOpen ? (
+        <div
+          className="navsheet-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="الحساب"
+          onClick={() => setAccountOpen(false)}
+        >
+          <div className="navsheet" onClick={(event) => event.stopPropagation()}>
+            <div className="sheet-head">
+              <h3>الحساب</h3>
+              <button type="button" className="iconbtn" onClick={() => setAccountOpen(false)} aria-label="إغلاق">
+                ×
+              </button>
+            </div>
+            <div className="accountbox">
+              <b>{account?.label || branchLabel}</b>
+              <span>
+                {account
+                  ? account.kind === 'owner'
+                    ? `اسم مستخدم · بيفتح ${account.branches} فرع`
+                    : 'دخول بكود فرع'
+                  : 'الحساب الحالي'}
+              </span>
+            </div>
+            <div className="navlist">
+              {dataSource.meta.isDemo ? (
+                <p className="muted small">دي بيانات تجريبية، مفيش حساب متسجل هنا.</p>
+              ) : (
+                <button
+                  type="button"
+                  className="navrow more"
+                  onClick={() => {
+                    setAccountOpen(false)
+                    void signOut()
+                  }}
+                >
+                  تسجيل الخروج والدخول بحساب تاني
+                </button>
+              )}
+            </div>
+            <p className="muted small">
+              الجلسة بتقفل لوحدها كمان أول ما تقفل التاب أو المتصفح.
+            </p>
           </div>
         </div>
       ) : null}
