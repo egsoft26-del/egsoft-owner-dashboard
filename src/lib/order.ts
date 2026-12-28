@@ -11,6 +11,11 @@ export interface OrderItem {
   /** نسبة الخدمة والضريبة المطبقة على الصنف في الصالة، محسوبة في البرنامج وبترفع مع المنيو */
   service_rate?: number
   tax_rate?: number
+  /** نفس النسب لنوع الطلب: الدليفري والتيك أواي ليهم نسبهم في إعدادات البرنامج */
+  delivery_service_rate?: number
+  delivery_tax_rate?: number
+  takeaway_service_rate?: number
+  takeaway_tax_rate?: number
   variants: { id: string; name: string; price: number; available: boolean }[]
 }
 

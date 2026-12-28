@@ -62,6 +62,12 @@ const SEND_PROBLEM = {
 const lineCharge = (amount: number, rate: number) => Number(((Number(amount) || 0) * (Number(rate) || 0) / 100).toFixed(2))
 const lineKey = (itemId: string, variantId: string | null) => `${itemId}|${variantId ?? ''}`
 
+// الخدمة والضريبة بنسب نوع الطلب اللي العميل اختاره، زي ما هي متظبطة في البرنامج.
+// صنف من غير نسبة = صفر، ومابيظهرش له سطر في الصفحة ولا في الإجمالي.
+const ratesFor = (item: OrderItem, kind: MenuOrderKind) => kind === 'delivery'
+  ? { service_rate: Number(item.delivery_service_rate ?? 0), tax_rate: Number(item.delivery_tax_rate ?? 0) }
+  : { service_rate: Number(item.takeaway_service_rate ?? 0), tax_rate: Number(item.takeaway_tax_rate ?? 0) }
+
 interface Sent {
   id: string
   key: string
@@ -226,8 +232,8 @@ export function MenuOrderPage() {
           price: variant?.price ?? item.price,
           qty: 1,
           note: '',
-          service_rate: Number(item.service_rate ?? 0),
-          tax_rate: Number(item.tax_rate ?? 0)
+          service_rate: ratesFor(item, kind).service_rate,
+          tax_rate: ratesFor(item, kind).tax_rate
         }
       ]
     })
@@ -245,6 +251,30 @@ export function MenuOrderPage() {
     setCart((current) => current.map((line) => (line.key === key ? { ...line, note: value.slice(0, 120) } : line)))
   }
 
+  // تغيير نوع الطلب بيغيّر النسب معاه: بنعيد ضبط نسب السلة من المنيو على النوع الجديد
+  // بدل ما العميل يشوف نسب الدليفري وهو مختار تيك أواي.
+  useEffect(() => {
+    const rates = new Map<string, { service_rate: number; tax_rate: number }>()
+    for (const category of info?.categories ?? []) {
+      for (const item of category.items) {
+        const pair = ratesFor(item, kind)
+        rates.set(lineKey(item.id, null), pair)
+        for (const variant of item.variants) rates.set(lineKey(item.id, variant.id), pair)
+      }
+    }
+    setCart((current) => {
+      let changed = false
+      const next = current.map((line) => {
+        const pair = rates.get(line.key)
+        if (!pair) return line
+        if (line.service_rate === pair.service_rate && line.tax_rate === pair.tax_rate) return line
+        changed = true
+        return { ...line, service_rate: pair.service_rate, tax_rate: pair.tax_rate }
+      })
+      return changed ? next : current
+    })
+  }, [kind, info])
+
   const resync = async () => {
     const fresh = await loadMenuOrder(slug)
     if (!fresh.ok) return
@@ -253,7 +283,7 @@ export function MenuOrderPage() {
     for (const category of fresh.categories ?? []) {
       for (const item of category.items) {
         if (!item.available) continue
-        const rates = { service_rate: Number(item.service_rate ?? 0), tax_rate: Number(item.tax_rate ?? 0) }
+        const rates = ratesFor(item, kind)
         prices.set(lineKey(item.id, null), { price: item.price, name: item.name, variant: null, ...rates })
         for (const variant of item.variants) {
           if (!variant.available) continue
@@ -380,8 +410,8 @@ export function MenuOrderPage() {
   }
 
   const categories = info.categories ?? []
-  const serviceRates = Array.from(new Set(categories.flatMap((category) => category.items.map((item) => Number(item.service_rate ?? 0))).filter((rate) => rate > 0)))
-  const taxRates = Array.from(new Set(categories.flatMap((category) => category.items.map((item) => Number(item.tax_rate ?? 0))).filter((rate) => rate > 0)))
+  const serviceRates = Array.from(new Set(categories.flatMap((category) => category.items.map((item) => ratesFor(item, kind).service_rate)).filter((rate) => rate > 0)))
+  const taxRates = Array.from(new Set(categories.flatMap((category) => category.items.map((item) => ratesFor(item, kind).tax_rate)).filter((rate) => rate > 0)))
   const chargeHint = [
     serviceRates.length ? (serviceRates.length === 1 ? `خدمة ${serviceRates[0]}%` : 'خدمة حسب الصنف') : '',
     taxRates.length ? (taxRates.length === 1 ? `ضريبة ${taxRates[0]}%` : 'ضريبة حسب الصنف') : ''
