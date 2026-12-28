@@ -1,5 +1,8 @@
 import { supabase } from './supabase'
 import type { CartLine, OrderCategory } from './order'
+import { normalizePhone } from './phone'
+
+export { isPhoneNumber, normalizePhone } from './phone'
 
 /** صفحة المنيو للطلب: نفس منيو الطاولة، وزيه أرقام المطعم وأنواع الطلب */
 export interface MenuOrderInfo {
@@ -113,7 +116,7 @@ export async function submitMenuOrder(input: {
       p_items: items,
       p_kind: input.kind,
       p_name: input.name.trim(),
-      p_phone: input.phone.trim(),
+      p_phone: normalizePhone(input.phone),
       p_address: input.kind === 'delivery' ? input.address.trim() : null,
       p_note: input.note.trim() ? input.note.trim() : null,
       p_expected_total: input.expectedTotal

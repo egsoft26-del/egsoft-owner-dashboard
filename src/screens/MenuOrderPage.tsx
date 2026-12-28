@@ -11,6 +11,7 @@ import {
   type MenuOrderStatus
 } from '../lib/menuOrder'
 import type { CartLine, OrderItem } from '../lib/order'
+import { isPhoneNumber } from '../lib/phone'
 
 const STORE_PREFIX = 'egsoft-menu-order:'
 const MAX_QTY = 20
@@ -76,8 +77,6 @@ interface Sent {
   kind: MenuOrderKind
   sentAt: string
 }
-
-const phoneDigits = (value: string) => String(value || '').replace(/\D/g, '')
 
 const clockOf = (iso?: string | null) => {
   const at = Date.parse(String(iso || ''))
@@ -315,8 +314,8 @@ export function MenuOrderPage() {
   // بيانات العميل: الاسم والرقم دايمًا، والعنوان للدليفري بس
   const detailsProblem = (): string => {
     if (name.trim().length < 2) return 'اكتب اسمك.'
-    const digits = phoneDigits(phone)
-    if (digits.length < 8) return 'اكتب رقم موبايل صح.'
+    // الرقم بيتقبل زي ما العميل بيكتبه: أرقام عربية أو إنجليزية، بمسافات أو شرطات، و+20.
+    if (!isPhoneNumber(phone)) return 'اكتب رقم موبايل صح.'
     if (kind === 'delivery' && address.trim().length < 8) return 'الدليفري محتاج عنوان واضح (الشارع ورقم العمارة).'
     return ''
   }

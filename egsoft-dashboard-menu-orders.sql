@@ -268,7 +268,7 @@ declare
   v_shop      public.shops;
   v_kind      text := lower(trim(coalesce(p_kind, '')));
   v_name      text := nullif(trim(coalesce(p_name, '')), '');
-  v_phone     text := regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g');
+  v_phone     text := coalesce(p_phone, '');
   v_address   text := nullif(left(trim(coalesce(p_address, '')), 300), '');
   v_note      text := nullif(left(trim(coalesce(p_note, '')), 200), '');
   v_line      jsonb;
@@ -292,6 +292,17 @@ declare
   v_ttl       integer;
   v_pending   integer;
 begin
+  -- الرقم زي ما العميل كتبه: أرقام عربية أو هندية على كيبورد الموبايل، بمسافات
+  -- أو شرطات أو أقواس، و+20 أو 0020. بنحوّله لصيغة واحدة (01xxxxxxxxx) قبل
+  -- التحقق، فالرفض يبقى للحاجة اللي مش رقم فعلاً.
+  v_phone := translate(v_phone, '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', '01234567890123456789');
+  v_phone := regexp_replace(v_phone, '[^0-9]', '', 'g');
+  if left(v_phone, 4) = '0020' then
+    v_phone := '0' || substr(v_phone, 5);
+  elsif left(v_phone, 2) = '20' and length(v_phone) = 12 then
+    v_phone := '0' || substr(v_phone, 3);
+  end if;
+
   if v_kind not in ('delivery', 'takeaway') then
     return jsonb_build_object('ok', false, 'error', 'اختار دليفري ولا تيك أواي.');
   end if;
