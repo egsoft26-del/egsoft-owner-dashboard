@@ -7,74 +7,26 @@
 //
 // الأوردر اللي فترته اتقفلت وداتاه اتمسحت من الجهاز بيرجع «مش موجود»،
 // والموقع بيقولها صريحة بدل ما يعرض شاشة فاضية.
+//
+// الملف ده هو التوصيل بس: الجلسة ودوال المشروع والكاش. منطق السؤال نفسه في
+// orderDetailCore.ts عشان يتختبر من غير شبكة.
 
 import { supabase } from './supabase'
 import { clearSession, readSession } from './session'
-import { orderKindLabel, paymentLabel } from './format'
+import {
+  pollOrderDetail,
+  type OrderDetail,
+  type OrderDetailOptions,
+  type OrderDetailResult
+} from './orderDetailCore'
 
-export interface OrderDetailLine {
-  name: string
-  variant: string
-  qty: number
-  unitPrice: number
-  lineTotal: number
-  note: string
+export * from './orderDetailCore'
+
+export interface OrderDetailInput {
+  branchId: string
+  invoiceRef: string
+  businessDate: string
 }
-
-export interface OrderDetailTotals {
-  subtotal: number
-  discount: number
-  service: number
-  tax: number
-  delivery: number
-  wifi: number
-  total: number
-  paid: number
-}
-
-export interface OrderDetailPayment {
-  method: string
-  label: string
-  amount: number
-}
-
-export interface OrderDetail {
-  invoiceNumber: string
-  orderNumber: string
-  kind: string
-  kindLabel: string
-  tableLabel: string
-  status: string
-  customerName: string
-  customerPhone: string
-  customerAddress: string
-  cashier: string
-  createdAt: string
-  cancelledAt: string
-  cancelledBy: string
-  cancelReason: string
-  items: OrderDetailLine[]
-  totals: OrderDetailTotals
-  payments: OrderDetailPayment[]
-  currency: string
-}
-
-export type OrderDetailResult =
-  | { state: 'ready'; order: OrderDetail }
-  | { state: 'missing'; note: string }
-  | { state: 'timeout' }
-  | { state: 'error'; message: string }
-
-const text = (value: unknown): string =>
-  typeof value === 'string' ? value : value === null || value === undefined ? '' : String(value)
-
-const num = (value: unknown): number => {
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : 0
-}
-
-const row = (value: unknown): Record<string, unknown> =>
-  value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
 
 /** هل الموقع داخل بجلسة؟ التفاصيل بتتجاب بدوال الجلسة بس. */
 export function canLoadOrderDetail(): boolean {
@@ -107,98 +59,48 @@ async function call<T>(name: string, args: Record<string, unknown>): Promise<T> 
   return data as T
 }
 
-/** الرد اللي رجع من الجهاز بيتحوّل لشكل ثابت. أي حقل ناقص بياخد قيمة آمنة. */
-export function parseOrderDetail(raw: unknown): OrderDetail | null {
-  const body = row(raw)
-  const order = row(body.order)
-  if (!body.found || !order.id) return null
-  const items = Array.isArray(order.items) ? (order.items as unknown[]).map(row) : []
-  const payments = Array.isArray(order.payments) ? (order.payments as unknown[]).map(row) : []
-  const totals = row(order.totals)
-  const customer = row(order.customer)
-  const kind = text(order.order_type)
-  return {
-    invoiceNumber: text(order.invoice_number),
-    orderNumber: text(order.order_number),
-    kind,
-    kindLabel: orderKindLabel(kind),
-    tableLabel: text(order.table_label),
-    status: text(order.status),
-    customerName: text(customer.name),
-    customerPhone: text(customer.phone),
-    customerAddress: text(customer.address),
-    cashier: text(order.cashier),
-    createdAt: text(order.created_at),
-    cancelledAt: text(order.cancelled_at),
-    cancelledBy: text(order.cancelled_by),
-    cancelReason: text(order.cancel_reason),
-    items: items.map((item) => ({
-      name: text(item.name) || 'صنف',
-      variant: text(item.variant),
-      qty: num(item.qty),
-      unitPrice: num(item.unit_price),
-      lineTotal: num(item.line_total),
-      note: text(item.note)
-    })),
-    totals: {
-      subtotal: num(totals.subtotal),
-      discount: num(totals.discount),
-      service: num(totals.service),
-      tax: num(totals.tax),
-      delivery: num(totals.delivery),
-      wifi: num(totals.wifi),
-      total: num(totals.total),
-      paid: num(totals.paid)
-    },
-    payments: payments.map((payment) => ({
-      method: text(payment.method),
-      label: paymentLabel(text(payment.method)),
-      amount: num(payment.amount)
-    })),
-    currency: text(order.currency)
+const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
+
+// الرد بيتقرا مرة واحدة من المشروع (الصف بيتمسح بعدها)، فبنحتفظ بيه في الذاكرة
+// عشان فتح نفس الأوردر تاني في نفس التاب يبقى فوري. الذاكرة بس: مفيش أي تخزين
+// على الجهاز، وأول ما التاب يتقفل بيروح.
+const cache = new Map<string, OrderDetailResult>()
+const CACHE_LIMIT = 30
+
+const key = (input: OrderDetailInput): string => `${input.branchId}|${input.businessDate}|${input.invoiceRef}`
+
+export function peekOrderDetail(input: OrderDetailInput): OrderDetailResult | null {
+  return cache.get(key(input)) ?? null
+}
+
+export function rememberOrderDetail(input: OrderDetailInput, result: OrderDetailResult): void {
+  if (result.state === 'error') return
+  cache.set(key(input), result)
+  while (cache.size > CACHE_LIMIT) {
+    const oldest = cache.keys().next().value
+    if (oldest === undefined) break
+    cache.delete(oldest)
   }
 }
 
-const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
+/** بيمسح الكاش — بيتنادى وقت تسجيل الخروج عشان بيانات عميل ما تفضلش في الذاكرة. */
+export function clearOrderDetailCache(): void {
+  cache.clear()
+}
 
-/**
- * الطلب كامل: بنطلب من الجهاز، وبنسأل عن الرد كل ثانيتين لحد ما يجي أو الوقت يخلص.
- * الجهاز مش بيدفع بنفسه — هو بيسأل اللوحة كل شوية، فالرد بيوصل في حدود ثواني.
- */
 export async function loadOrderDetail(
-  input: { branchId: string; invoiceRef: string; businessDate: string },
-  options: { timeoutMs?: number; alive?: () => boolean } = {}
+  input: OrderDetailInput,
+  options: OrderDetailOptions = {}
 ): Promise<OrderDetailResult> {
-  const alive = options.alive ?? (() => true)
-  const deadline = Date.now() + (options.timeoutMs ?? 25000)
-  try {
-    const asked = await call<{ ok?: boolean; request_id?: string; error?: string }>('request_order_detail', {
-      p_branch_id: input.branchId,
-      p_invoice_ref: input.invoiceRef,
-      p_business_date: input.businessDate
-    })
-    if (!asked?.ok || !asked.request_id) {
-      return { state: 'error', message: asked?.error || 'الطلب مابعتش.' }
-    }
-    const requestId = asked.request_id
-    while (Date.now() < deadline) {
-      if (!alive()) return { state: 'timeout' }
-      await sleep(2000)
-      if (!alive()) return { state: 'timeout' }
-      const result = await call<{ ok?: boolean; status?: string; detail?: unknown; note?: string; error?: string }>(
-        'order_detail_result',
-        { p_request_id: requestId }
-      )
-      if (!result?.ok) return { state: 'error', message: result?.error || 'الرد ماقرأش.' }
-      if (result.status === 'answered') {
-        const order = parseOrderDetail(result.detail)
-        return order ? { state: 'ready', order } : { state: 'error', message: 'الرد وصل ناقص. جرّب تاني.' }
-      }
-      if (result.status === 'not_found') return { state: 'missing', note: text(result.note) }
-      if (result.status === 'expired') return { state: 'timeout' }
-    }
-    return { state: 'timeout' }
-  } catch (error) {
-    return { state: 'error', message: error instanceof Error ? error.message : 'التفاصيل ماجاتش.' }
-  }
+  const cached = options.force ? null : peekOrderDetail(input)
+  if (cached) return cached
+  const result = await pollOrderDetail(
+    { call, now: () => Date.now(), sleep },
+    input,
+    options
+  )
+  rememberOrderDetail(input, result)
+  return result
 }
+
+export type { OrderDetail, OrderDetailResult }

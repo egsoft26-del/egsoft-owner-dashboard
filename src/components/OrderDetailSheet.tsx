@@ -1,11 +1,22 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { CurrencyCode, ReturnRecord } from '../data/types'
-import { canLoadOrderDetail, loadOrderDetail, type OrderDetail, type OrderDetailResult } from '../lib/orderDetail'
-import { currencySymbol, formatAmount, timeLabel } from '../lib/format'
+import {
+  canLoadOrderDetail,
+  loadOrderDetail,
+  peekOrderDetail,
+  type OrderDetail,
+  type OrderDetailInput,
+  type OrderDetailProgress,
+  type OrderDetailResult
+} from '../lib/orderDetail'
+import { currencySymbol, formatAmount, orderKindLabel, paymentLabel, timeLabel } from '../lib/format'
 import { CloseIcon } from './icons'
 
-// ورقة تفاصيل الأوردر الملغي: عرض بس. مفيش تعديل ومفيش إرجاع — الأوردر ملغي خلاص،
-// واللي بيتعرض هو اللي اتسجل في جهاز المطعم وقت الإلغاء.
+// ورقة تفاصيل الأوردر الملغي: عرض بس. مفيش تعديل ومفيش إرجاع — الأوردر ملغي خلاص.
+//
+// الشاشة بتفتح فورًا باللي الموقع عارفه من الملخص: رقم الفاتورة والقيمة والسبب
+// واللي ألغاه ووقته. الأصناف والعميل والحساب عند جهاز المطعم بس، فمكانهم بيتعرض
+// هيكل فاضي وبيتملى لما الرد يوصل. الشاشة عمرها ما بتستنى الجهاز عشان تفتح.
 export function OrderDetailSheet({
   record,
   branchName,
@@ -17,30 +28,64 @@ export function OrderDetailSheet({
   currency: CurrencyCode
   onClose: () => void
 }) {
-  const [result, setResult] = useState<OrderDetailResult | null>(null)
+  const input = useMemo<OrderDetailInput>(
+    () => ({
+      branchId: record.branchId ?? '',
+      invoiceRef: record.reference,
+      businessDate: record.date ?? ''
+    }),
+    [record.branchId, record.reference, record.date]
+  )
+
+  const [result, setResult] = useState<OrderDetailResult | null>(() => peekOrderDetail(input))
+  const [progress, setProgress] = useState<OrderDetailProgress | null>(null)
   const [attempt, setAttempt] = useState(0)
 
-  const run = useCallback(() => {
+  useEffect(() => {
     let alive = true
+    const cached = attempt === 0 ? peekOrderDetail(input) : null
+    if (cached) {
+      setResult(cached)
+      setProgress(null)
+      return () => {
+        alive = false
+      }
+    }
     setResult(null)
+    setProgress({ phase: 'asking', elapsedMs: 0, attempt: 0 })
     if (!record.branchId || !record.date) {
       setResult({ state: 'error', message: 'مش عارفين الأوردر ده تابع لأنهي فرع أو يوم.' })
-      return () => { alive = false }
+      return () => {
+        alive = false
+      }
     }
     if (!canLoadOrderDetail()) {
-      setResult({ state: 'error', message: 'تفاصيل الأوردر بتتجاب من جهاز المطعم، وده محتاج دخول بحساب المطعم (اسم المستخدم أو كود الفرع).' })
-      return () => { alive = false }
+      setResult({
+        state: 'error',
+        message: 'الأصناف وبيانات العميل بيتجابوا من جهاز المطعم، وده محتاج دخول بحساب المطعم (اسم المستخدم أو كود الفرع).'
+      })
+      return () => {
+        alive = false
+      }
     }
-    void loadOrderDetail(
-      { branchId: record.branchId, invoiceRef: record.reference, businessDate: record.date },
-      { alive: () => alive }
-    ).then((next) => { if (alive) setResult(next) })
-    return () => { alive = false }
-  }, [record.branchId, record.date, record.reference, attempt])
-
-  useEffect(run, [run])
+    void loadOrderDetail(input, {
+      alive: () => alive,
+      onProgress: (next) => {
+        if (alive) setProgress(next)
+      },
+      force: attempt > 0
+    }).then((next) => {
+      if (!alive) return
+      setResult(next)
+      setProgress(null)
+    })
+    return () => {
+      alive = false
+    }
+  }, [input, attempt, record.branchId, record.date])
 
   const retry = () => setAttempt((value) => value + 1)
+  const order = result?.state === 'ready' ? result.order : null
 
   return (
     <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label="تفاصيل الأوردر الملغي" onClick={onClose}>
@@ -52,33 +97,32 @@ export function OrderDetailSheet({
           </button>
         </div>
         <div className="sheet-body">
-          {result === null ? (
-            <div className="od-wait">
-              <span className="od-dot" />
-              بنجيب تفاصيل الأوردر من جهاز المطعم…
-            </div>
-          ) : result.state === 'ready' ? (
-            <OrderBody order={result.order} branchName={branchName} currency={currency} />
-          ) : result.state === 'missing' ? (
+          <CancelCard record={record} order={order} branchName={branchName} currency={currency} />
+
+          {order ? (
+            <OrderBody order={order} currency={currency} />
+          ) : result?.state === 'missing' ? (
             <div className="od-note">
-              <b>الأوردر ده مش متاح خلاص.</b>
+              <b>الأصناف والعميل مش متاحين خلاص.</b>
               <span>
                 الفترة بتاعته اتقفلت وداتاها اتمسحت من جهاز المطعم، فمفيش تفاصيل تتجاب.
                 {result.note ? ` (${result.note})` : ''}
               </span>
             </div>
-          ) : result.state === 'timeout' ? (
+          ) : result?.state === 'timeout' ? (
             <div className="od-note">
               <b>جهاز المطعم ما ردّش.</b>
-              <span>الطلب وصل، بس الجهاز مش فاتح دلوقتي أو النت عنده واقف. جرّب تاني بعد شوية.</span>
+              <span>الأصناف والعميل عند الجهاز بس، والجهاز مش بيرد دلوقتي. جرّب تاني لما البرنامج يكون فاتح على الجهاز.</span>
               <button type="button" className="od-retry" onClick={retry}>جرّب تاني</button>
             </div>
-          ) : (
+          ) : result?.state === 'error' ? (
             <div className="od-note">
-              <b>التفاصيل ماجاتش.</b>
+              <b>الأصناف والعميل ماجاتوش.</b>
               <span>{result.message}</span>
               <button type="button" className="od-retry" onClick={retry}>جرّب تاني</button>
             </div>
+          ) : (
+            <PendingDetail progress={progress} />
           )}
         </div>
       </div>
@@ -86,7 +130,69 @@ export function OrderDetailSheet({
   )
 }
 
-function OrderBody({ order, branchName, currency }: { order: OrderDetail; branchName: string; currency: CurrencyCode }) {
+/** اللي الموقع عارفه من الملخص، ظاهر من أول لحظة. بيتملى من رد الجهاز لو الرد أدق. */
+function CancelCard({
+  record,
+  order,
+  branchName,
+  currency
+}: {
+  record: ReturnRecord
+  order: OrderDetail | null
+  branchName: string
+  currency: CurrencyCode
+}) {
+  const code = (order?.currency || currency) as CurrencyCode
+  const amount = order ? order.totals.total : record.amount
+  const reason = order?.cancelReason || record.reason
+  const by = order?.cancelledBy || record.by
+  const at = order?.cancelledAt || record.at
+  return (
+    <div className="od-known">
+      <div className="od-known-top">
+        <span className="od-known-label">قيمة الأوردر</span>
+        <b className="od-known-amount">
+          {formatAmount(amount)} <span>{currencySymbol(code)}</span>
+        </b>
+      </div>
+      <Row label="سبب الإلغاء" value={reason || 'من غير سبب مكتوب'} />
+      <Row label="اللي ألغاه" value={by || 'غير مسجل'} />
+      <Row label="وقت الإلغاء" value={at ? timeLabel(at) : '—'} />
+      {branchName ? <Row label="الفرع" value={branchName} /> : null}
+    </div>
+  )
+}
+
+/** مكان الأصناف والعميل قبل ما الجهاز يرد: نفس مقاسات المحتوى الحقيقي، من غير كلام. */
+function PendingDetail({ progress }: { progress: OrderDetailProgress | null }) {
+  const elapsed = progress?.elapsedMs ?? 0
+  const seconds = Math.floor(elapsed / 1000)
+  const status =
+    elapsed < 6000
+      ? 'بنسأل جهاز المطعم عن الأصناف والعميل…'
+      : 'الجهاز لسه بيرد… الشاشة هتتملى لوحدها أول ما يوصل.'
+  return (
+    <div className="od-pending" aria-busy="true">
+      <div className="od-status">
+        <span className="od-dot" />
+        <span>{status}</span>
+        {seconds >= 3 ? <em>{formatAmount(seconds)} ث</em> : null}
+      </div>
+      <div className="od-skel-sec">
+        <div className="od-skel-line" style={{ width: '38%' }} />
+        <div className="od-skel-line" style={{ width: '72%' }} />
+        <div className="od-skel-line" style={{ width: '58%' }} />
+      </div>
+      <div className="od-skel-sec">
+        <div className="od-skel-line" style={{ width: '30%' }} />
+        <div className="od-skel-line" style={{ width: '64%' }} />
+        <div className="od-skel-line" style={{ width: '46%' }} />
+      </div>
+    </div>
+  )
+}
+
+function OrderBody({ order, currency }: { order: OrderDetail; currency: CurrencyCode }) {
   const code = (order.currency || currency) as CurrencyCode
   const symbol = currencySymbol(code)
   const money = (value: number) => `${formatAmount(value, true)} ${symbol}`
@@ -95,9 +201,8 @@ function OrderBody({ order, branchName, currency }: { order: OrderDetail; branch
   return (
     <div className="od">
       <div className="od-top">
-        <span className="od-tag">{order.kindLabel}</span>
+        <span className="od-tag">{orderKindLabel(order.kind)}</span>
         {where ? <span className="od-sub">{where}</span> : null}
-        <span className="od-sub">{branchName}</span>
         <span className="od-cancel">ملغي</span>
       </div>
 
@@ -107,9 +212,6 @@ function OrderBody({ order, branchName, currency }: { order: OrderDetail; branch
         <Row label="رقم الأوردر" value={order.orderNumber || '—'} ltr />
         <Row label="الكاشير" value={order.cashier || 'غير مسجل'} />
         <Row label="اتفتح" value={order.createdAt ? timeLabel(order.createdAt) : '—'} />
-        <Row label="اتلغى" value={order.cancelledAt ? timeLabel(order.cancelledAt) : 'غير مسجل'} />
-        <Row label="اللي ألغاه" value={order.cancelledBy || 'غير مسجل'} />
-        <Row label="سبب الإلغاء" value={order.cancelReason || 'من غير سبب مكتوب'} />
       </section>
 
       {order.customerName || order.customerPhone || order.customerAddress ? (
@@ -160,7 +262,7 @@ function OrderBody({ order, branchName, currency }: { order: OrderDetail; branch
         <section className="od-sec">
           <h4>الدفع</h4>
           {order.payments.map((payment, index) => (
-            <Row key={`${payment.method}-${index}`} label={payment.label} value={money(payment.amount)} />
+            <Row key={`${payment.method}-${index}`} label={paymentLabel(payment.method)} value={money(payment.amount)} />
           ))}
         </section>
       ) : null}
