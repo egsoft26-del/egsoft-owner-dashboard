@@ -386,6 +386,12 @@ export default function Dashboard() {
 
   return (
     <div className="shell page-shell">
+      {/* البناء التجريبي لازم يبان: أرقام مش أرقام فروع المالك، وما ينفعش تتقري كأنها حقيقية */}
+      {dataSource.meta.isDemo ? (
+        <div className="demostrip" role="status">
+          نسخة تجريبية: مفيش اتصال بقاعدة البيانات، والأرقام اللي تحت مش أرقام فروعك.
+        </div>
+      ) : null}
       <header className="topbar">
         <button type="button" className="brand" onClick={() => jump('summary')}>
           <span className="brandmark">EGSOFT</span>
