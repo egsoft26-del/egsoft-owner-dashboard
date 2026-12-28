@@ -1,0 +1,28 @@
+// ترتيب ملفات SQL نفسه اللي في README — أي ملف جديد بيتضاف في الآخر.
+export const SQL_ORDER = [
+  'egsoft-dashboard-schema.sql',
+  'egsoft-dashboard-multitenant.sql',
+  'egsoft-dashboard-branch-login.sql',
+  'egsoft-dashboard-owner-login.sql',
+  'egsoft-dashboard-owner-branches.sql',
+  'egsoft-dashboard-sync.sql',
+  'egsoft-dashboard-complaints.sql',
+  'egsoft-dashboard-table-qr.sql',
+  'egsoft-dashboard-table-orders.sql',
+  'egsoft-dashboard-table-ordering.sql',
+  'egsoft-dashboard-table-order-comments-charges.sql',
+  'egsoft-dashboard-menu-push.sql',
+  'egsoft-dashboard-login-guards.sql',
+  'egsoft-dashboard-subscriptions.sql',
+  'egsoft-dashboard-devices.sql',
+  'egsoft-dashboard-maintenance.sql',
+  'egsoft-dashboard-current-functions.sql',
+  'egsoft-dashboard-owner-signup.sql',
+  'egsoft-dashboard-retention.sql',
+  'egsoft-dashboard-menu-orders.sql',
+  'egsoft-dashboard-menu-order-charges.sql',
+  'egsoft-dashboard-order-detail.sql',
+  'egsoft-dashboard-menu-order-contacts-grant.sql',
+  'egsoft-dashboard-branch-remove.sql',
+  'egsoft-dashboard-security-hardening.sql'
+]
