@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { RatingFace } from '../components/RatingFace'
+import { TurnstileWidget } from '../components/TurnstileWidget'
+import { checkTurnstileToken, turnstileEnabled } from '../lib/turnstile'
 import {
   RATING_LABELS,
   REASON_CODES,
@@ -27,6 +29,9 @@ export function ComplaintPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
+  const [captcha, setCaptcha] = useState<string | null>(null)
+  const [captchaRound, setCaptchaRound] = useState(0)
+  const captchaReady = !turnstileEnabled() || Boolean(captcha)
 
   useEffect(() => {
     if (!token) {
@@ -53,16 +58,24 @@ export function ComplaintPage() {
     if (shop?.shop_name) document.title = `${shop.shop_name} — رأيك يهمنا`
   }, [shop?.shop_name])
 
-  const canSend = Boolean(rating || reason || body.trim()) && !busy
+  const canSend = Boolean(rating || reason || body.trim()) && !busy && captchaReady
 
   const send = async (event: FormEvent) => {
     event.preventDefault()
     if (!canSend) return
     setBusy(true)
     setError('')
+    // التوكن بيتأكد على السيرفر قبل ما الشكوى تروح للقاعدة
+    if (!(await checkTurnstileToken(captcha ?? ''))) {
+      setBusy(false)
+      setCaptchaRound((round) => round + 1)
+      setError('التأكيد مش مظبوط. جرّب تاني.')
+      return
+    }
     const result = await submitComplaint(token, { rating, reason, body, phone })
     setBusy(false)
     if (!result.ok) {
+      setCaptchaRound((round) => round + 1)
       setError(result.error ?? 'الشكوى مابعتتش. جرّب تاني.')
       return
     }
@@ -77,6 +90,8 @@ export function ComplaintPage() {
     setBody('')
     setPhone('')
     setError('')
+    setCaptcha(null)
+    setCaptchaRound((round) => round + 1)
   }
 
   if (loading) {
@@ -187,6 +202,8 @@ export function ComplaintPage() {
             </label>
 
             {error ? <div className="cmp-error">{error}</div> : null}
+
+            <TurnstileWidget onToken={setCaptcha} resetKey={captchaRound} />
 
             <button type="submit" className="cmp-submit" disabled={!canSend}>
               {busy ? 'بنبعت…' : 'ابعت الشكوى'}

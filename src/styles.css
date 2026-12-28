@@ -4794,3 +4794,19 @@ input[type='time'] {
   line-height: 1.5;
   padding: 8px 14px;
 }
+
+/* كابتشا Turnstile: في الدخول وصفحة الشكوى. بتظهر بس لما المفتاح العام يكون متظبط. */
+.turnstile-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+.turnstile-slot.failed {
+  color: #b42318;
+}
+.turnstile-note {
+  font-size: 12px;
+  text-align: center;
+}

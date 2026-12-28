@@ -648,3 +648,290 @@ revoke execute on function public.new_install_code() from anon, authenticated, p
 revoke execute on function public.owner_account_shop_unhide() from anon, authenticated, public;
 revoke execute on function public.owner_branch_link_unhide() from anon, authenticated, public;
 revoke execute on function public.sync_owner_account_from_branch() from anon, authenticated, public;
+
+-- ============================================================================
+-- الجزء التاني — تقفيل إضافي بالمجان (خطة Supabase المجانية)
+-- نفس الملف آمن لو اتشغّل أكتر من مرة. مفيش أي بيانات بتتغير.
+--
+--   7) جدول الشكاوى: صلاحية القراءة كانت مفتوحة لدور anon على المشروع الحقيقي
+--      (اتأكدنا منها: طلب REST على /complaints بمفتاح الموقع بيرجّع 200 بدل 401).
+--      اتقفلت. الشكاوى بتتقرا من owner_complaints بس.
+--   8) محاولات الدخول: كان الحد مربوط بالحساب + الجهاز، فحد يقدر يجرّب أسماء
+--      مستخدمين كتير من نفس الجهاز من غير ما يتوقف. بقى فيه حد للجهاز نفسه:
+--      6 محاولات فاشلة في الدقيقة، أو 20 في الساعة، أو 60 محاولة في الساعة.
+--   9) كلمة السر الطويلة أوي: bcrypt بيشتغل على طول المدخل، فكلمة سر بميجا
+--      كانت بتكلّف السيرفر دقايق. بقى فيه سقف 200 حرف قبل أي حساب.
+--  10) صفحة الشكوى: الحد لكل جهاز اتشد لـ 10 في 10 دقايق + 20 في الساعة،
+--      والحد لكل فرع بقى 5 في 10 دقايق بدل 10.
+--  11) الجلسات: أقصى 10 جلسات مفتوحة للحساب الواحد (أو للفرع)، والأقدم بيتقفل.
+-- ============================================================================
+
+-- ----------------------------------------------------------------------------
+-- 7) الشكاوى: مفيش قراءة مباشرة من anon
+-- ----------------------------------------------------------------------------
+revoke all on table public.complaints from anon;
+
+-- دالة الـ trigger بتاعة مزامنة كلمة السر مش محتاجة تكون قابلة للنداء من بره
+revoke execute on function public.sync_owner_password_from_main_branch() from anon, authenticated, public;
+
+-- ----------------------------------------------------------------------------
+-- 8) حد المحاولات لكل جهاز على مستوى كل الحسابات
+--    نفس الدالة اللي بتتنادى في أول تسجيل الدخول، بقت بترجّع حجب كمان لو
+--    الجهاز نفسه زوّد المحاولات الفاشلة على أي حساب.
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.dashboard_ip_blocked_until(p_kind text, p_account_key text)
+ RETURNS timestamp with time zone
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_ip     text := public.dashboard_ip_key();
+  v_key    text := left(coalesce(p_account_key, ''), 120);
+  v_until  timestamptz;
+  v_minute bigint;
+  v_hour   bigint;
+  v_total  bigint;
+begin
+  select a.blocked_until into v_until
+  from public.dashboard_login_attempts a
+  where a.kind = p_kind
+    and a.account_key = v_key
+    and a.ip_key = v_ip
+    and a.blocked_until is not null
+    and a.blocked_until > now()
+  limit 1;
+
+  -- الحد الجديد: الجهاز الواحد على كل الحسابات، مش الحساب الواحد بس
+  select count(*) filter (where a.last_failed_at > now() - interval '1 minute'),
+         count(*) filter (where a.last_failed_at > now() - interval '1 hour'),
+         coalesce(sum(a.failed_count) filter (where a.last_failed_at > now() - interval '1 hour'), 0)
+    into v_minute, v_hour, v_total
+  from public.dashboard_login_attempts a
+  where a.kind = p_kind
+    and a.ip_key = v_ip;
+
+  if v_minute >= 6 then
+    return greatest(coalesce(v_until, now()), now() + interval '5 minutes');
+  end if;
+
+  if v_hour >= 20 or v_total >= 60 then
+    return greatest(coalesce(v_until, now()), now() + interval '30 minutes');
+  end if;
+
+  return v_until;
+end;
+$function$;
+
+-- ----------------------------------------------------------------------------
+-- 9) سقف طول كلمة السر قبل حساب الهاش
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.dashboard_password_ok(p_password text, p_hash text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  if p_hash is null or char_length(p_hash) < 20 or char_length(p_hash) > 200 then
+    return false;
+  end if;
+
+  -- bcrypt بيكلّف على طول المدخل: مدخل أطول من 200 حرف بيترفض قبل أي حساب
+  if char_length(coalesce(p_password, '')) > 200 then
+    return false;
+  end if;
+
+  return extensions.digest(extensions.crypt(coalesce(p_password, ''), p_hash), 'sha256')
+       = extensions.digest(p_hash, 'sha256');
+end;
+$function$;
+
+-- نفس السقف على اسم المستخدم/كود الفرع اللي بيتسجل في جدول المحاولات
+CREATE OR REPLACE FUNCTION public.dashboard_note_failure(p_kind text, p_account_key text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_ip    text := public.dashboard_ip_key();
+  v_key   text := left(coalesce(p_account_key, ''), 120);
+  v_count integer;
+  v_wait  interval;
+begin
+  insert into public.dashboard_login_attempts (kind, account_key, ip_key, failed_count)
+  values (p_kind, v_key, v_ip, 1)
+  on conflict (kind, account_key, ip_key) do update
+    set failed_count = public.dashboard_login_attempts.failed_count + 1,
+        last_failed_at = now()
+  returning failed_count into v_count;
+
+  v_wait := case
+    when v_count >= 40 then interval '60 minutes'
+    when v_count >= 20 then interval '15 minutes'
+    when v_count >= 10 then interval '5 minutes'
+    when v_count >= 5  then interval '1 minute'
+    else null
+  end;
+
+  if v_wait is not null then
+    update public.dashboard_login_attempts
+       set blocked_until = now() + v_wait
+     where kind = p_kind and account_key = v_key and ip_key = v_ip;
+  end if;
+end;
+$function$;
+
+-- ----------------------------------------------------------------------------
+-- 10) صفحة الشكوى: حدود أشد على الجهاز والفرع
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.submit_complaint(p_token text, p_rating integer DEFAULT NULL::integer, p_reason text DEFAULT NULL::text, p_body text DEFAULT NULL::text, p_phone text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_branch    public.branches;
+  v_rating    smallint;
+  v_reason    text := nullif(trim(coalesce(p_reason, '')), '');
+  v_body      text := nullif(trim(coalesce(p_body, '')), '');
+  v_phone     text := nullif(trim(coalesce(p_phone, '')), '');
+  v_ip        text := public.request_ip();
+  v_recent    integer;
+  v_duplicate uuid;
+  v_new       public.complaints;
+begin
+  -- التوكن قصير بطبيعته؛ أي حاجة أطول من 64 حرف مش توكن
+  if char_length(coalesce(p_token, '')) > 64 then
+    return jsonb_build_object('ok', false, 'error', 'الرابط مش مظبوط.');
+  end if;
+
+  -- الحد لكل جهاز: 10 في 10 دقايق، و20 في الساعة، على كل الفروع
+  if not public.rate_ok(v_ip, 'complaint', 10, 600) then
+    return jsonb_build_object('ok', false, 'error', 'وصلتنا شكاوى كتير من الجهاز ده دلوقتي. جرّب بعد شوية.');
+  end if;
+
+  if not public.rate_ok(v_ip, 'complaint_hour', 20, 3600) then
+    return jsonb_build_object('ok', false, 'error', 'وصلتنا شكاوى كتير من الجهاز ده دلوقتي. جرّب بعد شوية.');
+  end if;
+
+  select * into v_branch
+  from public.branches b
+  where b.complaint_token = nullif(trim(p_token), '');
+
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'الرابط مش مظبوط.');
+  end if;
+
+  if p_rating is null then
+    v_rating := null;
+  elsif p_rating between 1 and 5 then
+    v_rating := p_rating::smallint;
+  else
+    return jsonb_build_object('ok', false, 'error', 'التقييم لازم من 1 لـ 5.');
+  end if;
+
+  if v_reason is not null and v_reason not in ('food', 'service', 'wait', 'clean', 'price', 'other') then
+    return jsonb_build_object('ok', false, 'error', 'السبب مش معروف.');
+  end if;
+
+  if v_body is not null and char_length(v_body) > 1000 then
+    v_body := left(v_body, 1000);
+  end if;
+
+  if v_phone is not null and char_length(v_phone) > 20 then
+    v_phone := left(v_phone, 20);
+  end if;
+
+  if v_rating is null and v_reason is null and v_body is null then
+    return jsonb_build_object('ok', false, 'error', 'اكتب لنا حاجة صغيرة الأول.');
+  end if;
+
+  -- حد الفرع: 5 شكاوى في 10 دقايق
+  select count(*) into v_recent
+  from public.complaints c
+  where c.branch_id = v_branch.id
+    and c.created_at > now() - interval '10 minutes';
+
+  if v_recent >= 5 then
+    return jsonb_build_object('ok', false, 'error', 'وصلتنا شكاوى كتير دلوقتي. جرّب بعد شوية.');
+  end if;
+
+  select c.id into v_duplicate
+  from public.complaints c
+  where c.branch_id = v_branch.id
+    and coalesce(c.rating, 0) = coalesce(v_rating, 0)
+    and coalesce(c.reason, '') = coalesce(v_reason, '')
+    and coalesce(c.body, '') = coalesce(v_body, '')
+    and coalesce(c.phone, '') = coalesce(v_phone, '')
+    and c.created_at > now() - interval '2 minutes'
+  order by c.created_at desc
+  limit 1;
+
+  if found then
+    return jsonb_build_object('ok', true, 'duplicate', true, 'id', v_duplicate);
+  end if;
+
+  insert into public.complaints (shop_id, branch_id, rating, reason, body, phone)
+  values (v_branch.shop_id, v_branch.id, v_rating, v_reason, v_body, v_phone)
+  returning * into v_new;
+
+  return jsonb_build_object('ok', true, 'duplicate', false, 'id', v_new.id, 'created_at', v_new.created_at);
+end;
+$function$;
+
+-- ----------------------------------------------------------------------------
+-- 11) أقصى 10 جلسات مفتوحة للحساب أو الفرع، والأقدم بيتقفل لوحده
+-- ----------------------------------------------------------------------------
+create or replace function public.dashboard_sessions_trim()
+returns trigger
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_keep integer := 10;
+begin
+  if new.kind = 'owner' and new.owner_account_id is not null then
+    update public.dashboard_sessions s
+       set revoked_at = now()
+     where s.owner_account_id = new.owner_account_id
+       and s.revoked_at is null
+       and s.id <> new.id
+       and s.id not in (
+         select t.id
+         from public.dashboard_sessions t
+         where t.owner_account_id = new.owner_account_id
+           and t.revoked_at is null
+         order by t.created_at desc
+         limit v_keep
+       );
+  elsif new.kind = 'branch' and new.branch_id is not null then
+    update public.dashboard_sessions s
+       set revoked_at = now()
+     where s.branch_id = new.branch_id
+       and s.revoked_at is null
+       and s.id <> new.id
+       and s.id not in (
+         select t.id
+         from public.dashboard_sessions t
+         where t.branch_id = new.branch_id
+           and t.revoked_at is null
+         order by t.created_at desc
+         limit v_keep
+       );
+  end if;
+
+  return new;
+end;
+$function$;
+
+drop trigger if exists dashboard_sessions_trim on public.dashboard_sessions;
+create trigger dashboard_sessions_trim
+  after insert on public.dashboard_sessions
+  for each row execute function public.dashboard_sessions_trim();
+
+-- دالة الـ trigger بتاعة تقفيل الجلسات القديمة: مش للنداء من بره
+revoke execute on function public.dashboard_sessions_trim() from anon, authenticated, public;

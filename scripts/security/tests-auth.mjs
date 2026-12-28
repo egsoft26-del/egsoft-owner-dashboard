@@ -86,3 +86,35 @@ test('تسجيل الخروج بيبطّل التوكن', async (db) => {
   const err = await throws(() => rpc(db, `select public.dashboard_branches($1) j`, [r.token]))
   assert(err, 'التوكن لسه شغال بعد الخروج')
 })
+
+test('محاولات كتير من نفس الجهاز على حسابات مختلفة بتتحجب', async (db) => {
+  const ip = '198.18.7.7'
+  await db.query(`delete from public.dashboard_login_attempts`)
+  let last
+  for (let i = 0; i < 8; i++) {
+    last = await asRoleCommit(db, 'anon', async () => {
+      await headers(db, { 'cf-connecting-ip': ip })
+      return rpc(db, `select public.dashboard_login_owner($1,'Wrong1!') j`, ['ghost' + i])
+    })
+  }
+  assert(last.retry_after || /محاولات كتير/.test(last.error || ''), 'الجهاز فضل يجرّب أسماء مختلفة من غير ما يتحجب')
+})
+
+test('كلمة سر طويلة أوي بتترفض قبل حساب الهاش', async (db) => {
+  const long = 'x'.repeat(5000)
+  const r = await one(db, `select public.dashboard_password_ok($1, (select password_hash from public.owner_accounts where username_key='ownera')) ok`, [long])
+  eq(r.ok, false, 'كلمة سر 5000 حرف اتحسبت')
+})
+
+test('أقصى 10 جلسات مفتوحة للحساب الواحد', async (db) => {
+  await db.query(`insert into public.owner_accounts (username, username_key)
+                  values ('trimtest','trimtest') on conflict (username_key) do nothing`)
+  const acc = await one(db, `select id from public.owner_accounts where username_key='trimtest'`)
+  await db.query(`delete from public.dashboard_sessions where owner_account_id=$1`, [acc.id])
+  for (let i = 0; i < 12; i++) {
+    await db.query(`insert into public.dashboard_sessions (kind, owner_account_id, token_hash, expires_at)
+                    values ('owner', $1, $2, now() + interval '1 hour')`, [acc.id, 'trim-' + i])
+  }
+  const n = await one(db, `select count(*)::int c from public.dashboard_sessions where owner_account_id=$1 and revoked_at is null`, [acc.id])
+  eq(Number(n.c), 10, 'عدد الجلسات المفتوحة: ' + n.c)
+})

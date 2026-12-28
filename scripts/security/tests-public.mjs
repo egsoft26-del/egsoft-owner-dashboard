@@ -39,12 +39,12 @@ test('submit_complaint: حد أقصى 10 شكاوى لكل فرع في 10 دقا
 })
 
 test('submit_complaint: حد لكل IP على مستوى كل الفروع', async (db) => {
-  // 6 شكاوى من نفس العنوان على فروع مختلفة لازم يتقفلوا بعد كده
+  // 10 شكاوى من نفس العنوان على فروع مختلفة مسموحة، واللي بعدهم بيترفض
   const ip = '203.0.113.7'
   await db.query(`delete from public.complaints`)
   await db.query(`delete from public.public_requests`)
   const out = []
-  for (let i = 0; i < 31; i++) {
+  for (let i = 0; i < 11; i++) {
     await db.query(`delete from public.complaints`)
     const r = await asRoleCommit(db, 'anon', async () => {
       await headers(db, { 'cf-connecting-ip': ip })
@@ -52,8 +52,8 @@ test('submit_complaint: حد لكل IP على مستوى كل الفروع', asy
     })
     out.push(r.ok)
   }
-  assert(out.slice(0, 30).every(Boolean), 'الحد لكل IP اشتغل بدري')
-  eq(out[30], false, 'مفيش حد لكل IP — سبام من عنوان واحد عدّى')
+  assert(out.slice(0, 10).every(Boolean), 'الحد لكل IP اشتغل بدري')
+  eq(out[10], false, 'مفيش حد لكل IP — سبام من عنوان واحد عدّى')
 })
 
 test('request_ip بيعتمد على عنوان السيرفر مش على X-Forwarded-For المزوّر', async (db) => {

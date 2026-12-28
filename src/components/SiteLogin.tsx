@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { loginBranch, loginOwner, signInForAdmin, type LoginResult } from '../lib/ownerAuth'
 import { saveSession } from '../lib/session'
+import { checkTurnstileToken, turnstileEnabled } from '../lib/turnstile'
+import { TurnstileWidget } from './TurnstileWidget'
 
 /**
  * الدخول على الموقع بطريقتين من نفس الشاشة:
@@ -98,15 +100,30 @@ function OwnerForm({
 }) {
   const [identifier, setIdentifier] = useState(prefill ?? '')
   const [password, setPassword] = useState('')
+  const [captcha, setCaptcha] = useState<string | null>(null)
+  const [captchaRound, setCaptchaRound] = useState(0)
   const { busy, error, setError, setBusy, finish } = useLogin()
+  // التأكيد بيتطلب بس لما المفتاح العام يكون متظبط في البناء
+  const captchaReady = !turnstileEnabled() || Boolean(captcha)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (!captchaReady) {
+      setError('استنى ثانية لحد ما التأكيد يخلص.')
+      return
+    }
     setBusy(true)
     setError('')
+    if (!(await checkTurnstileToken(captcha ?? ''))) {
+      setBusy(false)
+      setCaptchaRound((round) => round + 1)
+      setError('التأكيد مش مظبوط. جرّب تاني.')
+      return
+    }
     const result = await loginOwner(identifier, password)
     if (!result.ok || !result.token) {
       setError(result.error || 'مقدرناش ندخّلك. راجع البيانات.')
+      setCaptchaRound((round) => round + 1)
       setBusy(false)
       return
     }
@@ -142,7 +159,12 @@ function OwnerForm({
         />
       </label>
       {error ? <div className="notice warn">{error}</div> : null}
-      <button className="primary-btn" type="submit" disabled={busy || !identifier.trim() || password.length < 8}>
+      <TurnstileWidget onToken={setCaptcha} resetKey={captchaRound} />
+      <button
+        className="primary-btn"
+        type="submit"
+        disabled={busy || !identifier.trim() || password.length < 8 || !captchaReady}
+      >
         {busy ? 'لحظة…' : 'تسجيل الدخول'}
       </button>
       <button type="button" className="linkbtn" onClick={onForgot}>
@@ -158,15 +180,29 @@ function OwnerForm({
 function BranchCodeForm() {
   const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
+  const [captcha, setCaptcha] = useState<string | null>(null)
+  const [captchaRound, setCaptchaRound] = useState(0)
   const { busy, error, setError, setBusy, finish } = useLogin()
+  const captchaReady = !turnstileEnabled() || Boolean(captcha)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (!captchaReady) {
+      setError('استنى ثانية لحد ما التأكيد يخلص.')
+      return
+    }
     setBusy(true)
     setError('')
+    if (!(await checkTurnstileToken(captcha ?? ''))) {
+      setBusy(false)
+      setCaptchaRound((round) => round + 1)
+      setError('التأكيد مش مظبوط. جرّب تاني.')
+      return
+    }
     const result = await loginBranch(code, password)
     if (!result.ok || !result.token) {
       setError(result.error || 'مقدرناش ندخّلك. راجع البيانات.')
+      setCaptchaRound((round) => round + 1)
       setBusy(false)
       return
     }
@@ -202,7 +238,12 @@ function BranchCodeForm() {
         />
       </label>
       {error ? <div className="notice warn">{error}</div> : null}
-      <button className="primary-btn" type="submit" disabled={busy || !code.trim() || password.length < 8}>
+      <TurnstileWidget onToken={setCaptcha} resetKey={captchaRound} />
+      <button
+        className="primary-btn"
+        type="submit"
+        disabled={busy || !code.trim() || password.length < 8 || !captchaReady}
+      >
         {busy ? 'لحظة…' : 'تسجيل الدخول'}
       </button>
     </form>
