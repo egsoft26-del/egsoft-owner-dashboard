@@ -8,7 +8,7 @@ import { dayLabel, localDayKey, shortDayLabel } from './lib/format'
 import { buildAlerts } from './lib/alerts'
 import { healthFor } from './lib/health'
 import { BranchBar, CurrencySwitch, DayNav, SyncBanner, DaySheet, type Route } from './components/ui'
-import { AlertIcon, MailIcon } from './components/icons'
+import { AlertIcon, LogoutIcon, MailIcon } from './components/icons'
 import { Section } from './components/Section'
 import { HomeScreen } from './screens/Home'
 import { BranchesSection } from './screens/Branches'
@@ -409,14 +409,22 @@ export default function Dashboard() {
           {/* الحساب: من هنا بيدخل بحساب مطعم تاني، فالفروع اللي بتظهر هي فروع الحساب ده بس. */}
           <button
             type="button"
-            className="iconbtn account"
+            className="btn accountbtn"
             onClick={() => setAccountOpen(true)}
-            aria-label="الحساب وتسجيل الخروج"
+            aria-label="الحساب وتبديل المطعم"
             title={account?.label || 'الحساب'}
           >
-            <span className="avatar-letter">{(account?.label || 'ح').trim().slice(0, 1).toUpperCase()}</span>
+            <span className="accountbtn-name">{account?.label || branchLabel}</span>
+            <span className="caret" aria-hidden="true">
+              ▾
+            </span>
           </button>
         </div>
+        {/* الخروج مكتوب بكلامه، مش أيقونة: المالك كان بيدوّر عليه. */}
+        <button type="button" className="btn logoutbtn" onClick={() => void signOut()}>
+          <LogoutIcon size={15} />
+          <span>تسجيل الخروج</span>
+        </button>
       </header>
 
       {/* الشريط الثابت: انت واقف فين دلوقتي، ونسبة اللي اتقرا من الصفحة */}
@@ -637,16 +645,29 @@ export default function Dashboard() {
               {dataSource.meta.isDemo ? (
                 <p className="muted small">دي بيانات تجريبية، مفيش حساب متسجل هنا.</p>
               ) : (
-                <button
-                  type="button"
-                  className="navrow more"
-                  onClick={() => {
-                    setAccountOpen(false)
-                    void signOut()
-                  }}
-                >
-                  تسجيل الخروج والدخول بحساب تاني
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="sheet-primary"
+                    onClick={() => {
+                      setAccountOpen(false)
+                      void signOut()
+                    }}
+                  >
+                    <LogoutIcon size={16} />
+                    <span>تسجيل الخروج</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="navrow more"
+                    onClick={() => {
+                      setAccountOpen(false)
+                      void signOut()
+                    }}
+                  >
+                    الدخول بحساب مطعم تاني
+                  </button>
+                </>
               )}
             </div>
             <p className="muted small">
