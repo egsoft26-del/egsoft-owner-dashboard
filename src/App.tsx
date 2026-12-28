@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import egsoftLogo from './assets/egsoft-logo.png'
 import { dataSource } from './data'
 import { supabase } from './lib/supabase'
 import { clearSession, readSession } from './lib/session'
@@ -411,7 +412,7 @@ export default function Dashboard() {
       ) : null}
       <header className="topbar">
         <button type="button" className="brand" onClick={() => jump('summary')}>
-          <span className="brandmark">EGSOFT</span>
+          <img className="brandlogo" src={egsoftLogo} alt="EGSOFT" width={34} height={34} />
           <span className="brandtext">
             <b>{branchLabel}</b>
             <span>{dateHint}</span>
