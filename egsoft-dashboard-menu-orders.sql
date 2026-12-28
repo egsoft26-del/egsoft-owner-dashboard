@@ -191,8 +191,11 @@ begin
 end;
 $function$;
 
-revoke all on function public.push_branch_contacts(uuid, text, text, text, text) from public, anon, authenticated;
-grant execute on function public.push_branch_contacts(uuid, text, text, text, text) to service_role;
+-- نفس عقد باقي دوال الرفع: التطبيق بيناديها بالمفتاح المنشور (anon)، زي push_menu
+-- والفرق إن الـgrant هنا كان ناقص، فالموقع كان بيرد 401 «permission denied for
+-- function» والتطبيق يقول «المشروع رفض المفتاح».
+revoke all on function public.push_branch_contacts(uuid, text, text, text, text) from public;
+grant execute on function public.push_branch_contacts(uuid, text, text, text, text) to anon, authenticated, service_role;
 
 -- ----------------------------------------------------------------------------
 -- 6) صفحة المنيو للطلب
