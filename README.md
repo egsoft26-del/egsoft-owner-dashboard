@@ -40,6 +40,31 @@ npm run preview  # معاينة البناء
 - الموقع بيعرض لكل فرع آخر مرة رفع، ولو عدّى ساعتين من غير رفع بيظهر تنبيه واضح إن الجهاز ما رفعش (من غير ما يخمّن السبب).
 - الفرع اللي عمره ما رفع بيتعرض كـ«لسه ما وصلش أي رفع»، مش كعطل.
 
+## ترتيب ملفات SQL
+
+ملفات قاعدة البيانات بتتنفّذ بالترتيب ده على مشروع Supabase. الترتيب مش اختياري: كل ملف بيضيف عمود أو جدول أو دالة بيحتاجها اللي بعده. كل الملفات آمنة التكرار (تنفّذها أكتر من مرة = نفس النتيجة)، ما عدا `egsoft-dashboard-schema.sql` اللي بيتنفّذ مرة واحدة على مشروع فاضي.
+
+| # | الملف | إيه اللي بيضيفه | لازم يكون قبل كده |
+| --- | --- | --- | --- |
+| 1 | `egsoft-dashboard-schema.sql` | الجداول الأساسية: shops, branches, hourly_summaries, staff, attendance | — |
+| 2 | `egsoft-dashboard-multitenant.sql` | المتاجر المتعددة وأكوادها | 1 |
+| 3 | `egsoft-dashboard-branch-login.sql` | كلمة سر الفرع، وعمود `branches.login_password_hash` | 1 |
+| 4 | `egsoft-dashboard-owner-login.sql` | حساب المالك وجلساته (بيقرا `login_password_hash`) | 3 |
+| 5 | `egsoft-dashboard-owner-branches.sql` | ربط المالك بفروعه (`current_owner_branch_ids`) | 4 |
+| 6 | `egsoft-dashboard-sync.sql` | طلب الرفع من الموقع، وإعادة تعريف `ingest_hourly_summary` | 1 |
+| 7 | `egsoft-dashboard-complaints.sql` | شكاوى العملاء من كود الفاتورة | 1 |
+| 8 | `egsoft-dashboard-table-qr.sql` | طاولات الفرع وأكواد QR: dining_tables، app_settings، device_audit، أعمدة الجهاز المعتمد | 1 |
+| 9 | `egsoft-dashboard-table-orders.sql` | طلبات الطاولات: table_orders، claim/decide/release، `branches.table_order_ttl_seconds` | 8 |
+| 10 | `egsoft-dashboard-table-ordering.sql` | منيو الموقع، صفحة الطاولة، إرسال الطلب، إدارة الطاولات من اللوحة | 9 |
+| 11 | `egsoft-dashboard-table-order-comments-charges.sql` | تعليق على كل سطر، والخدمة والضريبة، وعلامة الطاولة المشغولة | 10 |
+| 12 | `egsoft-dashboard-menu-push.sql` | نشر المنيو: `branches.menu_slug`، push_menu، صفحة المنيو العامة | 10 |
+
+الترتيب اللي بيوجع لو اتقلب: **3 قبل 4** (ملف تسجيل دخول المالك بيقرا عمود كلمة السر اللي ملف دخول الفرع بيضيفه)، و**10 قبل 11** (11 بيعدّل جدول الطلبات اللي 10 بيعمله)، و**8 قبل 9** (الطلبات بتشاور على الطاولات).
+
+القاعدتين اللي الأكواد بتعتمد عليهم، ومكتوبين كمان في هيدر كل ملف:
+- **كود QR بتاع الطاولة مابيتغيّرش أبدًا.** التوكن بيتولد مرة واحدة وبيتخزن في صف الطاولة، والصفوف الموجودة مابتتلمسش. إيقاف طاولة بـ `is_active = false`، مش مسح، لأن المسح بيخلي الإنشاء الجاي يطلع توكن جديد والكود الملزوق على الطاولة يبوظ.
+- **عنوان المنيو (`menu_slug`) مابيتغيّرش.** الرابط بيتطبع وبيتبعت للناس. `regenerate_menu_slug` موجودة للحالة اللي الرابط فيها اتحرق، وبتتنادى بقرار صاحب المحل.
+
 ## المتاجر المتعددة
 
 - كل متجر ليه كود واحد (`shops.code`) بيتسلّم لصاحبه.
