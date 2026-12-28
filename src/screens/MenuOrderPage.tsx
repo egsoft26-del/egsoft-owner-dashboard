@@ -472,6 +472,9 @@ export function MenuOrderPage() {
                   {sent.kind === 'delivery' ? 'الطلب جاي لك على العنوان اللي كتبته.' : 'تعالى خد الطلب من المطعم في الوقت ده.'}
                 </p>
                 {status?.app_order_no ? <p className="ord-no">رقم الفاتورة عند الكاشير: {status.app_order_no}</p> : null}
+                {sent.kind === 'delivery' ? (
+                  <p className="ord-sub">رسوم التوصيل بيحددها المطعم وقت التسليم، ومش محسوبة في الإجمالي اللي فوق.</p>
+                ) : null}
                 <p className="ord-total">{money(Number(status?.total ?? sent.total), currency)}</p>
                 {primaryContact ? <p className="ord-call-note">لأي تعديل: {primaryContact}</p> : null}
                 <button type="button" className="primary-btn" onClick={startAgain}>
@@ -633,6 +636,12 @@ export function MenuOrderPage() {
                   <b>{money(taxTotal, currency)}</b>
                 </div>
               ) : null}
+              {kind === 'delivery' ? (
+                <div className="ord-sum ord-sum-line ord-fee-line">
+                  <span>رسوم التوصيل</span>
+                  <b>بيحددها المطعم</b>
+                </div>
+              ) : null}
               <div className="ord-sum ord-sum-total">
                 <span>الإجمالي</span>
                 <b>{money(total, currency)}</b>
@@ -661,6 +670,9 @@ export function MenuOrderPage() {
         {info.note ? <p className="menu-note">{info.note}</p> : null}
         {chargeHint ? <p className="menu-note ord-charge-hint">{chargeHint} بتتضاف على إجمالي الطلب.</p> : null}
         <p className="menu-note ord-kind-hint">اطلب دليفري أو تيك أواي من هنا.</p>
+        {kind === 'delivery' ? (
+          <p className="menu-note ord-fee-hint">طلبات الدليفري عليها رسوم توصيل بيحددها المطعم وقت التسليم، وبتتضاف على إجمالي الطلب.</p>
+        ) : null}
         {kindSwitch}
       </header>
 
