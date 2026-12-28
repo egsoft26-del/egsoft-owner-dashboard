@@ -1,33 +1,69 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import Dashboard from './App'
 import LoginGate from './components/LoginGate'
 import { PublicMenuScreen } from './screens/PublicMenu'
 import { OrderPage } from './screens/OrderPage'
+import { MenuOrderPage } from './screens/MenuOrderPage'
 import { ComplaintPage } from './screens/ComplaintPage'
 import { slugFromHash } from './lib/menu'
 import { tableTokenFromHash } from './lib/order'
+import { menuOrderSlugFromHash } from './lib/menuOrder'
 import { complaintTokenFromHash } from './lib/complaints'
 import './styles.css'
 
-// صفحة المنيو عامة: أي رابط #/menu/<slug> بيعرض المنيو من غير أي تسجيل دخول
-const isPublicMenu = Boolean(slugFromHash())
-const isTableOrder = Boolean(tableTokenFromHash())
-// صفحة الشكوى عامة كمان: الرابط ده هو اللي مطبوع في كود QR على الفاتورة
-const isComplaint = Boolean(complaintTokenFromHash())
+/**
+ * الصفحات العامة بتتحدد من الرابط: المنيو، صفحة الطاولة، صفحة الشكوى، وصفحة
+ * طلب المنيو (دليفري/تيك أواي). أي رابط تاني بيفتح لوحة المالك بعد الدخول.
+ * الاسم بيتحسب من الـhash الحالي، والراوت بيتغيّر لما الـhash يتغيّر — عشان
+ * زرار «اطلب» في المنيو يفتح صفحة الطلب من غير إعادة تحميل.
+ */
+type PublicRoute =
+  | { kind: 'complaint' }
+  | { kind: 'table'; slug: string }
+  | { kind: 'menu-order'; slug: string }
+  | { kind: 'menu'; slug: string }
+  | { kind: 'dashboard' }
+
+function readRoute(): PublicRoute {
+  if (complaintTokenFromHash()) return { kind: 'complaint' }
+  const table = tableTokenFromHash()
+  if (table) return { kind: 'table', slug: table }
+  const order = menuOrderSlugFromHash()
+  if (order) return { kind: 'menu-order', slug: order }
+  const slug = slugFromHash()
+  if (slug) return { kind: 'menu', slug }
+  return { kind: 'dashboard' }
+}
+
+const sameRoute = (a: PublicRoute, b: PublicRoute) => a.kind === b.kind && ('slug' in a ? a.slug : '') === ('slug' in b ? b.slug : '')
+
+function Root() {
+  const [route, setRoute] = useState<PublicRoute>(readRoute)
+
+  useEffect(() => {
+    const onHash = () => {
+      const next = readRoute()
+      // نفس الصفحة = مفيش إعادة رسم، عشان تنقّل اللوحة بين شاشاتها ما يلمسش حالتها
+      setRoute((current) => (sameRoute(current, next) ? current : next))
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  if (route.kind === 'complaint') return <ComplaintPage />
+  if (route.kind === 'table') return <OrderPage />
+  if (route.kind === 'menu-order') return <MenuOrderPage />
+  if (route.kind === 'menu') return <PublicMenuScreen />
+  return (
+    <LoginGate>
+      <Dashboard />
+    </LoginGate>
+  )
+}
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    {isComplaint ? (
-      <ComplaintPage />
-    ) : isTableOrder ? (
-      <OrderPage />
-    ) : isPublicMenu ? (
-      <PublicMenuScreen />
-    ) : (
-      <LoginGate>
-        <Dashboard />
-      </LoginGate>
-    )}
+    <Root />
   </React.StrictMode>
 )

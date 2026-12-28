@@ -103,7 +103,7 @@ export function PublicMenuScreen() {
   const categories = menu.categories ?? []
 
   return (
-    <div className="menu-page">
+    <div className={slug ? 'menu-page has-order-bar' : 'menu-page'}>
       <header className="menu-head">
         <h1 className="menu-title">{menu.shop_name}</h1>
         <p className="menu-branch">{menu.branch_name}</p>
@@ -152,6 +152,16 @@ export function PublicMenuScreen() {
           <p className="menu-note">المنيو لسه ما اترفعش.</p>
         )}
       </main>
+
+      {/* نفس الرابط اللي على كود QR: العميل بيفتح المنيو ويقدر يطلب دليفري أو تيك أواي من هنا */}
+      {slug ? (
+        <div className="ord-bar">
+          <a className="ord-bar-btn ord-bar-link" href={`#/menu/${slug}/order`}>
+            <span>اطلب دليفري أو تيك أواي</span>
+            <b>اطلب</b>
+          </a>
+        </div>
+      ) : null}
 
       <footer className="menu-foot">
         <span>{menu.shop_name}</span>
