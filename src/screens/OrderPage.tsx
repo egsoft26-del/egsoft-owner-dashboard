@@ -59,6 +59,23 @@ const REFUSAL_TEXT: Record<string, string> = {
 
 const refusalText = (code?: string | null) => REFUSAL_TEXT[code ?? ''] ?? REFUSAL_TEXT.other
 
+/**
+ * نفس الرفض بس على إضافة لطاولة عليها طلب أصلي: الطلب الأصلي زي ما هو،
+ * فمينفعش نقول للعميل إن الأوردر كله اتلغى.
+ */
+const ADDITION_REFUSAL: Record<string, string> = {
+  sold_out: 'الإضافة ما اتقبلتش: فيه صنف خلص دلوقتي. طلبك الأصلي زي ما هو، وكلّم الكاشير لو تحب تضيف حاجة تانية.',
+  table_busy: 'الإضافة ما اتقبلتش. طلبك الأصلي زي ما هو، وكلّم الكاشير لو تحب تضيف حاجة.',
+  closed: 'الإضافة ما اتقبلتش: المطعم مش بيستقبل طلبات دلوقتي. طلبك الأصلي زي ما هو.',
+  duplicate: 'الإضافة ما اتقبلتش: الطلب ده اتبعت قبل كده. طلبك الأصلي زي ما هو.',
+  other: 'الإضافة ما اتقبلتش. طلبك الأصلي زي ما هو، وكلّم الكاشير.'
+}
+
+const additionRefusalText = (code?: string | null) => ADDITION_REFUSAL[code ?? ''] ?? ADDITION_REFUSAL.other
+
+/** مبلغ الخدمة أو الضريبة على سطر، بنفس تقريب السيرفر (قرش واحد) */
+const lineCharge = (amount: number, rate: number) => Number(((Number(amount) || 0) * (Number(rate) || 0) / 100).toFixed(2))
+
 interface Sent {
   id: string
   key: string
@@ -214,7 +231,11 @@ export function OrderPage() {
   }, [status?.status, token])
 
   const currency = info?.currency ?? 'EGP'
-  const total = useMemo(() => cart.reduce((sum, line) => sum + line.price * line.qty, 0), [cart])
+  const subtotal = useMemo(() => cart.reduce((sum, line) => sum + line.price * line.qty, 0), [cart])
+  // الخدمة والضريبة بتتحسب على كل سطر بنسبته، زي ما البرنامج بيحسبها في الكاشير بالظبط.
+  const serviceTotal = useMemo(() => Number(cart.reduce((sum, line) => sum + lineCharge(line.price * line.qty, line.service_rate), 0).toFixed(2)), [cart])
+  const taxTotal = useMemo(() => Number(cart.reduce((sum, line) => sum + lineCharge(line.price * line.qty, line.tax_rate), 0).toFixed(2)), [cart])
+  const total = useMemo(() => Number((subtotal + serviceTotal + taxTotal).toFixed(2)), [subtotal, serviceTotal, taxTotal])
   const units = useMemo(() => cart.reduce((sum, line) => sum + line.qty, 0), [cart])
 
   const add = (item: OrderItem, variant: { id: string; name: string; price: number } | null) => {
@@ -236,7 +257,10 @@ export function OrderPage() {
           name: item.name,
           variant_name: variant?.name ?? null,
           price: variant?.price ?? item.price,
-          qty: 1
+          qty: 1,
+          note: '',
+          service_rate: Number(item.service_rate ?? 0),
+          tax_rate: Number(item.tax_rate ?? 0)
         }
       ]
     })
@@ -250,19 +274,25 @@ export function OrderPage() {
     )
   }
 
+  // تعليق على صنف واحد بس، مش على الطلب كله
+  const setLineNote = (key: string, note: string) => {
+    setCart((current) => current.map((line) => (line.key === key ? { ...line, note: note.slice(0, 120) } : line)))
+  }
+
   // بنعيد ضبط السلة على المنيو الجديد: الأسعار بتتحدّث، والأصناف اللي خلصت بتتشال
   const resync = async () => {
     const fresh = await loadTable(token)
     if (!fresh.ok) return
     setInfo(fresh)
-    const prices = new Map<string, { price: number; name: string; variant: string | null }>()
+    const prices = new Map<string, { price: number; name: string; variant: string | null; service_rate: number; tax_rate: number }>()
     for (const category of fresh.categories ?? []) {
       for (const item of category.items) {
         if (!item.available) continue
-        prices.set(lineKey(item.id, null), { price: item.price, name: item.name, variant: null })
+        const rates = { service_rate: Number(item.service_rate ?? 0), tax_rate: Number(item.tax_rate ?? 0) }
+        prices.set(lineKey(item.id, null), { price: item.price, name: item.name, variant: null, ...rates })
         for (const variant of item.variants) {
           if (!variant.available) continue
-          prices.set(lineKey(item.id, variant.id), { price: variant.price, name: item.name, variant: variant.name })
+          prices.set(lineKey(item.id, variant.id), { price: variant.price, name: item.name, variant: variant.name, ...rates })
         }
       }
     }
@@ -270,7 +300,7 @@ export function OrderPage() {
       current.flatMap((line) => {
         const fresh2 = prices.get(line.key)
         if (!fresh2) return []
-        return [{ ...line, price: fresh2.price, name: fresh2.name, variant_name: fresh2.variant }]
+        return [{ ...line, price: fresh2.price, name: fresh2.name, variant_name: fresh2.variant, service_rate: fresh2.service_rate, tax_rate: fresh2.tax_rate }]
       })
     )
   }
@@ -376,6 +406,14 @@ export function OrderPage() {
   }
 
   const categories: OrderCategory[] = info.categories ?? []
+  // الخدمة والضريبة اللي على الأصناف: بنقولها للعميل من أول ما يفتح المنيو،
+  // والنسبة بتظهر لو كل الأصناف عليها نفس النسبة.
+  const serviceRates = Array.from(new Set(categories.flatMap(category => category.items.map(item => Number(item.service_rate ?? 0))).filter(rate => rate > 0)))
+  const taxRates = Array.from(new Set(categories.flatMap(category => category.items.map(item => Number(item.tax_rate ?? 0))).filter(rate => rate > 0)))
+  const chargeHint = [
+    serviceRates.length ? (serviceRates.length === 1 ? `خدمة ${serviceRates[0]}%` : 'خدمة حسب الصنف') : '',
+    taxRates.length ? (taxRates.length === 1 ? `ضريبة ${taxRates[0]}%` : 'ضريبة حسب الصنف') : ''
+  ].filter(Boolean).join(' + ')
   const remaining = sent?.expiresAt ? Math.max(0, new Date(sent.expiresAt).getTime() - now) : 0
   const mm = Math.floor(remaining / 60000)
   const ss = Math.floor((remaining % 60000) / 1000)
@@ -448,8 +486,8 @@ export function OrderPage() {
             {state === 'refused' ? (
               <>
                 <div className="ord-badge no">ما اتقبلش</div>
-                <h2 className="ord-title">الطلب ما اتقبلش</h2>
-                <p className="ord-sub">{refusalText(status?.refuse_code)}</p>
+                <h2 className="ord-title">{status?.table_open ? 'الإضافة ما اتقبلتش' : 'الطلب ما اتقبلش'}</h2>
+                <p className="ord-sub">{status?.table_open ? additionRefusalText(status?.refuse_code) : refusalText(status?.refuse_code)}</p>
                 <button type="button" className="primary-btn" onClick={startAgain}>
                   طلب جديد
                 </button>
@@ -518,6 +556,13 @@ export function OrderPage() {
                       </button>
                       <span className="ord-unit">{money(line.price, currency)} للحبة</span>
                     </div>
+                    <input
+                      className="ord-line-note"
+                      value={line.note}
+                      maxLength={120}
+                      placeholder="تعليق على الصنف ده (اختياري)"
+                      onChange={(event) => setLineNote(line.key, event.target.value)}
+                    />
                   </li>
                 ))}
               </ul>
@@ -553,6 +598,22 @@ export function OrderPage() {
               ) : null}
 
               <div className="ord-sum">
+                <span>المجموع</span>
+                <b>{money(subtotal, currency)}</b>
+              </div>
+              {serviceTotal > 0 ? (
+                <div className="ord-sum ord-sum-line">
+                  <span>الخدمة</span>
+                  <b>{money(serviceTotal, currency)}</b>
+                </div>
+              ) : null}
+              {taxTotal > 0 ? (
+                <div className="ord-sum ord-sum-line">
+                  <span>الضريبة</span>
+                  <b>{money(taxTotal, currency)}</b>
+                </div>
+              ) : null}
+              <div className="ord-sum ord-sum-total">
                 <span>الإجمالي</span>
                 <b>{money(total, currency)}</b>
               </div>
@@ -580,6 +641,7 @@ export function OrderPage() {
           {info.table_label} · {info.branch_name}
         </p>
         {info.note ? <p className="menu-note">{info.note}</p> : null}
+        {chargeHint ? <p className="menu-note ord-charge-hint">{chargeHint} بتتضاف على إجمالي الطلب.</p> : null}
       </header>
 
       {sent && state === 'pending' ? (

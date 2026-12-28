@@ -8,6 +8,9 @@ export interface OrderItem {
   price: number
   available: boolean
   image_url: string | null
+  /** نسبة الخدمة والضريبة المطبقة على الصنف في الصالة، محسوبة في البرنامج وبترفع مع المنيو */
+  service_rate?: number
+  tax_rate?: number
   variants: { id: string; name: string; price: number; available: boolean }[]
 }
 
@@ -41,6 +44,11 @@ export interface CartLine {
   variant_name: string | null
   price: number
   qty: number
+  /** تعليق العميل على الصنف نفسه، مش على الطلب كله */
+  note: string
+  /** النسب وقت الإضافة، عشان الإجمالي يتحسب زي السيرفر */
+  service_rate: number
+  tax_rate: number
 }
 
 export type OrderState = 'pending' | 'accepted' | 'refused' | 'expired'
@@ -50,6 +58,8 @@ export interface OrderResult {
   order_id?: string
   client_key?: string
   total?: number
+  service_amount?: number
+  tax_amount?: number
   currency?: string
   expires_at?: string
   table_label?: string
@@ -63,6 +73,10 @@ export interface OrderStatus {
   ok: boolean
   status?: OrderState
   total?: number
+  service_amount?: number
+  tax_amount?: number
+  /** الطاولة كان عليها أوردر قبل الطلب ده: الرفض معناه إن الإضافة مرفوضة وطلبه الأصلي زي ما هو */
+  table_open?: boolean
   currency?: string
   app_order_no?: string | null
   refuse_code?: string | null
@@ -110,7 +124,8 @@ export async function submitOrder(
   const items = lines.map((line) => ({
     item_id: line.item_id,
     variant_id: line.variant_id,
-    qty: line.qty
+    qty: line.qty,
+    note: line.note.trim() ? line.note.trim() : null
   }))
   try {
     const { data, error } = await supabase.rpc('submit_table_order', {

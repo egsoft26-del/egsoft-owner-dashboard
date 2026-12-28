@@ -3167,3 +3167,35 @@ input[type='time'] {
   display: block;
   color: var(--green-2);
 }
+
+/* تعليق على صنف واحد في السلة، وسطور الخدمة والضريبة قبل الإجمالي. */
+.ord-line-note {
+  width: 100%;
+  margin-top: 8px;
+  border: 1px solid #e2dbcf;
+  border-radius: 10px;
+  padding: 7px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  background: #fff;
+  color: #1f2328;
+}
+
+.ord-sum-line {
+  padding: 4px 0;
+  border-top: none;
+  margin-top: 0;
+  font-size: 13px;
+  color: #7a7166;
+}
+
+.ord-sum-line b {
+  font-size: 14px;
+  color: #4a4238;
+}
+
+.ord-sum-total {
+  padding-top: 10px;
+  border-top: 1px solid #e2dbcf;
+  margin-top: 4px;
+}
