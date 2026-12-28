@@ -12,7 +12,9 @@ export function ExpensesScreen(props: ScreenProps) {
 
   return (
     <div className="stack">
-      <CurrencySwitch options={props.currencyOptions} value={currency} onChange={props.onCurrency} />
+      {props.showCurrencySwitch === false ? null : (
+        <CurrencySwitch options={props.currencyOptions} value={currency} onChange={props.onCurrency} />
+      )}
 
       <Hero
         label={isToday ? 'صافي اليوم بعد المصروفات' : `صافي ${shortDayLabel(date)} بعد المصروفات`}

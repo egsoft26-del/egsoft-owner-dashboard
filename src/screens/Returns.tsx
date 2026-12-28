@@ -20,7 +20,9 @@ export function ReturnsScreen(props: ScreenProps) {
 
   return (
     <div className="stack">
-      <CurrencySwitch options={props.currencyOptions} value={currency} onChange={props.onCurrency} />
+      {props.showCurrencySwitch === false ? null : (
+        <CurrencySwitch options={props.currencyOptions} value={currency} onChange={props.onCurrency} />
+      )}
 
       <SumStrip
         label="إجمالي الملغي والمرتجع"

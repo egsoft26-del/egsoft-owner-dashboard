@@ -86,31 +86,6 @@ export function MoreScreen(props: MoreProps) {
         />
       </Card>
 
-      <Card>
-        <CardHead title="الفروع" tag={`${props.branches.length} فرع`} />
-        {!props.branches.length ? (
-          <Empty text="مفيش فروع على المتجر لسه. أول ما جهاز فرع يشتغل بكود المتجر هيظهر هنا لوحده." />
-        ) : (
-          props.branches.map((branch) => (
-            <div className="branchrow" key={branch.id}>
-              <div className="br-name">
-                {branch.name}
-                <span className="br-city">{branch.city}</span>
-              </div>
-              <div className="br-fig">
-                <b>{currencySymbol(branch.currency)}</b>
-                <span>{lastSyncLabel(branch)}</span>
-              </div>
-            </div>
-          ))
-        )}
-        <p className="muted small">
-          {props.account?.kind === 'owner'
-            ? 'كل فرع تحت كود المطعم ده بيظهر هنا لوحده، من غير ما تضيفه. اللي مكتوب جنب كل فرع هو آخر مرة جهازه رفع بيانات.'
-            : 'كل فروع المتجر بتظهر هنا لوحدها، فرع واحد أو عشرين. اللي مكتوب جنب كل فرع هو آخر مرة جهازه رفع بيانات.'}
-        </p>
-      </Card>
-
       {!props.isDemo && props.isAdmin ? (
         <Card>
           <MoreRow

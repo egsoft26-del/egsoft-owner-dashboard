@@ -109,8 +109,17 @@ export interface BranchDay {
   runningDelivery: number
   previousSales: number | null
   returns: ReturnRecord[]
+  /** توزيع اليوم على الساعات: عدد الطلبات وقيمتها في كل ساعة فيها حركة */
+  hours: HourPoint[]
   recentOrders: OrderRow[]
   drawer: Drawer | null
+}
+
+/** ساعة واحدة من اليوم: التسمية جاهزة للعرض، والطلبات والقيمة أرقام. */
+export interface HourPoint {
+  label: string
+  orders: number
+  sales: number
 }
 
 export interface DayData {

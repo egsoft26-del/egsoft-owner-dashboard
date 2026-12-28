@@ -1,6 +1,6 @@
-import { dayTotals, mergeItems, mergePayments } from '../lib/aggregate'
+import { dayTotals, mergeItems, mergePayments, salesSeries } from '../lib/aggregate'
 import { formatAmount, formatMoney } from '../lib/format'
-import { CurrencySwitch, OrdersCard, PaymentCard, SalesHero, TopItemsCard } from '../components/ui'
+import { CurrencySwitch, OrdersCard, PaymentCard, SalesHero, TopItemsCard, TrendCard } from '../components/ui'
 import type { ScreenProps } from './shared'
 
 export function SalesScreen(props: ScreenProps) {
@@ -8,6 +8,7 @@ export function SalesScreen(props: ScreenProps) {
   const totals = dayTotals(days)
   const items = mergeItems(days)
   const payments = mergePayments(days)
+  const series = salesSeries(props.trend, currency)
   const orders = days
     .flatMap((day) => day.recentOrders)
     .sort((a, b) => (a.at < b.at ? 1 : -1))
@@ -15,7 +16,9 @@ export function SalesScreen(props: ScreenProps) {
 
   return (
     <div className="stack">
-      <CurrencySwitch options={props.currencyOptions} value={currency} onChange={props.onCurrency} />
+      {props.showCurrencySwitch === false ? null : (
+        <CurrencySwitch options={props.currencyOptions} value={currency} onChange={props.onCurrency} />
+      )}
 
       <SalesHero
         label={isToday ? 'مبيعات اليوم' : 'مبيعات اليوم المختار'}
@@ -26,6 +29,9 @@ export function SalesScreen(props: ScreenProps) {
         delta={null}
         foot={`${formatAmount(totals.orders)} طلب · متوسط ${formatMoney(totals.averageOrder, currency, true)}`}
       />
+
+      {/* الرسم كان في «ملخص اليوم»، والملخص بقى رقم واحد. مكانه هنا مع التفاصيل. */}
+      <TrendCard series={series} currency={currency} title="آخر 7 أيام" />
 
       <div className="grid2">
         <TopItemsCard items={items} tag={`${formatAmount(items.length)} صنف · ${formatAmount(totals.orders)} طلب`} />
