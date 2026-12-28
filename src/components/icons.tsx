@@ -123,6 +123,14 @@ export function WalletIcon({ size = 18 }: IconProps) {
   )
 }
 
+export function PlusIcon({ size = 16 }: IconProps) {
+  return (
+    <svg {...base(size)}>
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  )
+}
+
 export function StoreIcon({ size = 18 }: IconProps) {
   return (
     <svg {...base(size)}>

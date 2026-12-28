@@ -22,6 +22,7 @@ import { AlertsScreen } from './screens/Alerts'
 import { ComplaintsScreen } from './screens/Complaints'
 import { loadOwnerComplaints } from './lib/complaints'
 import { COMPLAINTS_CHANGED_EVENT } from './hooks/useComplaints'
+import { AddBranchSheet } from './components/AddBranchSheet'
 import { MoreScreen } from './screens/More'
 import { AdminScreen } from './screens/Admin'
 import { checkAdmin } from './lib/admin'
@@ -77,6 +78,8 @@ export default function Dashboard() {
   const [date, setDate] = useState('')
   const [currency, setCurrency] = useState<CurrencyCode | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
+  // «إضافة فرع» من شريط الفروع: لحساب المالك بس
+  const [addBranchOpen, setAddBranchOpen] = useState(false)
   const [navOpen, setNavOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   // لما يختار يوم بنفسه، ما نغيّرش الاختيار تحته.
@@ -450,7 +453,12 @@ export default function Dashboard() {
 
       <main className="pagestack">
         <div className="ctxbar">
-          <BranchBar branches={branches} value={branchId} onChange={setBranchId} />
+          <BranchBar
+            branches={branches}
+            value={branchId}
+            onChange={setBranchId}
+            onAddBranch={session?.kind === 'owner' ? () => setAddBranchOpen(true) : undefined}
+          />
           <div className="ctxrow">
             <DayNav
               date={date}
@@ -682,6 +690,8 @@ export default function Dashboard() {
           </div>
         </div>
       ) : null}
+
+      {addBranchOpen ? <AddBranchSheet onClose={() => setAddBranchOpen(false)} /> : null}
 
       {sheetOpen ? (
         <DaySheet

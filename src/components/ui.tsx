@@ -34,6 +34,7 @@ import {
   HomeIcon,
   MoreIcon,
   OpsIcon,
+  PlusIcon,
   RefreshIcon,
   SalesIcon,
   StoreIcon
@@ -540,11 +541,14 @@ export function CurrencySwitch({
 export function BranchBar({
   branches,
   value,
-  onChange
+  onChange,
+  onAddBranch
 }: {
   branches: Branch[]
   value: string
   onChange: (branchId: string) => void
+  /** بيظهر لحساب المالك بس: يضيف فرع بكود المطعم */
+  onAddBranch?: () => void
 }) {
   return (
     <div className="branchbar" role="group" aria-label="الفروع">
@@ -569,6 +573,12 @@ export function BranchBar({
           <span className="cur">{currencySymbol(branch.currency)}</span>
         </button>
       ))}
+      {onAddBranch ? (
+        <button type="button" className="chipbtn add" onClick={onAddBranch}>
+          <PlusIcon size={15} />
+          إضافة فرع
+        </button>
+      ) : null}
     </div>
   )
 }

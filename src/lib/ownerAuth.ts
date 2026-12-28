@@ -36,8 +36,11 @@ export interface RegisterResult {
 export interface LinkResult {
   ok?: boolean
   error?: string
+  /** 'shop' = كود مطعم فتح كل فروعه، 'branch' = كود فرع فتح الفرع ده بس */
+  scope?: 'shop' | 'branch'
   shop_name?: string
   shop_code?: string
+  branch?: { id: string; name: string; code: string | null; currency: string }
   branches?: Array<{ id: string; name: string; code: string | null; currency: string }>
 }
 
@@ -119,6 +122,21 @@ export async function linkRestaurant(code: string): Promise<LinkResult> {
   const { data, error } = await rpc<LinkResult>('owner_link_restaurant', { p_code: code.trim() })
   if (error) return { ok: false, error }
   return data ?? { ok: false, error: 'مقدرناش نربط المطعم.' }
+}
+
+/** إضافة فرع بكودين: كود المطعم + كود الفرع. */
+export async function linkBranchFromSession(
+  token: string,
+  shopCode: string,
+  branchCode: string
+): Promise<LinkResult> {
+  const { data, error } = await rpc<LinkResult>('dashboard_link_branch', {
+    p_token: token,
+    p_shop_code: shopCode.trim(),
+    p_branch_code: branchCode.trim()
+  })
+  if (error) return { ok: false, error }
+  return data ?? { ok: false, error: 'مقدرناش نضيف الفرع.' }
 }
 
 /** نفس الربط من جوه اللوحة (جلسة الموقع). */

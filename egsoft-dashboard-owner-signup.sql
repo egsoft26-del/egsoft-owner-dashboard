@@ -604,7 +604,11 @@ begin
   select count(*) into v_branches
   from public.branches b
   where b.shop_id = v_account.shop_id
-     or lower(btrim(coalesce(b.owner_username, ''))) = v_account.username_key;
+     or lower(btrim(coalesce(b.owner_username, ''))) = v_account.username_key
+     or exists (
+       select 1 from public.owner_branch_links l
+       where l.owner_account_id = v_account.id and l.branch_id = b.id
+     );
 
   select u.email into v_email from auth.users u where u.id = v_account.user_id;
 
@@ -1145,6 +1149,500 @@ create trigger branches_owner_password_sync
   after update of login_password_hash on public.branches
   for each row execute function public.sync_owner_password_from_main_branch();
 
+
+-- ----------------------------------------------------------------------------
+-- 14) كود الفرع: ربط فرع واحد من غير ما يفتح باقي المطعم
+--     كود المطعم بيفتح كل فروعه. كود الفرع بيفتح الفرع ده لوحده تحت نفس
+--     الحساب، والفرع بيتسجل في owner_branch_links.
+-- ----------------------------------------------------------------------------
+create table if not exists public.owner_branch_links (
+  owner_account_id uuid not null references public.owner_accounts (id) on delete cascade,
+  branch_id        uuid not null references public.branches (id) on delete cascade,
+  created_at       timestamptz not null default now(),
+  primary key (owner_account_id, branch_id)
+);
+
+alter table public.owner_branch_links enable row level security;
+-- مفيش أي policy: الجدول بيتقرا ويتكتب من الدوال بس.
+
+create or replace function public.link_account_to_shop(
+  p_account_id uuid,
+  p_code       text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_account public.owner_accounts;
+  v_shop    public.shops;
+  v_branch  public.branches;
+  v_other   uuid;
+  v_shop_of text;
+begin
+  if p_account_id is null then
+    return jsonb_build_object('ok', false, 'error', 'مفيش حساب');
+  end if;
+
+  if coalesce(btrim(p_code), '') = '' then
+    return jsonb_build_object('ok', false, 'error', 'اكتب كود المطعم أو كود الفرع');
+  end if;
+
+  select * into v_account from public.owner_accounts a where a.id = p_account_id;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'الحساب مش موجود');
+  end if;
+
+  -- 1) كود المطعم: كل الفروع
+  select * into v_shop
+  from public.shops s
+  where upper(btrim(s.code)) = upper(btrim(p_code))
+  limit 1;
+
+  if found then
+    if v_shop.owner_id is not null and v_shop.owner_id is distinct from v_account.user_id then
+      return jsonb_build_object('ok', false, 'error', 'المطعم ده مربوط بحساب تاني.');
+    end if;
+
+    if v_account.shop_id is not null and v_account.shop_id <> v_shop.id then
+      return jsonb_build_object('ok', false, 'error', 'حسابك مربوط بمطعم تاني بالفعل.');
+    end if;
+
+    if v_account.user_id is not null then
+      select s.id into v_other
+      from public.shops s
+      where s.owner_id = v_account.user_id and s.id <> v_shop.id
+      limit 1;
+
+      if v_other is not null then
+        return jsonb_build_object('ok', false, 'error', 'حسابك مربوط بمطعم تاني بالفعل.');
+      end if;
+    end if;
+
+    update public.shops
+       set owner_id = coalesce(v_account.user_id, owner_id),
+           owner_email = coalesce(
+             owner_email,
+             (select u.email from auth.users u where u.id = v_account.user_id)
+           )
+     where id = v_shop.id
+     returning * into v_shop;
+
+    update public.owner_accounts
+       set shop_id = v_shop.id,
+           updated_at = now()
+     where id = v_account.id;
+
+    if v_account.user_id is not null then
+      update public.branches b
+         set owner_id = v_account.user_id
+       where b.shop_id = v_shop.id
+         and b.owner_id is null;
+    end if;
+
+    return jsonb_build_object(
+      'ok', true,
+      'scope', 'shop',
+      'shop_id', v_shop.id,
+      'shop_name', v_shop.name,
+      'shop_code', v_shop.code,
+      'branches', (
+        select coalesce(
+          jsonb_agg(
+            jsonb_build_object(
+              'id', b.id,
+              'name', b.name,
+              'code', b.code,
+              'currency', b.currency,
+              'last_seen_at', b.last_seen_at
+            )
+            order by b.created_at
+          ),
+          '[]'::jsonb
+        )
+        from public.branches b
+        where b.shop_id = v_shop.id
+      )
+    );
+  end if;
+
+  -- 2) كود فرع: الفرع ده لوحده
+  select * into v_branch
+  from public.branches b
+  where upper(coalesce(b.code, '')) = upper(btrim(p_code))
+  limit 1;
+
+  if not found then
+    return jsonb_build_object(
+      'ok', false,
+      'error', 'الكود ده مش كود مطعم ولا كود فرع. راجع الكود اللي ظهر في شاشة التسطيب.'
+    );
+  end if;
+
+  if v_branch.owner_id is not null and v_branch.owner_id is distinct from v_account.user_id then
+    return jsonb_build_object('ok', false, 'error', 'الفرع ده مربوط بحساب تاني.');
+  end if;
+
+  insert into public.owner_branch_links (owner_account_id, branch_id)
+  values (v_account.id, v_branch.id)
+  on conflict do nothing;
+
+  if v_account.user_id is not null then
+    update public.branches b
+       set owner_id = v_account.user_id
+     where b.id = v_branch.id
+       and b.owner_id is null;
+  end if;
+
+  select s.name into v_shop_of from public.shops s where s.id = v_branch.shop_id;
+
+  return jsonb_build_object(
+    'ok', true,
+    'scope', 'branch',
+    'shop_name', v_shop_of,
+    'branch', jsonb_build_object(
+      'id', v_branch.id,
+      'name', v_branch.name,
+      'code', v_branch.code,
+      'currency', v_branch.currency
+    ),
+    'branches', (
+      select coalesce(
+        jsonb_agg(
+          jsonb_build_object(
+            'id', b.id,
+            'name', b.name,
+            'code', b.code,
+            'currency', b.currency,
+            'last_seen_at', b.last_seen_at
+          )
+          order by b.created_at
+        ),
+        '[]'::jsonb
+      )
+      from public.branches b
+      where b.shop_id = v_account.shop_id
+         or lower(btrim(coalesce(b.owner_username, ''))) = v_account.username_key
+         or exists (
+           select 1 from public.owner_branch_links l
+           where l.owner_account_id = v_account.id and l.branch_id = b.id
+         )
+    )
+  );
+end;
+$$;
+
+-- فروع الجلسة: فروع المطعم، أو الفروع اللي بنفس اسم المستخدم، أو الفروع
+-- اللي اتضافت بكود الفرع.
+create or replace function public.dashboard_session_branch_ids(p_token text)
+returns uuid[]
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_session public.dashboard_sessions;
+begin
+  if coalesce(btrim(p_token), '') = '' then
+    raise exception 'الجلسة مطلوبة، سجّل دخول تاني' using errcode = '28000';
+  end if;
+
+  select * into v_session
+  from public.dashboard_sessions s
+  where s.token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex')
+    and s.revoked_at is null
+    and s.expires_at > now();
+
+  if not found then
+    raise exception 'الجلسة انتهت، سجّل دخول تاني' using errcode = '28000';
+  end if;
+
+  update public.dashboard_sessions set last_used_at = now() where id = v_session.id;
+
+  if v_session.kind = 'branch' then
+    return array[v_session.branch_id];
+  end if;
+
+  return (
+    select coalesce(array_agg(b.id order by b.created_at), '{}'::uuid[])
+    from public.branches b
+    join public.owner_accounts a on a.id = v_session.owner_account_id
+    where b.shop_id = a.shop_id
+       or lower(btrim(coalesce(b.owner_username, ''))) = a.username_key
+       or exists (
+         select 1 from public.owner_branch_links l
+         where l.owner_account_id = a.id and l.branch_id = b.id
+       )
+  );
+end;
+$$;
+
+-- استعادة كلمة السر: لو الحساب مربوط بفرع بس، الطلب بيروح لمطعم الفرع ده
+create or replace function public.owner_reset_request(p_identifier text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_account public.owner_accounts;
+  v_shop_id uuid;
+  v_branch  public.branches;
+  v_pending public.owner_password_resets;
+  v_ip      text := coalesce(public.request_ip(), '0.0.0.0');
+begin
+  if coalesce(btrim(p_identifier), '') = '' then
+    return jsonb_build_object('ok', false, 'error', 'اكتب إيميلك أو اسم المستخدم');
+  end if;
+
+  if not public.rate_ok(v_ip, 'owner_reset', 5, 3600) then
+    return jsonb_build_object('ok', false, 'error', 'طلبات كتير من الجهاز ده. جرّب تاني بعد شوية.');
+  end if;
+
+  v_account := public.resolve_owner_account(p_identifier);
+
+  if v_account.id is null then
+    return jsonb_build_object('ok', false, 'error', 'مفيش حساب بالبيانات دي. راجع الإيميل أو اسم المستخدم.');
+  end if;
+
+  v_shop_id := v_account.shop_id;
+
+  if v_shop_id is null then
+    select b.shop_id into v_shop_id
+    from public.owner_branch_links l
+    join public.branches b on b.id = l.branch_id
+    where l.owner_account_id = v_account.id
+    order by l.created_at
+    limit 1;
+  end if;
+
+  if v_shop_id is null then
+    return jsonb_build_object(
+      'ok', false,
+      'error', 'الحساب ده لسه مش مربوط بمطعم، فمفيش جهاز يستقبل الطلب. اربط المطعم الأول أو غيّر كلمة السر من إعدادات جهاز الفرع.'
+    );
+  end if;
+
+  v_branch := public.shop_main_branch(v_shop_id);
+
+  if v_branch.id is null or v_branch.approved_machine_id is null then
+    return jsonb_build_object(
+      'ok', false,
+      'no_device', true,
+      'error', 'المطعم لسه مالوش جهاز رئيسي معتمد، فمفيش جهاز يغيّر منه كلمة السر. افتح تطبيق الكاشير على الجهاز الرئيسي واعتمده، وبعدها اطلب تاني.'
+    );
+  end if;
+
+  select * into v_pending
+  from public.owner_password_resets r
+  where r.owner_account_id = v_account.id
+    and r.state = 'pending'
+    and r.expires_at > now()
+  order by r.created_at desc
+  limit 1;
+
+  if found then
+    return jsonb_build_object(
+      'ok', true,
+      'existing', true,
+      'request_id', v_pending.id,
+      'branch_name', v_branch.name,
+      'device_label', v_branch.approved_machine_label,
+      'expires_at', v_pending.expires_at
+    );
+  end if;
+
+  insert into public.owner_password_resets (owner_account_id, shop_id, branch_id, asked_text, asked_ip)
+  values (v_account.id, v_shop_id, v_branch.id, btrim(p_identifier), v_ip)
+  returning * into v_pending;
+
+  return jsonb_build_object(
+    'ok', true,
+    'existing', false,
+    'request_id', v_pending.id,
+    'branch_name', v_branch.name,
+    'device_label', v_branch.approved_machine_label,
+    'expires_at', v_pending.expires_at
+  );
+end;
+$$;
+
+
+-- ----------------------------------------------------------------------------
+-- 15) إضافة فرع بكودين: كود المطعم + كود الفرع
+--     كود المطعم بيعرّف المطعم، وكود الفرع بيعرّف الفرع الواحد تحته. الاتنين
+--     مطلوبين، ومفيش تخمين: الفرع لازم يكون فعلًا تحت المطعم ده.
+-- ----------------------------------------------------------------------------
+create or replace function public.link_account_to_branch(
+  p_account_id  uuid,
+  p_shop_code   text,
+  p_branch_code text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_account public.owner_accounts;
+  v_shop    public.shops;
+  v_branch  public.branches;
+begin
+  if p_account_id is null then
+    return jsonb_build_object('ok', false, 'error', 'مفيش حساب');
+  end if;
+
+  if coalesce(btrim(p_shop_code), '') = '' then
+    return jsonb_build_object('ok', false, 'error', 'اكتب كود المطعم');
+  end if;
+
+  if coalesce(btrim(p_branch_code), '') = '' then
+    return jsonb_build_object('ok', false, 'error', 'اكتب كود الفرع');
+  end if;
+
+  select * into v_account from public.owner_accounts a where a.id = p_account_id;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'الحساب مش موجود');
+  end if;
+
+  select * into v_shop
+  from public.shops s
+  where upper(btrim(s.code)) = upper(btrim(p_shop_code))
+  limit 1;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'كود المطعم غلط. راجع الكود اللي ظهر في شاشة التسطيب.');
+  end if;
+
+  select * into v_branch
+  from public.branches b
+  where b.shop_id = v_shop.id
+    and upper(coalesce(b.code, '')) = upper(btrim(p_branch_code))
+  limit 1;
+
+  if not found then
+    return jsonb_build_object(
+      'ok', false,
+      'error', 'الفرع ده مش تحت المطعم ده. راجع كود الفرع، أو اكتب كود المطعم اللي الفرع اتسطب تحته.'
+    );
+  end if;
+
+  if v_branch.owner_id is not null and v_branch.owner_id is distinct from v_account.user_id then
+    return jsonb_build_object('ok', false, 'error', 'الفرع ده مربوط بحساب تاني.');
+  end if;
+
+  insert into public.owner_branch_links (owner_account_id, branch_id)
+  values (v_account.id, v_branch.id)
+  on conflict do nothing;
+
+  if v_account.user_id is not null then
+    update public.branches b
+       set owner_id = v_account.user_id
+     where b.id = v_branch.id
+       and b.owner_id is null;
+  end if;
+
+  return jsonb_build_object(
+    'ok', true,
+    'scope', 'branch',
+    'shop_id', v_shop.id,
+    'shop_name', v_shop.name,
+    'shop_code', v_shop.code,
+    'branch', jsonb_build_object(
+      'id', v_branch.id,
+      'name', v_branch.name,
+      'code', v_branch.code,
+      'currency', v_branch.currency
+    ),
+    'branches', (
+      select coalesce(
+        jsonb_agg(
+          jsonb_build_object(
+            'id', b.id,
+            'name', b.name,
+            'code', b.code,
+            'currency', b.currency,
+            'last_seen_at', b.last_seen_at
+          )
+          order by b.created_at
+        ),
+        '[]'::jsonb
+      )
+      from public.branches b
+      where b.shop_id = v_account.shop_id
+         or lower(btrim(coalesce(b.owner_username, ''))) = v_account.username_key
+         or exists (
+           select 1 from public.owner_branch_links l
+           where l.owner_account_id = v_account.id and l.branch_id = b.id
+         )
+    )
+  );
+end;
+$$;
+
+create or replace function public.dashboard_link_branch(
+  p_token       text,
+  p_shop_code   text,
+  p_branch_code text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_session public.dashboard_sessions;
+begin
+  if coalesce(btrim(p_token), '') = '' then
+    raise exception 'الجلسة مطلوبة، سجّل دخول تاني' using errcode = '28000';
+  end if;
+
+  select * into v_session
+  from public.dashboard_sessions s
+  where s.token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex')
+    and s.revoked_at is null
+    and s.expires_at > now();
+
+  if not found then
+    raise exception 'الجلسة انتهت، سجّل دخول تاني' using errcode = '28000';
+  end if;
+
+  if v_session.kind <> 'owner' then
+    return jsonb_build_object('ok', false, 'error', 'الجلسة دي جلسة فرع. ادخل بحساب المالك.');
+  end if;
+
+  return public.link_account_to_branch(v_session.owner_account_id, p_shop_code, p_branch_code);
+end;
+$$;
+
+create or replace function public.owner_link_branch(
+  p_shop_code   text,
+  p_branch_code text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid     uuid := auth.uid();
+  v_account public.owner_accounts;
+begin
+  if v_uid is null then
+    raise exception 'لازم تسجل دخول الأول' using errcode = '28000';
+  end if;
+
+  select * into v_account from public.owner_accounts a where a.user_id = v_uid;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'اعمل حسابك الأول، وبعدها ضيف الفرع.');
+  end if;
+
+  return public.link_account_to_branch(v_account.id, p_shop_code, p_branch_code);
+end;
+$$;
+
 -- ----------------------------------------------------------------------------
 -- 11) الصلاحيات
 -- ----------------------------------------------------------------------------
@@ -1159,6 +1657,17 @@ grant execute on function public.owner_sync_password() to authenticated;
 revoke all on function public.owner_link_restaurant(text) from public;
 revoke all on function public.owner_link_restaurant(text) from anon;
 grant execute on function public.owner_link_restaurant(text) to authenticated;
+
+revoke all on function public.dashboard_link_branch(text, text, text) from public;
+grant execute on function public.dashboard_link_branch(text, text, text) to anon, authenticated;
+
+revoke all on function public.owner_link_branch(text, text) from public;
+revoke all on function public.owner_link_branch(text, text) from anon;
+grant execute on function public.owner_link_branch(text, text) to authenticated;
+
+revoke all on function public.link_account_to_branch(uuid, text, text) from public;
+revoke all on function public.link_account_to_branch(uuid, text, text) from anon;
+revoke all on function public.link_account_to_branch(uuid, text, text) from authenticated;
 
 revoke all on function public.link_account_to_shop(uuid, text) from public;
 revoke all on function public.link_account_to_shop(uuid, text) from anon;
