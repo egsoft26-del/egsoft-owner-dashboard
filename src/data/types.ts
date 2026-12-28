@@ -61,6 +61,10 @@ export interface ReturnRecord {
   reason: string
   by: string
   at: string
+  /** الفرع اللي الحالة دي حصلت فيه. بيتحدد وقت التجميع عشان الأوردر يتطلب من جهازه. */
+  branchId?: string
+  /** يوم التشغيل بصيغة YYYY-MM-DD. جزء من مفتاح الأوردر على جهاز الفرع. */
+  date?: string
 }
 
 export type OrderKind = 'dine_in' | 'takeaway' | 'delivery'

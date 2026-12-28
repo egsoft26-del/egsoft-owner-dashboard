@@ -3349,3 +3349,231 @@ input[type='time'] {
   font-weight: 700;
   color: #9a6b3f;
 }
+
+/* ------------------------------ تفاصيل الأوردر الملغي ------------------------------ */
+
+/* سطر الإلغاء بيتدوس: بيفتح تفاصيل الأوردر اللي في جهاز المطعم. */
+.rrow.tappable {
+  width: 100%;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line-2);
+  font-family: inherit;
+  color: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+
+.rrow.tappable:first-of-type {
+  border-top: 0;
+}
+
+.rrow.tappable:hover .no,
+.rrow.tappable:focus-visible .no {
+  color: var(--green-2);
+}
+
+.rrow.tappable:focus-visible {
+  outline: 2px solid rgba(65, 201, 142, 0.5);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+.rrow-go {
+  display: flex;
+  align-items: center;
+  color: var(--dim);
+}
+
+.hint {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-2);
+  font-size: 10.5px;
+  color: var(--dim);
+  line-height: 1.6;
+}
+
+.od-wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 22px 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.od-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--green-2);
+  animation: odpulse 1.1s ease-in-out infinite;
+}
+
+@keyframes odpulse {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+
+.od-note {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 10px 6px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card-2);
+}
+
+.od-note b {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.od-note span {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.od-retry {
+  align-self: flex-start;
+  margin-top: 4px;
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 7px 14px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--green-2);
+  cursor: pointer;
+}
+
+.od {
+  padding: 4px 4px 2px;
+}
+
+.od-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 6px 6px 10px;
+}
+
+.od-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--blue);
+  border: 1px solid rgba(95, 168, 211, 0.35);
+  border-radius: 8px;
+  padding: 3px 8px;
+}
+
+.od-sub {
+  font-size: 10.5px;
+  color: var(--dim);
+}
+
+.od-cancel {
+  margin-right: auto;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--red);
+  border: 1px solid rgba(238, 134, 118, 0.35);
+  border-radius: 8px;
+  padding: 3px 8px;
+}
+
+.od-sec {
+  border-top: 1px solid var(--line-2);
+  padding: 10px 6px;
+}
+
+.od-sec h4 {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dim);
+  margin-bottom: 6px;
+}
+
+.od-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  font-size: 11.5px;
+  color: #9eadbb;
+}
+
+.od-row b {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  text-align: left;
+}
+
+.od-row.strong b {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.od-line {
+  padding: 7px 0;
+}
+
+.od-line + .od-line {
+  border-top: 1px solid var(--line-2);
+}
+
+.od-line-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.od-line-top b {
+  font-weight: 600;
+}
+
+.od-var {
+  color: var(--dim);
+  font-weight: 400;
+  font-size: 10.5px;
+}
+
+.od-line-total {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.od-line-meta {
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--dim);
+}
+
+.od-note-inline {
+  color: #9a6b3f;
+}
+
+.od-empty {
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.od-foot {
+  border-top: 1px solid var(--line-2);
+  padding: 10px 6px 4px;
+  font-size: 10.5px;
+  color: var(--dim);
+}

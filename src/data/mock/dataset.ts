@@ -425,7 +425,9 @@ export function buildBranchDay(config: MockBranchConfig, date: string, today: st
         'صنف خلص قبل التحضير'
       ]),
       by: config.staff[index % config.staff.length].name,
-      at: order.at.toISOString()
+      at: order.at.toISOString(),
+      branchId: config.id,
+      date
     }))
   const refundCount = Math.floor(random() * 2) + 1
   for (let index = 0; index < refundCount; index += 1) {
@@ -437,7 +439,9 @@ export function buildBranchDay(config: MockBranchConfig, date: string, today: st
       amount: menuItem.price,
       reason: pick(random, ['صنف غلط في الطلب', 'كوباية اتكسرت قبل التقديم', 'العميل رجّع صنف']),
       by: config.staff[index % config.staff.length].name,
-      at: new Date(new Date(`${date}T00:00:00`).getTime() + (12 + index * 3) * 3600000).toISOString()
+      at: new Date(new Date(`${date}T00:00:00`).getTime() + (12 + index * 3) * 3600000).toISOString(),
+      branchId: config.id,
+      date
     })
   }
 

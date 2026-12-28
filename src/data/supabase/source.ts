@@ -194,7 +194,9 @@ function collectReturns(rows: SummaryRow[]): ReturnRecord[] {
         amount: num(item.amount),
         reason: text(item.reason),
         by: text(item.by),
-        at: text(item.at) || text(row.bucket_hour)
+        at: text(item.at) || text(row.bucket_hour),
+        branchId: text(row.branch_id),
+        date: text(row.business_date).slice(0, 10)
       })
     })
   }
