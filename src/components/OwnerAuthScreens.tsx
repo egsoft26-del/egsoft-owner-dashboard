@@ -1,22 +1,20 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { supabase } from '../lib/supabase'
 import {
   linkRestaurant,
   registerOwner,
-  requestResetCode,
-  setNewPassword,
-  syncOwnerPassword,
-  verifyResetCode,
+  requestPasswordReset,
+  resetRequestState,
   type BranchRow
 } from '../lib/ownerAuth'
 
 /**
- * شاشات حساب المالك: التسجيل، استرجاع كلمة السر بكود على الإيميل، وربط المطعم.
+ * شاشات حساب المالك: التسجيل، استرجاع كلمة السر، وربط المطعم.
  *
- * استرجاع كلمة السر محتاج إيميل مرسل متظبط على السيرفر (SMTP). لحد ما يتظبط،
- * VITE_EMAIL_RESET مش متحدد، والشاشة بتقول الحقيقة بدل ما تدّعي إنها بعتت كود.
+ * استرجاع كلمة السر مابيبعتش إيميل ولا كود. الطلب بيروح للجهاز الرئيسي بتاع
+ * المطعم (أول فرع، الجهاز المعتمد عليه)، وصاحب المطعم بيغيّر كلمة السر من
+ * حقل «حساب المالك على الموقع» اللي موجود أصلًا في إعدادات الجهاز.
  */
-export const EMAIL_RESET_ENABLED = import.meta.env.VITE_EMAIL_RESET === '1'
 
 function Card({ children }: { children: ReactNode }) {
   return (
@@ -169,72 +167,75 @@ export function SignupScreen({
 /* --------------------------- استرجاع كلمة السر --------------------------- */
 
 export function ResetScreen({ onDone, onBack }: { onDone: (note: string) => void; onBack: () => void }) {
-  const [step, setStep] = useState<'email' | 'code' | 'password'>('email')
-  const [email, setEmail] = useState('')
-  const [code, setCode] = useState('')
-  const [password, setPassword] = useState('')
+  const [identifier, setIdentifier] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [info, setInfo] = useState('')
+  const [request, setRequest] = useState<{
+    id: string
+    branch: string
+    device?: string | null
+    expiresAt?: string
+  } | null>(null)
+  const [waiting, setWaiting] = useState(true)
 
-  const sendCode = async (event: FormEvent) => {
+  // بعد ما الطلب يتبعت، الموقع بيسأل كل خمس ثواني: الجهاز غيّر كلمة السر؟
+  useEffect(() => {
+    if (!request) return
+    let alive = true
+    const tick = async () => {
+      const state = await resetRequestState(request.id)
+      if (!alive) return
+      if (state.ok && state.state === 'done') {
+        setWaiting(false)
+        onDone('كلمة السر اتغيرت من الجهاز الرئيسي. ادخل بكلمة السر الجديدة.')
+        return
+      }
+      if (state.ok && state.state === 'expired') {
+        setWaiting(false)
+        setError('الطلب انتهت مدته. اطلب تاني من هنا.')
+        setRequest(null)
+      }
+    }
+    void tick()
+    const timer = window.setInterval(() => void tick(), 5000)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+    }
+  }, [request, onDone])
+
+  const submit = async (event: FormEvent) => {
     event.preventDefault()
     setBusy(true)
     setError('')
-    const result = await requestResetCode(email)
+    const result = await requestPasswordReset(identifier)
     setBusy(false)
-    if (!result.ok) {
-      setError(result.error ?? 'مقدرناش نبعت الكود.')
+    if (!result.ok || !result.request_id) {
+      setError(result.error ?? 'مقدرناش نبعت الطلب.')
       return
     }
-    setInfo(`لو الإيميل ${email.trim()} مسجل عندنا، هيوصلك عليه كود من 8 أرقام دلوقتي.`)
-    setStep('code')
+    setRequest({
+      id: result.request_id,
+      branch: result.branch_name ?? '',
+      device: result.device_label,
+      expiresAt: result.expires_at
+    })
   }
 
-  const checkCode = async (event: FormEvent) => {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    const result = await verifyResetCode(email, code)
-    setBusy(false)
-    if (!result.ok) {
-      setError(result.error ?? 'الكود غلط.')
-      return
-    }
-    setStep('password')
-  }
-
-  const savePassword = async (event: FormEvent) => {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    const result = await setNewPassword(password)
-    if (!result.ok) {
-      setBusy(false)
-      setError(result.error ?? 'مقدرناش نغيّر كلمة السر.')
-      return
-    }
-    const synced = await syncOwnerPassword()
-    await supabase?.auth.signOut()
-    setBusy(false)
-    if (!synced.ok) {
-      onDone('كلمة السر اتغيرت، بس الحساب ده مش مربوط بحساب على الموقع. اعمل حساب جديد بنفس اسم المستخدم.')
-      return
-    }
-    onDone('كلمة السر اتغيرت. ادخل باسم المستخدم أو بكود المطعم، وبكلمة السر الجديدة.')
-  }
-
-  if (!EMAIL_RESET_ENABLED) {
+  if (request) {
     return (
       <Card>
-        <h1>نسيت كلمة السر</h1>
-        <div className="notice warn">
-          استرجاع كلمة السر بالإيميل لسه مش متظبط على السيرفر، فمفيش كود بيتبعت دلوقتي.
+        <h1>الطلب راح للجهاز الرئيسي</h1>
+        <div className="notice info">
+          بعتنا طلب استعادة كلمة السر لجهاز {request.branch || 'المطعم'} الرئيسي
+          {request.device ? ` (${request.device})` : ''}. مفيش إيميل ولا كود بيتبعت.
         </div>
         <p className="muted">
-          بدلها دلوقتي: افتح تطبيق الكاشير على جهاز الفرع ← إعدادات الجهاز ← «حساب المالك على الموقع»، وغيّر كلمة
-          السر من هناك. نفس الكلمة بتنفع على الموقع.
+          افتح تطبيق الكاشير على الجهاز الرئيسي. هيظهرلك فيه تنبيه إن فيه طلب استعادة، وتغيّر كلمة السر من
+          «إعدادات الجهاز» ← «حساب المالك على الموقع». أول ما تحفظها، هتشتغل هنا على طول.
         </p>
+        {waiting ? <p className="muted small">مستنيين الجهاز يغيّر كلمة السر…</p> : null}
+        {error ? <div className="notice warn">{error}</div> : null}
         <button className="primary-btn" type="button" onClick={onBack}>
           رجوع لتسجيل الدخول
         </button>
@@ -245,81 +246,28 @@ export function ResetScreen({ onDone, onBack }: { onDone: (note: string) => void
   return (
     <Card>
       <h1>نسيت كلمة السر</h1>
-      {step === 'email' ? (
-        <form className="loginform" onSubmit={sendCode}>
-          <p className="muted">اكتب إيميلك، وهنبعتلك كود من 8 أرقام تغيّر بيه كلمة السر.</p>
-          <label className="field">
-            الإيميل
-            <input
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              autoComplete="email"
-              dir="ltr"
-              required
-            />
-          </label>
-          {error ? <div className="notice warn">{error}</div> : null}
-          <button className="primary-btn" type="submit" disabled={busy || !email.trim()}>
-            {busy ? 'لحظة…' : 'ابعت الكود'}
-          </button>
-        </form>
-      ) : null}
-
-      {step === 'code' ? (
-        <form className="loginform" onSubmit={checkCode}>
-          {info ? <div className="notice info">{info}</div> : null}
-          <label className="field">
-            الكود
-            <input
-              value={code}
-              onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 8))}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              dir="ltr"
-              placeholder="00000000"
-              required
-            />
-          </label>
-          {error ? <div className="notice warn">{error}</div> : null}
-          <button className="primary-btn" type="submit" disabled={busy || code.length < 6}>
-            {busy ? 'لحظة…' : 'تحقق من الكود'}
-          </button>
-          <button
-            type="button"
-            className="linkbtn"
-            onClick={() => {
-              setStep('email')
-              setError('')
-              setInfo('')
-            }}
-          >
-            مفيش كود؟ ابعت تاني
-          </button>
-        </form>
-      ) : null}
-
-      {step === 'password' ? (
-        <form className="loginform" onSubmit={savePassword}>
-          <p className="muted">الكود صح. اكتب كلمة السر الجديدة.</p>
-          <label className="field">
-            كلمة السر الجديدة
-            <input
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete="new-password"
-              minLength={8}
-              required
-            />
-          </label>
-          {error ? <div className="notice warn">{error}</div> : null}
-          <button className="primary-btn" type="submit" disabled={busy || password.length < 8}>
-            {busy ? 'لحظة…' : 'حفظ كلمة السر'}
-          </button>
-        </form>
-      ) : null}
-
+      <p className="muted">
+        اكتب إيميلك أو اسم المستخدم أو كود المطعم. الطلب بيروح للجهاز الرئيسي بتاع مطعمك، وهناك بتغيّر كلمة السر.
+        مفيش إيميل ولا كود بيتبعت.
+      </p>
+      <form className="loginform" onSubmit={submit}>
+        <label className="field">
+          الإيميل أو اسم المستخدم أو كود المطعم
+          <input
+            value={identifier}
+            onChange={(event) => setIdentifier(event.target.value)}
+            autoComplete="username"
+            dir="ltr"
+            spellCheck={false}
+            placeholder="A3F9C21B7D"
+            required
+          />
+        </label>
+        {error ? <div className="notice warn">{error}</div> : null}
+        <button className="primary-btn" type="submit" disabled={busy || !identifier.trim()}>
+          {busy ? 'لحظة…' : 'ابعت الطلب للجهاز الرئيسي'}
+        </button>
+      </form>
       <button type="button" className="linkbtn" onClick={onBack}>
         رجوع لتسجيل الدخول
       </button>

@@ -131,37 +131,35 @@ export async function linkRestaurantFromSession(token: string, code: string): Pr
   return data ?? { ok: false, error: 'مقدرناش نربط المطعم.' }
 }
 
-/** إرسال كود الاسترجاع على الإيميل. بيرجع ok=true حتى لو الإيميل مش مسجل (مقصود). */
-export async function requestResetCode(email: string): Promise<{ ok: boolean; error?: string }> {
-  if (!supabase) return { ok: false, error: 'إعدادات Supabase ناقصة على الموقع.' }
-  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-    redirectTo: `${window.location.origin}${window.location.pathname}`
-  })
-  if (error) return { ok: false, error: plainRpcError(error.message) }
-  return { ok: true }
+export interface ResetRequestResult {
+  ok?: boolean
+  error?: string
+  no_device?: boolean
+  request_id?: string
+  existing?: boolean
+  branch_name?: string
+  device_label?: string | null
+  expires_at?: string
 }
 
-/** التحقق من الكود (8 أرقام) اللي وصل على الإيميل. */
-export async function verifyResetCode(
-  email: string,
-  code: string
-): Promise<{ ok: boolean; error?: string }> {
-  if (!supabase) return { ok: false, error: 'إعدادات Supabase ناقصة على الموقع.' }
-  const { error } = await supabase.auth.verifyOtp({
-    email: email.trim(),
-    token: code.trim(),
-    type: 'recovery'
+/** طلب استعادة كلمة السر: بيروح للجهاز الرئيسي بتاع المطعم، مش إيميل. */
+export async function requestPasswordReset(identifier: string): Promise<ResetRequestResult> {
+  const { data, error } = await rpc<ResetRequestResult>('owner_reset_request', {
+    p_identifier: identifier.trim()
   })
-  if (error) return { ok: false, error: 'الكود غلط أو انتهت مدته. اطلب كود جديد.' }
-  return { ok: true }
+  if (error) return { ok: false, error }
+  return data ?? { ok: false, error: 'مقدرناش نبعت الطلب.' }
 }
 
-/** كلمة السر الجديدة بعد التحقق من الكود. */
-export async function setNewPassword(password: string): Promise<{ ok: boolean; error?: string }> {
-  if (!supabase) return { ok: false, error: 'إعدادات Supabase ناقصة على الموقع.' }
-  const { error } = await supabase.auth.updateUser({ password })
-  if (error) return { ok: false, error: plainRpcError(error.message) }
-  return { ok: true }
+/** حالة الطلب: لسه مستني، ولا الجهاز غيّر كلمة السر. */
+export async function resetRequestState(
+  requestId: string
+): Promise<{ ok: boolean; state?: string; error?: string }> {
+  const { data, error } = await rpc<{ ok?: boolean; state?: string; error?: string }>('owner_reset_state', {
+    p_request_id: requestId
+  })
+  if (error) return { ok: false, error }
+  return { ok: Boolean(data?.ok), state: data?.state, error: data?.error }
 }
 
 /** جلسة Auth بتتفتح كمان لو كلمة السر واحدة، عشان صفحة صاحب النظام. */

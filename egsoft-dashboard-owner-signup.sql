@@ -838,6 +838,313 @@ begin
 end;
 $$;
 
+
+-- ----------------------------------------------------------------------------
+-- 13) استرجاع كلمة السر من الجهاز الرئيسي (من غير إيميل)
+--     المالك بيكتب إيميله أو اسم المستخدم أو كود المطعم على الموقع، والطلب
+--     بيوصل للجهاز الرئيسي: أول فرع في المطعم، الجهاز المعتمد عليه. صاحب
+--     المطعم بيكتب كلمة السر الجديدة هناك، وبتشتغل على الموقع على طول.
+-- ----------------------------------------------------------------------------
+create table if not exists public.owner_password_resets (
+  id               uuid primary key default gen_random_uuid(),
+  owner_account_id uuid not null references public.owner_accounts (id) on delete cascade,
+  shop_id          uuid references public.shops (id) on delete cascade,
+  branch_id        uuid references public.branches (id) on delete set null,
+  asked_text       text,
+  asked_ip         text,
+  state            text not null default 'pending'
+                     check (state in ('pending', 'done', 'canceled', 'expired')),
+  created_at       timestamptz not null default now(),
+  expires_at       timestamptz not null default now() + interval '24 hours',
+  done_at          timestamptz,
+  done_from_machine text
+);
+
+create index if not exists owner_password_resets_branch_idx
+  on public.owner_password_resets (branch_id, state, created_at desc);
+create index if not exists owner_password_resets_account_idx
+  on public.owner_password_resets (owner_account_id, state, created_at desc);
+
+alter table public.owner_password_resets enable row level security;
+-- مفيش أي policy: الطلبات بتتقرا وتتكتب من الدوال بس.
+
+-- الجهاز الرئيسي: أول فرع اتعمل في المطعم
+create or replace function public.shop_main_branch(p_shop_id uuid)
+returns public.branches
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select b.*
+  from public.branches b
+  where b.shop_id = p_shop_id
+  order by b.created_at
+  limit 1
+$$;
+
+-- حساب واحد من أي حاجة المالك بيعرفها: اسم المستخدم، الإيميل، أو كود المطعم
+create or replace function public.resolve_owner_account(p_identifier text)
+returns public.owner_accounts
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_key     text := lower(btrim(coalesce(p_identifier, '')));
+  v_account public.owner_accounts;
+begin
+  if v_key = '' then
+    return null;
+  end if;
+
+  select * into v_account from public.owner_accounts a where a.username_key = v_key;
+  if found then
+    return v_account;
+  end if;
+
+  select a.* into v_account
+  from public.shops s
+  join public.owner_accounts a on a.user_id = s.owner_id
+  where upper(btrim(s.code)) = upper(btrim(p_identifier))
+  limit 1;
+  if found then
+    return v_account;
+  end if;
+
+  select a.* into v_account
+  from public.owner_accounts a
+  join auth.users u on u.id = a.user_id
+  where lower(btrim(u.email)) = v_key
+  limit 1;
+
+  return v_account;
+end;
+$$;
+
+-- الموقع بيبعت الطلب
+create or replace function public.owner_reset_request(p_identifier text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_account public.owner_accounts;
+  v_branch  public.branches;
+  v_pending public.owner_password_resets;
+  v_ip      text := coalesce(public.request_ip(), '0.0.0.0');
+begin
+  if coalesce(btrim(p_identifier), '') = '' then
+    return jsonb_build_object('ok', false, 'error', 'اكتب إيميلك أو اسم المستخدم');
+  end if;
+
+  if not public.rate_ok(v_ip, 'owner_reset', 5, 3600) then
+    return jsonb_build_object('ok', false, 'error', 'طلبات كتير من الجهاز ده. جرّب تاني بعد شوية.');
+  end if;
+
+  v_account := public.resolve_owner_account(p_identifier);
+
+  if v_account.id is null then
+    return jsonb_build_object('ok', false, 'error', 'مفيش حساب بالبيانات دي. راجع الإيميل أو اسم المستخدم.');
+  end if;
+
+  if v_account.shop_id is null then
+    return jsonb_build_object(
+      'ok', false,
+      'error', 'الحساب ده لسه مش مربوط بمطعم، فمفيش جهاز يستقبل الطلب. اربط المطعم الأول أو غيّر كلمة السر من إعدادات جهاز الفرع.'
+    );
+  end if;
+
+  v_branch := public.shop_main_branch(v_account.shop_id);
+
+  if v_branch.id is null or v_branch.approved_machine_id is null then
+    return jsonb_build_object(
+      'ok', false,
+      'no_device', true,
+      'error', 'المطعم لسه مالوش جهاز رئيسي معتمد، فمفيش جهاز يغيّر منه كلمة السر. افتح تطبيق الكاشير على الجهاز الرئيسي واعتمده، وبعدها اطلب تاني.'
+    );
+  end if;
+
+  select * into v_pending
+  from public.owner_password_resets r
+  where r.owner_account_id = v_account.id
+    and r.state = 'pending'
+    and r.expires_at > now()
+  order by r.created_at desc
+  limit 1;
+
+  if found then
+    return jsonb_build_object(
+      'ok', true,
+      'existing', true,
+      'request_id', v_pending.id,
+      'branch_name', v_branch.name,
+      'device_label', v_branch.approved_machine_label,
+      'expires_at', v_pending.expires_at
+    );
+  end if;
+
+  insert into public.owner_password_resets (owner_account_id, shop_id, branch_id, asked_text, asked_ip)
+  values (v_account.id, v_account.shop_id, v_branch.id, btrim(p_identifier), v_ip)
+  returning * into v_pending;
+
+  return jsonb_build_object(
+    'ok', true,
+    'existing', false,
+    'request_id', v_pending.id,
+    'branch_name', v_branch.name,
+    'device_label', v_branch.approved_machine_label,
+    'expires_at', v_pending.expires_at
+  );
+end;
+$$;
+
+-- الموقع بيسأل: الجهاز نفّذ الطلب؟
+create or replace function public.owner_reset_state(p_request_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_row public.owner_password_resets;
+begin
+  select * into v_row from public.owner_password_resets r where r.id = p_request_id;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'الطلب مش موجود');
+  end if;
+
+  if v_row.state = 'pending' and v_row.expires_at <= now() then
+    update public.owner_password_resets set state = 'expired' where id = v_row.id;
+    v_row.state := 'expired';
+  end if;
+
+  return jsonb_build_object('ok', true, 'state', v_row.state, 'done_at', v_row.done_at);
+end;
+$$;
+
+-- الجهاز بيسأل عن الطلبات اللي مستنياها
+create or replace function public.branch_password_resets(
+  p_branch_id  uuid,
+  p_ingest_key text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_branch public.branches;
+begin
+  select * into v_branch
+  from public.branches b
+  where b.id = p_branch_id and b.ingest_key = p_ingest_key;
+
+  if not found then
+    raise exception 'الفرع أو المفتاح غلط' using errcode = '28000';
+  end if;
+
+  update public.owner_password_resets r
+     set state = 'expired'
+   where r.branch_id = v_branch.id
+     and r.state = 'pending'
+     and r.expires_at <= now();
+
+  return coalesce((
+    select jsonb_agg(
+             jsonb_build_object(
+               'id', r.id,
+               'username', a.username,
+               'asked_text', r.asked_text,
+               'asked_at', r.created_at,
+               'expires_at', r.expires_at
+             )
+             order by r.created_at
+           )
+    from public.owner_password_resets r
+    join public.owner_accounts a on a.id = r.owner_account_id
+    where r.branch_id = v_branch.id
+      and r.state = 'pending'
+  ), '[]'::jsonb);
+end;
+$$;
+
+-- الجهاز الرئيسي: كلمة سر المالك اللي بتتكتب في إعدادات الجهاز هي كلمة السر
+-- على الموقع. مفيش شاشة استعادة منفصلة: أول ما كلمة السر تتغير على الفرع
+-- الرئيسي، بتنسخ لحساب المالك على الموقع ولحساب Auth، والطلب المعلّق بيتقفل.
+create or replace function public.sync_owner_password_from_main_branch()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_account public.owner_accounts;
+begin
+  if new.login_password_hash is null
+     or new.login_password_hash is not distinct from old.login_password_hash then
+    return new;
+  end if;
+
+  -- الفرع الرئيسي بس: أول فرع اتعمل في المطعم
+  if exists (
+    select 1
+    from public.branches b
+    where b.shop_id = new.shop_id
+      and b.id <> new.id
+      and b.created_at < new.created_at
+  ) then
+    return new;
+  end if;
+
+  select * into v_account
+  from public.owner_accounts a
+  where a.shop_id = new.shop_id
+  order by a.created_at
+  limit 1;
+
+  if not found then
+    return new;
+  end if;
+
+  update public.owner_accounts
+     set password_hash = new.login_password_hash,
+         failed_count = 0,
+         locked_until = null,
+         updated_at = now()
+   where id = v_account.id;
+
+  if v_account.user_id is not null then
+    update auth.users
+       set encrypted_password = new.login_password_hash,
+           updated_at = now()
+     where id = v_account.user_id;
+  end if;
+
+  update public.dashboard_sessions
+     set revoked_at = now()
+   where owner_account_id = v_account.id
+     and revoked_at is null;
+
+  update public.owner_password_resets
+     set state = 'done',
+         done_at = now(),
+         done_from_machine = new.approved_machine_id
+   where owner_account_id = v_account.id
+     and state = 'pending';
+
+  return new;
+end;
+$$;
+
+drop trigger if exists branches_owner_password_sync on public.branches;
+create trigger branches_owner_password_sync
+  after update of login_password_hash on public.branches
+  for each row execute function public.sync_owner_password_from_main_branch();
+
 -- ----------------------------------------------------------------------------
 -- 11) الصلاحيات
 -- ----------------------------------------------------------------------------
@@ -869,6 +1176,23 @@ grant execute on function public.dashboard_login_owner(text, text) to anon, auth
 revoke all on function public.register_new_restaurant(text, text, text, text, text, text) from public;
 grant execute on function public.register_new_restaurant(text, text, text, text, text, text) to anon, authenticated;
 
+revoke all on function public.owner_reset_request(text) from public;
+grant execute on function public.owner_reset_request(text) to anon, authenticated;
+
+revoke all on function public.owner_reset_state(uuid) from public;
+grant execute on function public.owner_reset_state(uuid) to anon, authenticated;
+
+revoke all on function public.branch_password_resets(uuid, text) from public;
+grant execute on function public.branch_password_resets(uuid, text) to anon, authenticated;
+
+revoke all on function public.resolve_owner_account(text) from public;
+revoke all on function public.resolve_owner_account(text) from anon;
+revoke all on function public.resolve_owner_account(text) from authenticated;
+
+revoke all on function public.shop_main_branch(uuid) from public;
+revoke all on function public.shop_main_branch(uuid) from anon;
+revoke all on function public.shop_main_branch(uuid) from authenticated;
+
 -- ----------------------------------------------------------------------------
 -- 12) تحقق
 -- ----------------------------------------------------------------------------
@@ -894,5 +1218,6 @@ begin
   raise notice 'owner_accounts.user_id: %', case when v_col = 1 then 'موجود' else 'ناقص' end;
   raise notice 'حسابات مربوطة بحساب Auth: %', v_linked;
   raise notice 'متاجر مالهاش حساب على الموقع: %', v_unlinked;
+  raise notice 'owner_password_resets: %', case when to_regclass('public.owner_password_resets') is null then 'ناقص' else 'جاهز' end;
 end;
 $$;
