@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { dataSource } from './data'
 import { supabase } from './lib/supabase'
 import { clearSession, readSession } from './lib/session'
@@ -7,17 +7,11 @@ import { useDashboardData } from './hooks/useDashboardData'
 import { dayLabel, localDayKey, shortDayLabel } from './lib/format'
 import { buildAlerts } from './lib/alerts'
 import { healthFor } from './lib/health'
-import {
-  BranchBar,
-  DayNav,
-  SyncBanner,
-  DaySheet,
-  Header,
-  TabBar,
-  type Route
-} from './components/ui'
-import { ChevronRightIcon } from './components/icons'
+import { BranchBar, CurrencySwitch, DayNav, SyncBanner, DaySheet, type Route } from './components/ui'
+import { AlertIcon, MailIcon } from './components/icons'
+import { Section } from './components/Section'
 import { HomeScreen } from './screens/Home'
+import { BranchesSection } from './screens/Branches'
 import { SalesScreen } from './screens/Sales'
 import { OpsScreen } from './screens/Ops'
 import { InventoryScreen } from './screens/Inventory'
@@ -32,34 +26,33 @@ import { AdminScreen } from './screens/Admin'
 import { checkAdmin } from './lib/admin'
 import type { ScreenProps } from './screens/shared'
 
-const ROUTES: Route[] = [
-  'home',
-  'sales',
-  'ops',
-  'inventory',
-  'more',
-  'expenses',
-  'returns',
-  'alerts',
-  'complaints',
-  'admin'
-]
-const TITLES: Record<Route, string> = {
-  home: 'ملخص اليوم',
-  sales: 'المبيعات',
-  ops: 'التشغيل',
-  inventory: 'المخزن',
-  more: 'المزيد',
-  expenses: 'المصروفات',
-  returns: 'المرتجعات',
-  alerts: 'التنبيهات',
-  complaints: 'شكاوى العملاء',
-  admin: 'صاحب النظام'
-}
+/** أقسام الصفحة الواحدة، بالترتيب اللي بتتقرا بيه من فوق لتحت. */
+const SECTIONS = [
+  { id: 'summary', label: 'ملخص اليوم' },
+  { id: 'branches', label: 'الفروع' },
+  { id: 'sales', label: 'المبيعات' },
+  { id: 'ops', label: 'التشغيل' },
+  { id: 'inventory', label: 'المخزن' },
+  { id: 'expenses', label: 'المصروفات' },
+  { id: 'returns', label: 'المرتجعات' },
+  { id: 'alerts', label: 'التنبيهات' },
+  { id: 'complaints', label: 'الشكاوى' },
+  { id: 'more', label: 'الإعدادات' },
+  { id: 'admin', label: 'صاحب النظام' }
+] as const
 
-function readRoute(): Route {
-  const raw = window.location.hash.replace(/^#\/?/, '').trim()
-  return (ROUTES.find((route) => route === raw) ?? 'home') as Route
+/** روابط «المزيد» القديمة بقت قفزات لنفس القسم في الصفحة. */
+const SECTION_OF: Record<Route, string> = {
+  home: 'summary',
+  sales: 'sales',
+  ops: 'ops',
+  inventory: 'inventory',
+  expenses: 'expenses',
+  returns: 'returns',
+  alerts: 'alerts',
+  complaints: 'complaints',
+  more: 'more',
+  admin: 'admin'
 }
 
 function groupByCurrency(days: BranchDay[]): Partial<Record<CurrencyCode, BranchDay[]>> {
@@ -71,7 +64,6 @@ function groupByCurrency(days: BranchDay[]): Partial<Record<CurrencyCode, Branch
 }
 
 export default function Dashboard() {
-  const [route, setRoute] = useState<Route>(readRoute())
   const [branchId, setBranchId] = useState('all')
   const [date, setDate] = useState('')
   const [currency, setCurrency] = useState<CurrencyCode | null>(null)
@@ -85,6 +77,9 @@ export default function Dashboard() {
   const [isAdmin, setIsAdmin] = useState(false)
   // عدد الشكاوى اللي لسه ما اتقريتش: بيظهر على أيقونة الرسايل في الهيدر
   const [complaintUnread, setComplaintUnread] = useState(0)
+  // القسم اللي هو واقف عليه، عشان يبان في القايمة الجانبية
+  const [activeSection, setActiveSection] = useState<string>('summary')
+  const navRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     if (dataSource.meta.isDemo) return
@@ -109,12 +104,6 @@ export default function Dashboard() {
     }
   }, [])
 
-  useEffect(() => {
-    const onHash = () => setRoute(readRoute())
-    window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
-  }, [])
-
   const loadBranches = useCallback(async () => {
     try {
       setBranches(await dataSource.loadBranches())
@@ -126,12 +115,6 @@ export default function Dashboard() {
   useEffect(() => {
     void loadBranches()
   }, [loadBranches])
-
-  const navigate = useCallback((next: Route) => {
-    window.location.hash = `#/${next}`
-    setRoute(next)
-    window.scrollTo({ top: 0 })
-  }, [])
 
   const selectedIds = useMemo(
     () => (branchId === 'all' ? branches.map((branch) => branch.id) : [branchId]),
@@ -251,7 +234,7 @@ export default function Dashboard() {
   const branchLabel =
     branchId === 'all' ? 'كل الفروع' : (branches.find((branch) => branch.id === branchId)?.name ?? 'فرع')
 
-  // جلسة الموقع (اسم مستخدم أو كود فرع): بتظهر في «المزيد» بدل بطاقة الإيميل
+  // جلسة الموقع (اسم مستخدم أو كود فرع): بتظهر في «الإعدادات» بدل بطاقة الإيميل
   const session = readSession()
   const account = session
     ? {
@@ -284,6 +267,42 @@ export default function Dashboard() {
     window.location.reload()
   }, [])
 
+  const sections = useMemo(
+    () => SECTIONS.filter((section) => section.id !== 'admin' || isAdmin),
+    [isAdmin]
+  )
+
+  // القسم الظاهر دلوقتي: بنراقب الأقسام بدل ما نقرا مكان السكرول كل لحظة.
+  const sectionKey = sections.map((section) => section.id).join(',')
+  useEffect(() => {
+    const nodes = sectionKey
+      .split(',')
+      .map((id) => document.getElementById(id))
+      .filter((node): node is HTMLElement => Boolean(node))
+    if (!nodes.length || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const shown = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]
+        if (shown) setActiveSection(shown.target.id)
+      },
+      { rootMargin: '-140px 0px -55% 0px', threshold: [0.05, 0.3, 0.6] }
+    )
+    nodes.forEach((node) => observer.observe(node))
+    return () => observer.disconnect()
+  }, [sectionKey, date])
+
+  const jump = useCallback((id: string) => {
+    const node = document.getElementById(id)
+    if (!node) return
+    setActiveSection(id)
+    node.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    // على الموبايل القايمة أفقية: بنزحزح الزرار نفسه يبان
+    const button = navRef.current?.querySelector<HTMLElement>(`[data-section="${id}"]`)
+    button?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })
+  }, [])
+
   const screenProps: ScreenProps = {
     date,
     isToday,
@@ -298,132 +317,178 @@ export default function Dashboard() {
     inventory: data.inventory,
     loading: data.loading,
     hasOrderRows: dataSource.meta.hasOrderRows,
-    health
+    health,
+    // الصفحة بتحط مفتاح العملة وحالة الفروع مرة واحدة فوق
+    showCurrencySwitch: false,
+    showStatusStrip: false
   }
 
   const alertCount = buildAlerts(activeDays, data.ops, data.inventory, activeCurrency).length
-  const todayKey = latestDate || localDayKey()
-  const sub =
-    route === 'ops'
-      ? `${branchLabel} · ${dayLabel(todayKey)}`
-      : `${branchLabel} · ${date ? dayLabel(date) : dayLabel(todayKey)}`
-
-  const title = route === 'home' && !isToday && date ? `ملخص ${shortDayLabel(date)}` : TITLES[route]
-  const isSubRoute =
-    route === 'expenses' || route === 'returns' || route === 'alerts' || route === 'complaints'
+  const dateHint = date ? dayLabel(date) : 'مفيش يوم بيانات'
+  const noDay = <p className="muted">مفيش بيانات ليوم مختار لسه. أول ما فرع يرفع، الأرقام هتظهر هنا.</p>
 
   return (
-    <div className="shell">
-      <main className="screen">
-        <Header
-          title={title}
-          sub={sub}
-          alertCount={alertCount}
-          onAlerts={() => navigate('alerts')}
-          complaintCount={complaintUnread}
-          onComplaints={() => navigate('complaints')}
-          onRefresh={() => void handleRefresh()}
-          refreshing={syncBusy}
-        />
-
-        <SyncBanner items={health} />
-
-        {syncNote ? <div className={`notice ${syncNote.tone === 'warn' ? 'warn' : 'info'}`}>{syncNote.text}</div> : null}
-
-        <BranchBar branches={branches} value={branchId} onChange={setBranchId} />
-
-        {route === 'ops' ? null : (
-          <DayNav
-            date={date}
-            latestDate={todayKey}
-            isToday={isToday}
-            latestIsCalendarToday={latestIsCalendarToday}
-            onOlder={() => {
-              const index = dayOptions.findIndex((day) => day.date === date)
-              const next = dayOptions[Math.min(index + 1, dayOptions.length - 1)]
-              if (next && next.date !== date) {
-                setDayPickedByUser(true)
-                setDate(next.date)
-              }
-            }}
-            onNewer={() => {
-              const index = dayOptions.findIndex((day) => day.date === date)
-              const next = dayOptions[Math.max(index - 1, 0)]
-              if (next && next.date !== date) {
-                setDayPickedByUser(true)
-                setDate(next.date)
-              }
-            }}
-            onToday={() => {
-              setDayPickedByUser(true)
-              setDate(todayKey)
-            }}
-            onOpen={() => setSheetOpen(true)}
-          />
-        )}
-
-        {isSubRoute ? (
-          <button type="button" className="backrow" onClick={() => navigate('more')}>
-            <ChevronRightIcon size={15} />
-            رجوع للمزيد
+    <div className="shell page-shell">
+      <header className="topbar">
+        <button type="button" className="brand" onClick={() => jump('summary')}>
+          <span className="brandmark">EGSOFT</span>
+          <span className="brandtext">
+            <b>{branchLabel}</b>
+            <span>{dateHint}</span>
+          </span>
+        </button>
+        <div className="topacts">
+          <button type="button" className="iconbtn" onClick={() => jump('alerts')} aria-label="التنبيهات">
+            <AlertIcon size={17} />
+            {alertCount ? <span className="badge">{alertCount}</span> : null}
           </button>
-        ) : null}
+          <button type="button" className="iconbtn" onClick={() => jump('complaints')} aria-label="شكاوى العملاء">
+            <MailIcon size={17} />
+            {complaintUnread ? <span className="badge">{complaintUnread}</span> : null}
+          </button>
+          <button type="button" className="btn refresh" onClick={() => void handleRefresh()} disabled={syncBusy}>
+            {syncBusy ? 'بيحدّث…' : 'تحديث'}
+          </button>
+        </div>
+      </header>
 
-        {data.error ? <div className="notice warn">تعذر تحميل البيانات: {data.error}</div> : null}
-        {data.loading && !data.day && date ? <div className="notice info">جارٍ تحميل البيانات…</div> : null}
+      <div className="pagegrid">
+        <nav className="rail" aria-label="أقسام اللوحة" ref={navRef}>
+          {sections.map((section) => (
+            <button
+              key={section.id}
+              type="button"
+              data-section={section.id}
+              className={`railbtn ${activeSection === section.id ? 'on' : ''}`}
+              onClick={() => jump(section.id)}
+            >
+              {section.label}
+            </button>
+          ))}
+        </nav>
 
-        {!date && !data.daysLoaded ? <div className="notice info">جارٍ تحميل الأيام…</div> : null}
-        {!date && data.daysLoaded ? (
-          <div className="notice info">
-            لسه مفيش يوم بيانات وصل من الفروع. أول ما فرع يرفع، الأرقام هتظهر هنا. الفروع نفسها ومواعيد آخر رفع
-            موجودة في «المزيد».
+        <main className="pagestack">
+          <div className="ctxbar">
+            <BranchBar branches={branches} value={branchId} onChange={setBranchId} />
+            <div className="ctxrow">
+              <DayNav
+                date={date}
+                latestDate={latestDate}
+                isToday={isToday}
+                latestIsCalendarToday={latestIsCalendarToday}
+                onOlder={() => {
+                  const index = dayOptions.findIndex((day) => day.date === date)
+                  const next = dayOptions[Math.min(index + 1, dayOptions.length - 1)]
+                  if (next && next.date !== date) {
+                    setDayPickedByUser(true)
+                    setDate(next.date)
+                  }
+                }}
+                onNewer={() => {
+                  const index = dayOptions.findIndex((day) => day.date === date)
+                  const next = dayOptions[Math.max(index - 1, 0)]
+                  if (next && next.date !== date) {
+                    setDayPickedByUser(true)
+                    setDate(next.date)
+                  }
+                }}
+                onToday={() => {
+                  setDayPickedByUser(true)
+                  setDate(latestDate || localDayKey())
+                }}
+                onOpen={() => setSheetOpen(true)}
+              />
+              {available.length > 1 ? (
+                <CurrencySwitch options={currencyOptions} value={activeCurrency} onChange={setCurrency} />
+              ) : null}
+            </div>
           </div>
-        ) : null}
 
-        {date && route === 'home' ? <HomeScreen {...screenProps} /> : null}
-        {date && route === 'sales' ? <SalesScreen {...screenProps} /> : null}
-        {date && route === 'ops' ? <OpsScreen {...screenProps} /> : null}
-        {date && route === 'inventory' ? <InventoryScreen {...screenProps} /> : null}
-        {date && route === 'expenses' ? <ExpensesScreen {...screenProps} /> : null}
-        {date && route === 'returns' ? <ReturnsScreen {...screenProps} /> : null}
-        {date && route === 'alerts' ? <AlertsScreen {...screenProps} /> : null}
-        {route === 'complaints' ? <ComplaintsScreen /> : null}
-        {route === 'admin' ? (
-          isAdmin ? (
-            <AdminScreen />
-          ) : (
-            <div className="notice warn">الصفحة دي لصاحب النظام بس.</div>
-          )
-        ) : null}
-        {route === 'more' ? (
-          <MoreScreen
-            {...screenProps}
-            onNavigate={navigate}
-            alertCount={alertCount}
-            complaintCount={complaintUnread}
-            sourceLabel={dataSource.meta.label}
-            sourceNote={dataSource.meta.note}
-            branches={branches}
-            isDemo={dataSource.meta.isDemo}
-            isAdmin={isAdmin}
-            account={account}
-            onSignOut={dataSource.meta.isDemo ? undefined : () => void signOut()}
-          />
-        ) : null}
+          <SyncBanner items={health} />
+          {syncNote ? <div className={`notice ${syncNote.tone === 'warn' ? 'warn' : 'info'}`}>{syncNote.text}</div> : null}
+          {data.error ? <div className="notice warn">تعذر تحميل البيانات: {data.error}</div> : null}
+          {data.loading && !data.day && date ? <div className="notice info">جارٍ تحميل البيانات…</div> : null}
+          {!date && !data.daysLoaded ? <div className="notice info">جارٍ تحميل الأيام…</div> : null}
+          {!date && data.daysLoaded ? (
+            <div className="notice info">
+              لسه مفيش يوم بيانات وصل من الفروع. أول ما فرع يرفع، الأرقام هتظهر هنا. الفروع نفسها ومواعيد آخر رفع
+              موجودة في قسم «الفروع».
+            </div>
+          ) : null}
 
-        <footer className="page-foot">
-          <span>EGSOFT · لوحة المالك</span>
-          <span>{dataSource.meta.label}</span>
-        </footer>
-      </main>
+          <Section id="summary" title="ملخص اليوم" hint={dateHint}>
+            {date ? <HomeScreen {...screenProps} /> : noDay}
+          </Section>
 
-      <TabBar route={route} onNavigate={navigate} />
+          <Section id="branches" title="الفروع" hint={`${branches.length} فرع`}>
+            <BranchesSection branches={branches} days={dayBranches} health={health} />
+          </Section>
+
+          <Section id="sales" title="المبيعات" hint={dateHint}>
+            {date ? <SalesScreen {...screenProps} /> : noDay}
+          </Section>
+
+          <Section id="ops" title="الطلبات والتشغيل" hint="الحضور والدرج لليوم الحالي">
+            {date ? <OpsScreen {...screenProps} /> : noDay}
+          </Section>
+
+          <Section id="inventory" title="المخزن" hint={branchLabel}>
+            {date ? <InventoryScreen {...screenProps} /> : noDay}
+          </Section>
+
+          <Section id="expenses" title="المصروفات" hint={dateHint}>
+            {date ? <ExpensesScreen {...screenProps} /> : noDay}
+          </Section>
+
+          <Section id="returns" title="المرتجعات والإلغاءات" hint={dateHint}>
+            {date ? <ReturnsScreen {...screenProps} /> : noDay}
+          </Section>
+
+          <Section id="alerts" title="التنبيهات" hint={`${alertCount} تنبيه`}>
+            {date ? <AlertsScreen {...screenProps} /> : noDay}
+          </Section>
+
+          <Section id="complaints" title="شكاوى العملاء" hint={complaintUnread ? `${complaintUnread} جديدة` : undefined}>
+            <ComplaintsScreen />
+          </Section>
+
+          <Section id="more" title="الإعدادات والحساب">
+            <MoreScreen
+              {...screenProps}
+              onNavigate={(next) => jump(SECTION_OF[next] ?? 'more')}
+              alertCount={alertCount}
+              complaintCount={complaintUnread}
+              sourceLabel={dataSource.meta.label}
+              sourceNote={dataSource.meta.note}
+              branches={branches}
+              isDemo={dataSource.meta.isDemo}
+              isAdmin={isAdmin}
+              account={account}
+              onSignOut={dataSource.meta.isDemo ? undefined : () => void signOut()}
+            />
+          </Section>
+
+          {isAdmin ? (
+            <Section id="admin" title="صاحب النظام" hint="إدارة المنصة والأجهزة">
+              <AdminScreen />
+            </Section>
+          ) : null}
+
+          <footer className="page-foot">
+            <span>EGSOFT · لوحة المالك</span>
+            <span>{dataSource.meta.label}</span>
+          </footer>
+        </main>
+      </div>
 
       {sheetOpen ? (
         <DaySheet
           days={dayOptions}
           value={date}
-          onSelect={(value) => { setDayPickedByUser(true); setDate(value) }}
+          onSelect={(value) => {
+            setDayPickedByUser(true)
+            setDate(value)
+          }}
           onClose={() => setSheetOpen(false)}
         />
       ) : null}

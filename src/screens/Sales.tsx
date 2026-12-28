@@ -15,7 +15,9 @@ export function SalesScreen(props: ScreenProps) {
 
   return (
     <div className="stack">
-      <CurrencySwitch options={props.currencyOptions} value={currency} onChange={props.onCurrency} />
+      {props.showCurrencySwitch === false ? null : (
+        <CurrencySwitch options={props.currencyOptions} value={currency} onChange={props.onCurrency} />
+      )}
 
       <SalesHero
         label={isToday ? 'مبيعات اليوم' : 'مبيعات اليوم المختار'}

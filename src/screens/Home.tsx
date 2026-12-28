@@ -21,7 +21,7 @@ export function HomeScreen(props: ScreenProps) {
   if (!days.length) {
     return (
       <div className="stack home-stack">
-        <BranchStatusStrip items={props.health} />
+        {props.showStatusStrip === false ? null : <BranchStatusStrip items={props.health} />}
         <Card>
           <CardHead title={date ? `مفيش بيانات ليوم ${shortDayLabel(date)}` : 'مفيش يوم بيانات'} tag="الفرع" />
           <Empty text="مفيش صفوف وصلت من الفرع لليوم ده على الموقع. جرّب زر «تحديث» فوق، أو اختار يوم تاني من شريط اليوم." />
@@ -32,9 +32,11 @@ export function HomeScreen(props: ScreenProps) {
 
   return (
     <div className="stack home-stack">
-      <BranchStatusStrip items={props.health} />
+      {props.showStatusStrip === false ? null : <BranchStatusStrip items={props.health} />}
 
-      <CurrencySwitch options={props.currencyOptions} value={currency} onChange={props.onCurrency} />
+      {props.showCurrencySwitch === false ? null : (
+        <CurrencySwitch options={props.currencyOptions} value={currency} onChange={props.onCurrency} />
+      )}
 
       <SalesHero
         label={salesLabel}
@@ -56,43 +58,6 @@ export function HomeScreen(props: ScreenProps) {
       </div>
 
       <TrendCard series={series} currency={currency} title={isToday ? 'آخر 7 أيام' : 'الأيام السبعة حتى اليوم المختار'} />
-
-      <TopItemsCard
-        items={items}
-        limit={5}
-        tag={items.length > 5 ? `أول 5 من ${formatAmount(items.length)} صنف` : `${formatAmount(items.length)} صنف`}
-      />
-
-      {props.allBranches ? (
-        <Card>
-          <CardHead
-            title="ملخص سريع"
-            tag={`${formatAmount(days.length)} فرع`}
-          />
-          {days.length ? (
-            <div className="branchrows">
-              {days.map((day) => (
-                <div className="branchrow" key={day.branchId}>
-                  <div className="br-name">{day.branchName}</div>
-                  <div className="br-fig">
-                    <div className="br-line">
-                      <span className="brk">المحصّل</span>
-                      <b>{day.collected !== null ? formatMoney(day.collected, currency) : '—'}</b>
-                    </div>
-                    <div className="br-line">
-                      <span className="brk">المسجّل</span>
-                      <b>{formatMoney(day.sales, currency)}</b>
-                    </div>
-                    <span>{formatAmount(day.orders)} طلب</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <Empty text="مفيش بيانات لليوم ده." />
-          )}
-        </Card>
-      ) : null}
 
       <div className="pair">
         {isToday ? (

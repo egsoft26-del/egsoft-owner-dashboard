@@ -23,4 +23,8 @@ export interface ScreenProps {
   loading: boolean
   hasOrderRows: boolean
   health: BranchHealth[]
+  /** الصفحة الواحدة بتحط مفتاح العملة مرة واحدة فوق، فالشاشة ما بتكررش. */
+  showCurrencySwitch?: boolean
+  /** وحالة الفروع بقت قسم لوحده. */
+  showStatusStrip?: boolean
 }
