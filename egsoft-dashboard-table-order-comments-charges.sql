@@ -482,7 +482,7 @@ $function$;
 -- بدل «تم إلغاء الأوردر» لما يكون ده أول طلب على الطاولة.
 drop function if exists public.decide_table_order(uuid, text, uuid, boolean, text, text, text, text);
 
-CREATE FUNCTION public.decide_table_order(p_branch_id uuid, p_ingest_key text, p_order_id uuid, p_accept boolean, p_app_order_no text DEFAULT NULL::text, p_refuse_code text DEFAULT NULL::text, p_refuse_reason text DEFAULT NULL::text, p_machine_id text DEFAULT NULL::text, p_table_open boolean DEFAULT NULL::boolean)
+CREATE OR REPLACE FUNCTION public.decide_table_order(p_branch_id uuid, p_ingest_key text, p_order_id uuid, p_accept boolean, p_app_order_no text DEFAULT NULL::text, p_refuse_code text DEFAULT NULL::text, p_refuse_reason text DEFAULT NULL::text, p_machine_id text DEFAULT NULL::text, p_table_open boolean DEFAULT NULL::boolean)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER

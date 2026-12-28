@@ -90,7 +90,6 @@ create or replace function public.new_table_token()
  set search_path to ''
 as $function$
 declare
-  -- من غير حروف بتتلخبط في القراءة (l و 1 و o و 0)، لأن الكود ممكن يتكتب بالإيد.
   v_alphabet constant text := 'abcdefghjkmnpqrstuvwxyz23456789';
   v_out      text := '';
   i          integer;
