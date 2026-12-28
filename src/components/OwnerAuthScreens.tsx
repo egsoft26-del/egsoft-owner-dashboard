@@ -64,7 +64,9 @@ export function SignupScreen({
           ? 'الإيميل ده معمول بيه حساب قبل كده. سجّل دخول، أو استرجع كلمة السر.'
           : /rate limit|too many/i.test(authError.message)
             ? 'محاولات كتير في وقت قصير. استنى شوية وجرّب تاني.'
-            : authError.message
+            : /weak.?password|at least \d+ char/i.test(authError.message)
+              ? 'كلمة السر ضعيفة. لازم 10 حروف على الأقل.'
+              : authError.message
       )
       setBusy(false)
       return
@@ -132,10 +134,11 @@ export function SignupScreen({
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             autoComplete="new-password"
-            minLength={8}
+            minLength={10}
             required
           />
         </label>
+        <p className="muted small">كلمة السر 10 حروف على الأقل، ويفضل تحط فيها أرقام وحروف كبيرة وصغيرة.</p>
         <label className="field">
           الإيميل
           <input
@@ -152,7 +155,7 @@ export function SignupScreen({
         <button
           className="primary-btn"
           type="submit"
-          disabled={busy || !fullName.trim() || !mobile.trim() || username.trim().length < 3 || password.length < 8 || !email.trim()}
+          disabled={busy || !fullName.trim() || !mobile.trim() || username.trim().length < 3 || password.length < 10 || !email.trim()}
         >
           {busy ? 'لحظة…' : 'إنشاء الحساب'}
         </button>
