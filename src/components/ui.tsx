@@ -577,6 +577,7 @@ export function DayNav({
   date,
   latestDate,
   isToday,
+  latestIsCalendarToday,
   onOlder,
   onNewer,
   onToday,
@@ -585,6 +586,7 @@ export function DayNav({
   date: string
   latestDate: string
   isToday: boolean
+  latestIsCalendarToday: boolean
   onOlder: () => void
   onNewer: () => void
   onToday: () => void
@@ -597,7 +599,9 @@ export function DayNav({
       </button>
       <button type="button" className="daypick" onClick={onOpen} aria-expanded={false}>
         <CalendarIcon size={15} />
-        <span>{dayLabel(date)}</span>
+        {/* مفيش تاريخ من عندنا: لو مفيش يوم بيانات، بنقول كده بدل ما نعرض تاريخ التقويم
+            كأنه يوم الفرع. */}
+        <span>{date ? dayLabel(date) : 'مفيش يوم بيانات'}</span>
         <span className="caret">▾</span>
       </button>
       <button
@@ -611,7 +615,7 @@ export function DayNav({
       </button>
       {!isToday ? (
         <button type="button" className="todaybtn" onClick={onToday}>
-          اليوم
+          {latestIsCalendarToday ? 'اليوم' : 'آخر يوم'}
         </button>
       ) : null}
     </div>

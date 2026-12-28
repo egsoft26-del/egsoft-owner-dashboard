@@ -76,6 +76,8 @@ export default function Dashboard() {
   const [date, setDate] = useState('')
   const [currency, setCurrency] = useState<CurrencyCode | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
+  // لما يختار يوم بنفسه، ما نغيّرش الاختيار تحته.
+  const [dayPickedByUser, setDayPickedByUser] = useState(false)
   const [branches, setBranches] = useState<Branch[]>([])
   const [syncBusy, setSyncBusy] = useState(false)
   const [syncNote, setSyncNote] = useState<{ tone: 'info' | 'ok' | 'warn'; text: string } | null>(null)
@@ -192,12 +194,32 @@ export default function Dashboard() {
     }
   }, [syncBusy, branches, selectedIds, data, loadBranches])
 
+  // يوم التشغيل الحالي للفرع: أحدث يوم فيه مبيعات فعلية. يوم التشغيل في تطبيق الفرع
+  // بيتسلسل من أول تنصيب ومش بالضرورة تاريخ النهارده، فمبناخدش تاريخ التقويم.
+  // لو مفيش أي يوم فيه مبيعات، بنعرض أحدث يوم فيه صفوف.
   useEffect(() => {
     if (!data.days.length) return
-    if (!date || !data.days.some((day) => day.date === date)) {
-      setDate(data.days[0].date)
+    const newest = data.days[0].date
+    if (dayPickedByUser && date && data.days.some((day) => day.date === date)) return
+    let alive = true
+    dataSource
+      .loadTrend(selectedIds, newest, 7)
+      .then((points) => {
+        if (!alive) return
+        const withSales = points
+          .filter((point) => point.sales > 0)
+          .map((point) => point.date)
+          .sort()
+        const target = withSales.length ? withSales[withSales.length - 1] : newest
+        setDate(data.days.some((day) => day.date === target) ? target : newest)
+      })
+      .catch(() => {
+        if (alive) setDate(newest)
+      })
+    return () => {
+      alive = false
     }
-  }, [data.days, date])
+  }, [data.days, selectedIds, dayPickedByUser, date])
 
   // مصدر الأيام بيرجع يوم لكل فرع؛ الشاشات بتشتغل بقايمة أيام واحدة مكررة بدون تكرار
   const dayOptions = useMemo(() => {
@@ -213,6 +235,7 @@ export default function Dashboard() {
 
   const latestDate = dayOptions[0]?.date ?? date
   const isToday = Boolean(date) && date === latestDate
+  const latestIsCalendarToday = Boolean(latestDate) && latestDate === localDayKey()
   const dayBranches = data.day?.branches ?? []
   const groups = groupByCurrency(dayBranches)
   const available = Object.keys(groups) as CurrencyCode[]
@@ -308,20 +331,30 @@ export default function Dashboard() {
 
         {route === 'ops' ? null : (
           <DayNav
-            date={date || todayKey}
+            date={date}
             latestDate={todayKey}
             isToday={isToday}
+            latestIsCalendarToday={latestIsCalendarToday}
             onOlder={() => {
               const index = dayOptions.findIndex((day) => day.date === date)
               const next = dayOptions[Math.min(index + 1, dayOptions.length - 1)]
-              if (next && next.date !== date) setDate(next.date)
+              if (next && next.date !== date) {
+                setDayPickedByUser(true)
+                setDate(next.date)
+              }
             }}
             onNewer={() => {
               const index = dayOptions.findIndex((day) => day.date === date)
               const next = dayOptions[Math.max(index - 1, 0)]
-              if (next && next.date !== date) setDate(next.date)
+              if (next && next.date !== date) {
+                setDayPickedByUser(true)
+                setDate(next.date)
+              }
             }}
-            onToday={() => setDate(todayKey)}
+            onToday={() => {
+              setDayPickedByUser(true)
+              setDate(todayKey)
+            }}
             onOpen={() => setSheetOpen(true)}
           />
         )}
@@ -387,7 +420,7 @@ export default function Dashboard() {
         <DaySheet
           days={dayOptions}
           value={date}
-          onSelect={setDate}
+          onSelect={(value) => { setDayPickedByUser(true); setDate(value) }}
           onClose={() => setSheetOpen(false)}
         />
       ) : null}
