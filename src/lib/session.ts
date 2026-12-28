@@ -15,6 +15,11 @@ export interface SiteSession {
   /** عدد الفروع اللي الجلسة بتفتحها */
   branches: number
   expiresAt: string
+  /** كود المطعم اللي بيفتح كل الفروع — بيظهر في «المزيد» */
+  shopCode?: string
+  shopName?: string
+  /** إيميل الحساب: بيستخدم في استرجاع كلمة السر */
+  email?: string
 }
 
 const KEY = 'egsoft.site.session'

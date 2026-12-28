@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase'
 import { AlertIcon, BagIcon, BoxIcon, MailIcon, WalletIcon } from '../components/icons'
 import { MenuCard } from './MenuCard'
 import { TablesCard } from './TablesCard'
+import { RestaurantCard } from '../components/RestaurantCard'
 import type { Branch } from '../data/types'
 import type { Route } from '../components/ui'
 import type { ScreenProps } from './shared'
@@ -26,6 +27,9 @@ interface MoreProps extends ScreenProps {
     label: string
     branches: number
     expiresAt: string
+    shopCode?: string
+    shopName?: string
+    email?: string
   } | null
 }
 
@@ -102,7 +106,7 @@ export function MoreScreen(props: MoreProps) {
         )}
         <p className="muted small">
           {props.account?.kind === 'owner'
-            ? 'كل فرع متسجل بنفس اسم المستخدم ده بيظهر هنا لوحده، من غير ما تضيفه. اللي مكتوب جنب كل فرع هو آخر مرة جهازه رفع بيانات.'
+            ? 'كل فرع تحت كود المطعم ده بيظهر هنا لوحده، من غير ما تضيفه. اللي مكتوب جنب كل فرع هو آخر مرة جهازه رفع بيانات.'
             : 'كل فروع المتجر بتظهر هنا لوحدها، فرع واحد أو عشرين. اللي مكتوب جنب كل فرع هو آخر مرة جهازه رفع بيانات.'}
         </p>
       </Card>
@@ -121,6 +125,14 @@ export function MoreScreen(props: MoreProps) {
       {!props.isDemo ? <MenuCard /> : null}
 
       {!props.isDemo ? <TablesCard branches={props.branches} /> : null}
+
+      {!props.isDemo && props.account?.kind === 'owner' ? (
+        <RestaurantCard
+          shopCode={props.account.shopCode}
+          shopName={props.account.shopName}
+          branches={props.account.branches}
+        />
+      ) : null}
 
       {props.account ? (
         <Card>
@@ -146,8 +158,8 @@ export function MoreScreen(props: MoreProps) {
           </div>
           <p className="muted small">
             {props.account.kind === 'owner'
-              ? 'أي فرع يتسجل بنفس اسم المستخدم ده هيظهر هنا لوحده. كلمة السر بتتغير من جهاز الفرع، من إعدادات الجهاز.'
-              : 'الدخول بكود الفرع بيفتح الفرع ده بس. عايز كل فروعك مع بعض؟ ادخل باسم المستخدم بدل الكود.'}
+              ? 'أي فرع تحت كود المطعم ده هيظهر هنا لوحده. كلمة السر بتتغير من «نسيت كلمة السر» في شاشة الدخول، أو من إعدادات جهاز الفرع.'
+              : 'الدخول بكود الفرع بيفتح الفرع ده بس. عايز كل فروعك مع بعض؟ ادخل بكود المطعم أو باسم المستخدم بدل الكود.'}
           </p>
         </Card>
       ) : null}

@@ -1,77 +1,63 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { supabase } from '../lib/supabase'
+import { useState, type FormEvent } from 'react'
+import { loginBranch, loginOwner, signInForAdmin, type LoginResult } from '../lib/ownerAuth'
 import { saveSession } from '../lib/session'
 
 /**
- * الدخول على الموقع تلات طرق:
- *   1) اسم المستخدم + كلمة السر: بيفتح كل الفروع المسجلة بنفس الاسم.
- *   2) كود الفرع + كلمة السر: بيفتح الفرع ده لوحده (للفرع اللي ما كتبش اسم مستخدم).
- *   3) الإيميل: حساب Supabase القديم بكود المتجر، زي ما هو.
+ * الدخول على الموقع بطريقتين من نفس الشاشة:
+ *   1) كود المطعم أو اسم المستخدم أو الإيميل + كلمة السر: بيفتح كل فروع المطعم.
+ *   2) كود الفرع + كلمة السر: بيفتح الفرع ده لوحده (للفرع اللي لسه مالهوش مالك
+ *      على الموقع).
  *
- * الأول والتاني بيرجعوا توكن من قاعدة البيانات (dashboard_login_owner /
- * dashboard_login_branch)، والتالت بيتحقق منه Supabase Auth نفسه.
+ * الكلمة واحدة في الحالتين: هي كلمة سر حساب الموقع، واللي بتتغير من الإيميل
+ * أو من إعدادات جهاز الفرع.
  */
 
-type Tab = 'user' | 'code' | 'email'
+type Tab = 'owner' | 'branch'
 
-interface LoginResponse {
-  ok?: boolean
-  error?: string
-  token?: string
-  expires_at?: string
-  username?: string | null
-  branches?: number
-  branch?: { name?: string }
-}
-
-function rpcErrorText(message: string): string {
-  if (/Could not find the function|does not exist|schema cache/i.test(message)) {
-    return 'الدخول ده لسه مش متظبط على السيرفر. شغّل ملف egsoft-dashboard-owner-login.sql في قاعدة البيانات الأول.'
-  }
-  if (/rate limit|too many/i.test(message)) return 'محاولات كتير في وقت قصير. استنى شوية وجرّب تاني.'
-  return message
-}
-
-export default function SiteLogin({ emailForm }: { emailForm: ReactNode }) {
-  const [tab, setTab] = useState<Tab>('user')
+export default function SiteLogin({
+  onSignup,
+  onForgot,
+  note,
+  prefill
+}: {
+  onSignup: () => void
+  onForgot: () => void
+  note?: string
+  prefill?: string
+}) {
+  const [tab, setTab] = useState<Tab>('owner')
 
   return (
     <div className="login-wrap">
       <div className="login-card">
         <span className="eyebrow">EGSOFT · OWNER</span>
         <h1>لوحة تحكم المالك</h1>
+        {note ? <div className="notice info">{note}</div> : null}
         <div className="logintabs" role="tablist" aria-label="طريقة الدخول">
           <button
             type="button"
             role="tab"
-            aria-selected={tab === 'user'}
-            className={`logintab ${tab === 'user' ? 'on' : ''}`}
-            onClick={() => setTab('user')}
+            aria-selected={tab === 'owner'}
+            className={`logintab ${tab === 'owner' ? 'on' : ''}`}
+            onClick={() => setTab('owner')}
           >
-            اسم المستخدم
+            المطعم أو اسم المستخدم
           </button>
           <button
             type="button"
             role="tab"
-            aria-selected={tab === 'code'}
-            className={`logintab ${tab === 'code' ? 'on' : ''}`}
-            onClick={() => setTab('code')}
+            aria-selected={tab === 'branch'}
+            className={`logintab ${tab === 'branch' ? 'on' : ''}`}
+            onClick={() => setTab('branch')}
           >
-            كود الفرع
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'email'}
-            className={`logintab ${tab === 'email' ? 'on' : ''}`}
-            onClick={() => setTab('email')}
-          >
-            الإيميل
+            كود فرع
           </button>
         </div>
-        {tab === 'user' ? <UsernameForm /> : null}
-        {tab === 'code' ? <BranchCodeForm /> : null}
-        {tab === 'email' ? emailForm : null}
+        {tab === 'owner' ? (
+          <OwnerForm onSignup={onSignup} onForgot={onForgot} prefill={prefill} />
+        ) : (
+          <BranchCodeForm />
+        )}
       </div>
     </div>
   )
@@ -81,72 +67,66 @@ function useLogin() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const run = async (
-    rpc: 'dashboard_login_owner' | 'dashboard_login_branch',
-    args: Record<string, unknown>,
-    label: (result: LoginResponse) => string
-  ) => {
-    if (!supabase) {
-      setError('إعدادات Supabase ناقصة على الموقع.')
-      return
-    }
-    setBusy(true)
-    setError('')
-    const { data, error: rpcError } = await supabase.rpc(rpc, args)
-    if (rpcError) {
-      setError(rpcErrorText(rpcError.message))
-      setBusy(false)
-      return
-    }
-    const result = (data ?? {}) as LoginResponse
-    if (!result.ok || !result.token) {
-      setError(result.error || 'مقدرناش ندخّلك. راجع الاسم وكلمة السر.')
-      setBusy(false)
-      return
-    }
+  const finish = async (result: LoginResult, password: string, fallbackLabel: string, kind: 'owner' | 'branch') => {
     saveSession({
-      token: result.token,
-      kind: rpc === 'dashboard_login_owner' ? 'owner' : 'branch',
-      label: label(result),
+      token: String(result.token),
+      kind,
+      label: result.username || result.branch?.name || fallbackLabel,
       branches: Number(result.branches ?? 1),
-      expiresAt: String(result.expires_at ?? '')
+      expiresAt: String(result.expires_at ?? ''),
+      shopCode: result.shop_code ?? undefined,
+      shopName: result.shop_name ?? undefined,
+      email: result.email ?? undefined
     })
+    // نفس الكلمة بتفتح حساب Auth كمان (صفحة صاحب النظام)، ولو مختلفة اللوحة بتشتغل عادي.
+    if (kind === 'owner' && result.email) await signInForAdmin(result.email, password)
     // المصدر بيتحدد وقت تحميل الصفحة، فبنعيد التحميل عشان اللوحة تفتح على الجلسة الجديدة
     window.location.reload()
   }
 
-  return { busy, error, setError, run }
+  return { busy, error, setError, setBusy, finish }
 }
 
-function UsernameForm() {
-  const [username, setUsername] = useState('')
+function OwnerForm({
+  onSignup,
+  onForgot,
+  prefill
+}: {
+  onSignup: () => void
+  onForgot: () => void
+  prefill?: string
+}) {
+  const [identifier, setIdentifier] = useState(prefill ?? '')
   const [password, setPassword] = useState('')
-  const { busy, error, run } = useLogin()
+  const { busy, error, setError, setBusy, finish } = useLogin()
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    await run(
-      'dashboard_login_owner',
-      { p_username: username.trim(), p_password: password },
-      (result) => result.username || username.trim()
-    )
+    setBusy(true)
+    setError('')
+    const result = await loginOwner(identifier, password)
+    if (!result.ok || !result.token) {
+      setError(result.error || 'مقدرناش ندخّلك. راجع البيانات.')
+      setBusy(false)
+      return
+    }
+    await finish(result, password, identifier.trim(), 'owner')
   }
 
   return (
     <form className="loginform" onSubmit={submit}>
       <p className="muted">
-        اسم المستخدم اللي اتكتب في إعدادات جهاز الفرع، في «حساب المالك على الموقع». بيفتح كل الفروع المسجلة بنفس
-        الاسم مع بعض.
+        كود المطعم هو اللي بيفتح كل فروعك مرة واحدة. تقدر تدخل باسم المستخدم أو بالإيميل بدله، كله بنفس كلمة السر.
       </p>
       <label className="field">
-        اسم المستخدم
+        كود المطعم أو اسم المستخدم أو الإيميل
         <input
-          value={username}
-          onChange={(event) => setUsername(event.target.value)}
+          value={identifier}
+          onChange={(event) => setIdentifier(event.target.value)}
           autoComplete="username"
           dir="ltr"
           spellCheck={false}
-          placeholder="name@example.com"
+          placeholder="A3F9C21B7D"
           required
         />
       </label>
@@ -162,13 +142,15 @@ function UsernameForm() {
         />
       </label>
       {error ? <div className="notice warn">{error}</div> : null}
-      <button className="primary-btn" type="submit" disabled={busy || !username.trim() || password.length < 8}>
+      <button className="primary-btn" type="submit" disabled={busy || !identifier.trim() || password.length < 8}>
         {busy ? 'لحظة…' : 'تسجيل الدخول'}
       </button>
-      <p className="muted small">
-        كلمة السر بتتكتب من جهاز الفرع الرئيسي: إعدادات الجهاز ← «حساب المالك على الموقع». مفيش استرجاع بكلمة سر
-        هنا، لأنها مش متخزنة على الموقع نص صريح.
-      </p>
+      <button type="button" className="linkbtn" onClick={onForgot}>
+        نسيت كلمة السر؟
+      </button>
+      <button type="button" className="linkbtn" onClick={onSignup}>
+        مفيش حساب؟ اعمل حساب جديد
+      </button>
     </form>
   )
 }
@@ -176,20 +158,26 @@ function UsernameForm() {
 function BranchCodeForm() {
   const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
-  const { busy, error, run } = useLogin()
+  const { busy, error, setError, setBusy, finish } = useLogin()
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    await run(
-      'dashboard_login_branch',
-      { p_code: code.trim(), p_password: password },
-      (result) => result.branch?.name || code.trim().toUpperCase()
-    )
+    setBusy(true)
+    setError('')
+    const result = await loginBranch(code, password)
+    if (!result.ok || !result.token) {
+      setError(result.error || 'مقدرناش ندخّلك. راجع البيانات.')
+      setBusy(false)
+      return
+    }
+    await finish(result, password, code.trim().toUpperCase(), 'branch')
   }
 
   return (
     <form className="loginform" onSubmit={submit}>
-      <p className="muted">كود الفرع بيفتح الفرع ده لوحده. عندك أكتر من فرع؟ ادخل باسم المستخدم بدل الكود.</p>
+      <p className="muted">
+        كود الفرع بيفتح الفرع ده لوحده. عايز كل فروعك مع بعض؟ ادخل بكود المطعم أو باسم المستخدم.
+      </p>
       <label className="field">
         كود الفرع
         <input

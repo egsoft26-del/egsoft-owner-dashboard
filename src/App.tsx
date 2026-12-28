@@ -258,7 +258,10 @@ export default function Dashboard() {
         kind: session.kind,
         label: session.label,
         branches: session.branches,
-        expiresAt: session.expiresAt
+        expiresAt: session.expiresAt,
+        shopCode: session.shopCode,
+        shopName: session.shopName,
+        email: session.email
       }
     : null
 
