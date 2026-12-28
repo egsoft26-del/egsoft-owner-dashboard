@@ -7,6 +7,7 @@ import { AlertIcon, BagIcon, BoxIcon, MailIcon, WalletIcon } from '../components
 import { MenuCard } from './MenuCard'
 import { TablesCard } from './TablesCard'
 import { RestaurantCard } from '../components/RestaurantCard'
+import { PasswordCard } from '../components/PasswordCard'
 import type { Branch } from '../data/types'
 import type { Route } from '../components/ui'
 import type { ScreenProps } from './shared'
@@ -108,6 +109,8 @@ export function MoreScreen(props: MoreProps) {
           branches={props.account.branches}
         />
       ) : null}
+
+      {!props.isDemo && props.account?.kind === 'owner' ? <PasswordCard /> : null}
 
       {props.account ? (
         <Card>

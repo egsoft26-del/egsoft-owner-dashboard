@@ -1643,6 +1643,208 @@ begin
 end;
 $$;
 
+
+-- ----------------------------------------------------------------------------
+-- 16) استلام فرع بحساب جديد بكود المطعم + كود الفرع
+--     لو المالك نسي حسابه خالص وعمل حساب جديد، الكودين بيعيدوا الفرع للحساب
+--     الجديد: ملكية الفرع بتتنقل، والروابط القديمة بتتشال. الكودين مع بعض هما
+--     الإثبات — كود الفرع بيتولد في التطبيق وصاحبه بس اللي شايفه.
+-- ----------------------------------------------------------------------------
+create or replace function public.link_account_to_branch(
+  p_account_id  uuid,
+  p_shop_code   text,
+  p_branch_code text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_account public.owner_accounts;
+  v_shop    public.shops;
+  v_branch  public.branches;
+begin
+  if p_account_id is null then
+    return jsonb_build_object('ok', false, 'error', 'مفيش حساب');
+  end if;
+
+  if coalesce(btrim(p_shop_code), '') = '' then
+    return jsonb_build_object('ok', false, 'error', 'اكتب كود المطعم');
+  end if;
+
+  if coalesce(btrim(p_branch_code), '') = '' then
+    return jsonb_build_object('ok', false, 'error', 'اكتب كود الفرع');
+  end if;
+
+  select * into v_account from public.owner_accounts a where a.id = p_account_id;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'الحساب مش موجود');
+  end if;
+
+  select * into v_shop
+  from public.shops s
+  where upper(btrim(s.code)) = upper(btrim(p_shop_code))
+  limit 1;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'كود المطعم غلط. راجع الكود اللي ظهر في شاشة التسطيب.');
+  end if;
+
+  select * into v_branch
+  from public.branches b
+  where b.shop_id = v_shop.id
+    and upper(coalesce(b.code, '')) = upper(btrim(p_branch_code))
+  limit 1;
+
+  if not found then
+    return jsonb_build_object(
+      'ok', false,
+      'error', 'الفرع ده مش تحت المطعم ده. راجع كود الفرع، أو اكتب كود المطعم اللي الفرع اتسطب تحته.'
+    );
+  end if;
+
+  -- الكودين صح: الفرع بيتنقل للحساب ده، وأي ربط قديم للفرع بيتشال.
+  update public.branches b
+     set owner_id = v_account.user_id
+   where b.id = v_branch.id
+     and v_account.user_id is not null
+     and b.owner_id is distinct from v_account.user_id;
+
+  delete from public.owner_branch_links l
+   where l.branch_id = v_branch.id
+     and l.owner_account_id <> v_account.id;
+
+  insert into public.owner_branch_links (owner_account_id, branch_id)
+  values (v_account.id, v_branch.id)
+  on conflict do nothing;
+
+  return jsonb_build_object(
+    'ok', true,
+    'scope', 'branch',
+    'shop_id', v_shop.id,
+    'shop_name', v_shop.name,
+    'shop_code', v_shop.code,
+    'branch', jsonb_build_object(
+      'id', v_branch.id,
+      'name', v_branch.name,
+      'code', v_branch.code,
+      'currency', v_branch.currency
+    ),
+    'branches', (
+      select coalesce(
+        jsonb_agg(
+          jsonb_build_object(
+            'id', b.id,
+            'name', b.name,
+            'code', b.code,
+            'currency', b.currency,
+            'last_seen_at', b.last_seen_at
+          )
+          order by b.created_at
+        ),
+        '[]'::jsonb
+      )
+      from public.branches b
+      where b.shop_id = v_account.shop_id
+         or lower(btrim(coalesce(b.owner_username, ''))) = v_account.username_key
+         or exists (
+           select 1 from public.owner_branch_links l
+           where l.owner_account_id = v_account.id and l.branch_id = b.id
+         )
+    )
+  );
+end;
+$$;
+
+-- ----------------------------------------------------------------------------
+-- 17) تغيير كلمة السر من داخل الموقع
+--     المالك بيكتب كلمة السر الحالية والجديدة. الاتنين بيتحدثوا: حساب الموقع
+--     وحساب Auth، فالدخول بكود المطعم أو الاسم أو الإيميل بيفضل بكلمة واحدة.
+--     باقي جلسات الحساب بتتلغي، والجلسة اللي بيعمل منها التغيير بتفضل شغالة.
+-- ----------------------------------------------------------------------------
+create or replace function public.dashboard_change_password(
+  p_token        text,
+  p_current      text,
+  p_new          text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_session public.dashboard_sessions;
+  v_account public.owner_accounts;
+begin
+  if coalesce(btrim(p_token), '') = '' then
+    raise exception 'الجلسة مطلوبة، سجّل دخول تاني' using errcode = '28000';
+  end if;
+
+  select * into v_session
+  from public.dashboard_sessions s
+  where s.token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex')
+    and s.revoked_at is null
+    and s.expires_at > now();
+
+  if not found then
+    raise exception 'الجلسة انتهت، سجّل دخول تاني' using errcode = '28000';
+  end if;
+
+  if v_session.kind <> 'owner' then
+    return jsonb_build_object('ok', false, 'error', 'الجلسة دي جلسة فرع. ادخل بحساب المالك.');
+  end if;
+
+  if length(coalesce(p_new, '')) < 8 then
+    return jsonb_build_object('ok', false, 'error', 'كلمة السر الجديدة لازم 8 حروف على الأقل');
+  end if;
+
+  if p_new = p_current then
+    return jsonb_build_object('ok', false, 'error', 'كلمة السر الجديدة زي القديمة. اكتب واحدة تانية.');
+  end if;
+
+  select * into v_account from public.owner_accounts a where a.id = v_session.owner_account_id;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'الحساب مش موجود');
+  end if;
+
+  if v_account.password_hash is null then
+    return jsonb_build_object('ok', false, 'error', 'الحساب ده لسه ما اتظبطتلوش كلمة سر.');
+  end if;
+
+  if not public.dashboard_password_ok(p_current, v_account.password_hash) then
+    perform public.dashboard_note_failure('owner', v_account.username_key);
+    return jsonb_build_object('ok', false, 'error', 'كلمة السر الحالية غلط');
+  end if;
+
+  perform public.dashboard_clear_failures('owner', v_account.username_key);
+
+  update public.owner_accounts
+     set password_hash = extensions.crypt(p_new, extensions.gen_salt('bf')),
+         failed_count = 0,
+         locked_until = null,
+         updated_at = now()
+   where id = v_account.id;
+
+  if v_account.user_id is not null then
+    update auth.users
+       set encrypted_password = extensions.crypt(p_new, extensions.gen_salt('bf')),
+           updated_at = now()
+     where id = v_account.user_id;
+  end if;
+
+  -- باقي الأجهزة بتخرج، والجهاز ده بيفضل داخل
+  update public.dashboard_sessions
+     set revoked_at = now()
+   where owner_account_id = v_account.id
+     and revoked_at is null
+     and id <> v_session.id;
+
+  return jsonb_build_object('ok', true, 'changed_at', now());
+end;
+$$;
+
 -- ----------------------------------------------------------------------------
 -- 11) الصلاحيات
 -- ----------------------------------------------------------------------------
@@ -1657,6 +1859,9 @@ grant execute on function public.owner_sync_password() to authenticated;
 revoke all on function public.owner_link_restaurant(text) from public;
 revoke all on function public.owner_link_restaurant(text) from anon;
 grant execute on function public.owner_link_restaurant(text) to authenticated;
+
+revoke all on function public.dashboard_change_password(text, text, text) from public;
+grant execute on function public.dashboard_change_password(text, text, text) to anon, authenticated;
 
 revoke all on function public.dashboard_link_branch(text, text, text) from public;
 grant execute on function public.dashboard_link_branch(text, text, text) to anon, authenticated;

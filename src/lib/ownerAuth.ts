@@ -124,6 +124,22 @@ export async function linkRestaurant(code: string): Promise<LinkResult> {
   return data ?? { ok: false, error: 'مقدرناش نربط المطعم.' }
 }
 
+/** تغيير كلمة السر من داخل اللوحة: الحالية + الجديدة. */
+export async function changeOwnerPassword(
+  token: string,
+  current: string,
+  next: string
+): Promise<{ ok: boolean; error?: string }> {
+  const { data, error } = await rpc<{ ok?: boolean; error?: string }>('dashboard_change_password', {
+    p_token: token,
+    p_current: current,
+    p_new: next
+  })
+  if (error) return { ok: false, error }
+  if (!data?.ok) return { ok: false, error: data?.error ?? 'مقدرناش نغيّر كلمة السر.' }
+  return { ok: true }
+}
+
 /** إضافة فرع بكودين: كود المطعم + كود الفرع. */
 export async function linkBranchFromSession(
   token: string,
