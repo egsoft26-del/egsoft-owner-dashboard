@@ -4058,3 +4058,490 @@ input[type='time'] {
   }
 >>>>>>> fa00954 (One scrolling page instead of tabs)
 }
+
+/* ==================================================================
+   النسخة المبسّطة: أربعة أقسام، شريط ثابت بيقول هو واقف فين، وأرقام كبيرة
+   ================================================================== */
+
+.pagestack {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 14px 16px 48px;
+}
+
+.locbar {
+  position: sticky;
+  top: 56px;
+  z-index: 26;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px 10px;
+  background: rgba(18, 22, 28, 0.94);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line-2);
+}
+
+.locpick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  color: inherit;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.locdot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--green-2);
+  box-shadow: 0 0 0 4px rgba(65, 201, 142, 0.18);
+  flex: 0 0 8px;
+}
+
+.loccount {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.locbar .caret {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.locprogress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.locprogress > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--green), var(--green-2));
+  transition: width 0.12s linear;
+}
+
+/* ---- حركة خفيفة أول ما القسم يبان ---- */
+
+/* حركة خفيفة: إزاحة صغيرة بس، من غير شفافية. لو الأنيميشن ما اشتغلتش لأي سبب
+   (تبويب في الخلفية، تقليل الحركة، لقطة شاشة) الكلام يفضل ظاهر زي ما هو. */
+@keyframes rise-in {
+  from {
+    transform: translateY(10px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.reveal {
+  animation: rise-in 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    animation: none;
+  }
+}
+
+/* ---- مبيعات النهاردة ---- */
+
+.hero-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.herobig {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: 24px 22px 20px;
+  background:
+    radial-gradient(130% 150% at 100% 0%, rgba(65, 201, 142, 0.22), transparent 58%),
+    linear-gradient(160deg, #1e2c2c 0%, #1b242d 55%, #171e26 100%);
+  border: 1px solid rgba(65, 201, 142, 0.2);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38);
+}
+
+.herobig::after {
+  content: '';
+  position: absolute;
+  inset: auto -25% -55% auto;
+  width: 55%;
+  height: 120%;
+  background: radial-gradient(circle, rgba(65, 201, 142, 0.14), transparent 70%);
+  pointer-events: none;
+}
+
+.herotop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.herok {
+  font-size: 13px;
+  color: #b9c8c6;
+}
+
+.deltachip {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.deltachip.up {
+  background: rgba(65, 201, 142, 0.14);
+  color: var(--green-2);
+}
+
+.deltachip.down {
+  background: rgba(238, 134, 118, 0.14);
+  color: var(--red);
+}
+
+.bigmoney {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 8px 0 4px;
+}
+
+.bigmoney .num {
+  font-size: clamp(46px, 11vw, 86px);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #ffffff, #cfe9dd);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.bigcur {
+  font-size: clamp(15px, 3vw, 21px);
+  font-weight: 700;
+  color: var(--green-2);
+}
+
+.heroline {
+  display: flex;
+  gap: 22px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.heroline span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.heroline i {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.heroline b {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.herofoot {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 11px;
+  color: #7c8b98;
+}
+
+/* ---- الطلبات ---- */
+
+.orders-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.statgrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.bigstat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 14px 16px;
+}
+
+.bigstat .k {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.bigstat .num {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.bigstat .sub {
+  font-size: 11px;
+  color: #7c8b98;
+}
+
+.bigstat.warn .num {
+  color: var(--amber);
+}
+
+.hourcard {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 14px 16px;
+}
+
+.hourhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.hourhead b {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.hourbars {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.hourrow {
+  display: grid;
+  grid-template-columns: 46px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+}
+
+.hlab {
+  color: var(--muted);
+}
+
+.htrack {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+}
+
+.hfill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--green), var(--green-2));
+  transition: width 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.hval {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hval i {
+  font-style: normal;
+  font-weight: 500;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+/* ---- زر الأقسام الإضافية ---- */
+
+.moretoggle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px dashed var(--line);
+  background: rgba(255, 255, 255, 0.015);
+  color: var(--text-2);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.moretoggle i {
+  font-style: normal;
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.moretoggle:hover {
+  border-color: #3a4855;
+}
+
+.moretoggle.hide {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* ---- ورقة الأقسام ---- */
+
+.navsheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(8, 11, 15, 0.62);
+  backdrop-filter: blur(2px);
+}
+
+.navsheet {
+  width: 100%;
+  max-width: 420px;
+  max-height: 72vh;
+  overflow: auto;
+  padding: 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px 20px 0 0;
+}
+
+.navlist {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.navrow {
+  text-align: right;
+  padding: 12px;
+  border-radius: 12px;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.navrow.on {
+  background: rgba(65, 201, 142, 0.12);
+  color: var(--green-2);
+  font-weight: 700;
+}
+
+.navrow.more {
+  color: var(--green-2);
+}
+
+@media (min-width: 700px) {
+  .navsheet-backdrop {
+    align-items: center;
+  }
+
+  .navsheet {
+    border-radius: 20px;
+  }
+}
+
+@media (max-width: 640px) {
+  .locbar {
+    top: 50px;
+    padding: 7px 12px 9px;
+  }
+
+  .statgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bigstat {
+    padding: 12px 14px;
+  }
+
+  .bigstat .num {
+    font-size: 26px;
+  }
+
+  .herobig {
+    padding: 20px 16px 16px;
+    border-radius: 20px;
+  }
+}
+
+/* رسم الساعات: أعمدة صغيرة بدل قايمة طويلة */
+.hourchart {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 96px;
+  padding: 4px 2px 0;
+}
+
+.hcol {
+  flex: 1 1 0;
+  min-width: 4px;
+  border-radius: 6px 6px 3px 3px;
+  background: linear-gradient(180deg, rgba(65, 201, 142, 0.85), rgba(65, 201, 142, 0.28));
+  transition: height 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.hcol.peak {
+  background: linear-gradient(180deg, var(--green-2), rgba(75, 214, 155, 0.45));
+  box-shadow: 0 0 0 1px rgba(75, 214, 155, 0.35), 0 6px 18px rgba(65, 201, 142, 0.25);
+}
+
+.hourlegend {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+/* حماية من أي عنصر زخرفي يطلع بره الشاشة على الموبايل */
+.page-shell {
+  overflow-x: hidden;
+}

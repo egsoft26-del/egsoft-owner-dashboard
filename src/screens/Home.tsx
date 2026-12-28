@@ -1,23 +1,21 @@
-import { dayTotals, growth, mergeItems, previousDaySales, salesSeries } from '../lib/aggregate'
+import { dayTotals, growth, previousDaySales } from '../lib/aggregate'
 import { currencySymbol, formatAmount, formatMoney, localDayKey, shortDayLabel, timeLabel } from '../lib/format'
-import { BranchStatusStrip, Card, CardHead, CurrencySwitch, Empty, SalesHero, StatCard, TopItemsCard, TrendCard } from '../components/ui'
+import { BranchStatusStrip, Card, CardHead, Empty } from '../components/ui'
 import type { ScreenProps } from './shared'
 
+/**
+ * مبيعات اليوم: رقم واحد كبير هو المسجّل، وجنبه المحصّل، وتحته الفرق عن أمس.
+ * مفيش حاجة تانية هنا: التفاصيل في «الطلبات» و«المبيعات التفصيلية».
+ */
 export function HomeScreen(props: ScreenProps) {
-  const { days, currency, isToday, date } = props
+  const { days, currency, date } = props
   const totals = dayTotals(days)
   const previous = previousDaySales(days)
   const delta = growth(totals.sales, previous)
-  const series = salesSeries(props.trend, currency)
-  const items = mergeItems(days)
-  const lastUpdated = timeLabel(new Date().toISOString())
-  // «اليوم» معناها تاريخ التقويم بس. يوم التشغيل بتاع الفرع بيتسلسل وممكن يكون يوم تاني،
-  // فبنسمّي اليوم بتاريخه عشان الرقم ما يبانش كأنه مبيعات النهاردة وهو مش كده.
   const isCalendarToday = date === localDayKey()
-  const salesLabel = isCalendarToday ? 'مبيعات اليوم' : `مبيعات ${shortDayLabel(date)}`
+  const label = isCalendarToday ? 'مبيعات النهاردة' : `مبيعات ${shortDayLabel(date)}`
+  const lastUpdated = timeLabel(new Date().toISOString())
 
-  // مفيش صفوف خالص لليوم ده: بنقولها صريحة بدل ما نعرض أصفار وتحتهم ملاحظة
-  // بتتكلم عن المحصّل كأن المشكلة في رقم مش في يوم فاضي.
   if (!days.length) {
     return (
       <div className="stack home-stack">
@@ -31,48 +29,38 @@ export function HomeScreen(props: ScreenProps) {
   }
 
   return (
-    <div className="stack home-stack">
-      {props.showStatusStrip === false ? null : <BranchStatusStrip items={props.health} />}
+    <div className="hero-wrap">
+      <div className="herobig reveal">
+        <div className="herotop">
+          <span className="herok">{label}</span>
+          {delta !== null ? (
+            <span className={`deltachip ${delta >= 0 ? 'up' : 'down'}`}>
+              {delta >= 0 ? '▲' : '▼'} {Math.abs(Math.round(delta))}% عن أمس
+            </span>
+          ) : null}
+        </div>
 
-      {props.showCurrencySwitch === false ? null : (
-        <CurrencySwitch options={props.currencyOptions} value={currency} onChange={props.onCurrency} />
-      )}
+        <div className="bigmoney">
+          <b className="num">{formatAmount(totals.sales)}</b>
+          <span className="bigcur">{currencySymbol(currency)}</span>
+        </div>
 
-      <SalesHero
-        label={salesLabel}
-        billed={totals.sales}
-        collected={totals.collected}
-        commission={totals.deliveryCommission}
-        currency={currency}
-        delta={delta}
-        foot={
-          previous !== null
-            ? `آخر تحديث ${lastUpdated} · اليوم السابق ${formatMoney(previous, currency)}`
-            : `آخر تحديث ${lastUpdated}`
-        }
-      />
+        <div className="heroline">
+          <span className="herocollected">
+            <i>المحصّل</i>
+            <b>{totals.collected !== null ? formatMoney(totals.collected, currency) : '—'}</b>
+          </span>
+          <span className="heroorders">
+            <i>الطلبات</i>
+            <b>{formatAmount(totals.orders)}</b>
+          </span>
+        </div>
 
-      <div className="pair">
-        <StatCard label="عدد الطلبات" value={formatAmount(totals.orders)} unit="طلب" />
-        <StatCard label="متوسط الطلب" value={formatAmount(totals.averageOrder, true)} unit={currencySymbol(currency)} />
+        <div className="herofoot">
+          <span>آخر تحديث {lastUpdated}</span>
+          {previous !== null ? <span>أمس {formatMoney(previous, currency)}</span> : null}
+        </div>
       </div>
-
-      <TrendCard series={series} currency={currency} title={isToday ? 'آخر 7 أيام' : 'الأيام السبعة حتى اليوم المختار'} />
-
-      <div className="pair">
-        {isToday ? (
-          <>
-            <StatCard label="طاولات مفتوحة" value={formatAmount(totals.openTables)} unit="طاولة" />
-            <StatCard label="دليفري جاري" value={formatAmount(totals.runningDelivery)} unit="طلب" />
-          </>
-        ) : (
-          <>
-            <StatCard label="طلبات ملغية" value={formatAmount(totals.cancelledOrders)} unit="طلب" />
-            <StatCard label="مصروفات اليوم" value={formatAmount(totals.expenseTotal)} unit={currencySymbol(currency)} />
-          </>
-        )}
-      </div>
-
     </div>
   )
 }

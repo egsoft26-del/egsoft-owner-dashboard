@@ -12,6 +12,7 @@ import { AlertIcon, MailIcon } from './components/icons'
 import { Section } from './components/Section'
 import { HomeScreen } from './screens/Home'
 import { BranchesSection } from './screens/Branches'
+import { OrdersSection } from './screens/Orders'
 import { SalesScreen } from './screens/Sales'
 import { OpsScreen } from './screens/Ops'
 import { InventoryScreen } from './screens/Inventory'
@@ -26,20 +27,28 @@ import { AdminScreen } from './screens/Admin'
 import { checkAdmin } from './lib/admin'
 import type { ScreenProps } from './screens/shared'
 
-/** أقسام الصفحة الواحدة، بالترتيب اللي بتتقرا بيه من فوق لتحت. */
-const SECTIONS = [
-  { id: 'summary', label: 'ملخص اليوم' },
-  { id: 'branches', label: 'الفروع' },
-  { id: 'sales', label: 'المبيعات' },
-  { id: 'ops', label: 'التشغيل' },
-  { id: 'inventory', label: 'المخزن' },
-  { id: 'expenses', label: 'المصروفات' },
-  { id: 'returns', label: 'المرتجعات' },
-  { id: 'alerts', label: 'التنبيهات' },
-  { id: 'complaints', label: 'الشكاوى' },
-  { id: 'more', label: 'الإعدادات' },
-  { id: 'admin', label: 'صاحب النظام' }
-] as const
+interface PageSection {
+  id: string
+  label: string
+  /** الافتراضي: الأربعة اللي بيحتاجهم. الباقي بيتفتح بطلب. */
+  primary: boolean
+  adminOnly?: boolean
+}
+
+const SECTIONS: PageSection[] = [
+  { id: 'summary', label: 'مبيعات النهاردة', primary: true },
+  { id: 'branches', label: 'الفروع', primary: true },
+  { id: 'orders', label: 'الطلبات', primary: true },
+  { id: 'complaints', label: 'الشكاوى', primary: true },
+  { id: 'sales', label: 'المبيعات التفصيلية', primary: false },
+  { id: 'ops', label: 'التشغيل', primary: false },
+  { id: 'inventory', label: 'المخزن', primary: false },
+  { id: 'expenses', label: 'المصروفات', primary: false },
+  { id: 'returns', label: 'المرتجعات', primary: false },
+  { id: 'alerts', label: 'التنبيهات', primary: false },
+  { id: 'more', label: 'الإعدادات', primary: false },
+  { id: 'admin', label: 'صاحب النظام', primary: false, adminOnly: true }
+]
 
 /** روابط «المزيد» القديمة بقت قفزات لنفس القسم في الصفحة. */
 const SECTION_OF: Record<Route, string> = {
@@ -68,6 +77,7 @@ export default function Dashboard() {
   const [date, setDate] = useState('')
   const [currency, setCurrency] = useState<CurrencyCode | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [navOpen, setNavOpen] = useState(false)
   // لما يختار يوم بنفسه، ما نغيّرش الاختيار تحته.
   const [dayPickedByUser, setDayPickedByUser] = useState(false)
   const [branches, setBranches] = useState<Branch[]>([])
@@ -77,9 +87,12 @@ export default function Dashboard() {
   const [isAdmin, setIsAdmin] = useState(false)
   // عدد الشكاوى اللي لسه ما اتقريتش: بيظهر على أيقونة الرسايل في الهيدر
   const [complaintUnread, setComplaintUnread] = useState(0)
-  // القسم اللي هو واقف عليه، عشان يبان في القايمة الجانبية
+  // القسم اللي هو واقف عليه، عشان يبان في الشريط الثابت
   const [activeSection, setActiveSection] = useState<string>('summary')
-  const navRef = useRef<HTMLElement | null>(null)
+  const [progress, setProgress] = useState(0)
+  // الأقسام الزيادة مقفولة لحد ما يطلبها
+  const [showExtras, setShowExtras] = useState(false)
+  const pendingJump = useRef<string | null>(null)
 
   useEffect(() => {
     if (dataSource.meta.isDemo) return
@@ -268,12 +281,17 @@ export default function Dashboard() {
   }, [])
 
   const sections = useMemo(
-    () => SECTIONS.filter((section) => section.id !== 'admin' || isAdmin),
+    () => SECTIONS.filter((section) => !section.adminOnly || isAdmin),
     [isAdmin]
   )
+  const primary = sections.filter((section) => section.primary)
+  const extras = sections.filter((section) => !section.primary)
+  const visible = showExtras ? [...primary, ...extras] : primary
+
+  const current = visible.find((section) => section.id === activeSection) ?? visible[0]
 
   // القسم الظاهر دلوقتي: بنراقب الأقسام بدل ما نقرا مكان السكرول كل لحظة.
-  const sectionKey = sections.map((section) => section.id).join(',')
+  const sectionKey = visible.map((section) => section.id).join(',')
   useEffect(() => {
     const nodes = sectionKey
       .split(',')
@@ -287,21 +305,59 @@ export default function Dashboard() {
           .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]
         if (shown) setActiveSection(shown.target.id)
       },
-      { rootMargin: '-140px 0px -55% 0px', threshold: [0.05, 0.3, 0.6] }
+      { rootMargin: '-160px 0px -55% 0px', threshold: [0.05, 0.3, 0.6] }
     )
     nodes.forEach((node) => observer.observe(node))
     return () => observer.disconnect()
   }, [sectionKey, date])
 
-  const jump = useCallback((id: string) => {
-    const node = document.getElementById(id)
-    if (!node) return
-    setActiveSection(id)
-    node.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    // على الموبايل القايمة أفقية: بنزحزح الزرار نفسه يبان
-    const button = navRef.current?.querySelector<HTMLElement>(`[data-section="${id}"]`)
-    button?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })
-  }, [])
+  // شريط التقدم: نسبة اللي اتقرا من الصفحة
+  useEffect(() => {
+    const onScroll = () => {
+      const height = document.documentElement.scrollHeight - window.innerHeight
+      setProgress(height > 0 ? Math.min(100, Math.max(0, (window.scrollY / height) * 100)) : 0)
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [sectionKey, showExtras])
+
+  const jump = useCallback(
+    (id: string) => {
+      setNavOpen(false)
+      const node = document.getElementById(id)
+      if (node) {
+        setActiveSection(id)
+        node.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        return
+      }
+      // قسم مخفي؟ بنفتح الزيادة الأول وبعدين نقفز.
+      const target = sections.find((section) => section.id === id)
+      if (target && !target.primary) {
+        pendingJump.current = id
+        setShowExtras(true)
+      }
+    },
+    [sections]
+  )
+
+  // بعد ما الأقسام الزيادة تظهر، بنكمّل القفزة اللي كان طالبها.
+  useEffect(() => {
+    if (!showExtras || !pendingJump.current) return
+    const id = pendingJump.current
+    pendingJump.current = null
+    const timer = window.setTimeout(() => {
+      const node = document.getElementById(id)
+      if (!node) return
+      setActiveSection(id)
+      node.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 80)
+    return () => window.clearTimeout(timer)
+  }, [showExtras])
 
   const screenProps: ScreenProps = {
     date,
@@ -352,134 +408,194 @@ export default function Dashboard() {
         </div>
       </header>
 
-      <div className="pagegrid">
-        <nav className="rail" aria-label="أقسام اللوحة" ref={navRef}>
-          {sections.map((section) => (
-            <button
-              key={section.id}
-              type="button"
-              data-section={section.id}
-              className={`railbtn ${activeSection === section.id ? 'on' : ''}`}
-              onClick={() => jump(section.id)}
-            >
-              {section.label}
-            </button>
-          ))}
-        </nav>
+      {/* الشريط الثابت: انت واقف فين دلوقتي، ونسبة اللي اتقرا من الصفحة */}
+      <div className="locbar">
+        <button type="button" className="locpick" onClick={() => setNavOpen(true)} aria-expanded={navOpen}>
+          <span className="locdot" aria-hidden="true" />
+          <b>{current?.label ?? 'مبيعات النهاردة'}</b>
+          <span className="loccount">
+            {(visible.findIndex((section) => section.id === current?.id) + 1) || 1} / {visible.length}
+          </span>
+          <span className="caret">▾</span>
+        </button>
+        <span className="locprogress" aria-hidden="true">
+          <span style={{ width: `${progress}%` }} />
+        </span>
+      </div>
 
-        <main className="pagestack">
-          <div className="ctxbar">
-            <BranchBar branches={branches} value={branchId} onChange={setBranchId} />
-            <div className="ctxrow">
-              <DayNav
-                date={date}
-                latestDate={latestDate}
-                isToday={isToday}
-                latestIsCalendarToday={latestIsCalendarToday}
-                onOlder={() => {
-                  const index = dayOptions.findIndex((day) => day.date === date)
-                  const next = dayOptions[Math.min(index + 1, dayOptions.length - 1)]
-                  if (next && next.date !== date) {
-                    setDayPickedByUser(true)
-                    setDate(next.date)
-                  }
-                }}
-                onNewer={() => {
-                  const index = dayOptions.findIndex((day) => day.date === date)
-                  const next = dayOptions[Math.max(index - 1, 0)]
-                  if (next && next.date !== date) {
-                    setDayPickedByUser(true)
-                    setDate(next.date)
-                  }
-                }}
-                onToday={() => {
+      <main className="pagestack">
+        <div className="ctxbar">
+          <BranchBar branches={branches} value={branchId} onChange={setBranchId} />
+          <div className="ctxrow">
+            <DayNav
+              date={date}
+              latestDate={latestDate}
+              isToday={isToday}
+              latestIsCalendarToday={latestIsCalendarToday}
+              onOlder={() => {
+                const index = dayOptions.findIndex((day) => day.date === date)
+                const next = dayOptions[Math.min(index + 1, dayOptions.length - 1)]
+                if (next && next.date !== date) {
                   setDayPickedByUser(true)
-                  setDate(latestDate || localDayKey())
-                }}
-                onOpen={() => setSheetOpen(true)}
+                  setDate(next.date)
+                }
+              }}
+              onNewer={() => {
+                const index = dayOptions.findIndex((day) => day.date === date)
+                const next = dayOptions[Math.max(index - 1, 0)]
+                if (next && next.date !== date) {
+                  setDayPickedByUser(true)
+                  setDate(next.date)
+                }
+              }}
+              onToday={() => {
+                setDayPickedByUser(true)
+                setDate(latestDate || localDayKey())
+              }}
+              onOpen={() => setSheetOpen(true)}
+            />
+            {available.length > 1 ? (
+              <CurrencySwitch options={currencyOptions} value={activeCurrency} onChange={setCurrency} />
+            ) : null}
+          </div>
+        </div>
+
+        <SyncBanner items={health} />
+        {syncNote ? <div className={`notice ${syncNote.tone === 'warn' ? 'warn' : 'info'}`}>{syncNote.text}</div> : null}
+        {data.error ? <div className="notice warn">تعذر تحميل البيانات: {data.error}</div> : null}
+        {data.loading && !data.day && date ? <div className="notice info">جارٍ تحميل البيانات…</div> : null}
+        {!date && !data.daysLoaded ? <div className="notice info">جارٍ تحميل الأيام…</div> : null}
+        {!date && data.daysLoaded ? (
+          <div className="notice info">
+            لسه مفيش يوم بيانات وصل من الفروع. أول ما فرع يرفع، الأرقام هتظهر هنا.
+          </div>
+        ) : null}
+
+        <Section id="summary" title="مبيعات النهاردة" hint={dateHint}>
+          {date ? <HomeScreen {...screenProps} /> : noDay}
+        </Section>
+
+        <Section id="branches" title="الفروع" hint={`${branches.length} فرع`}>
+          <BranchesSection branches={branches} days={dayBranches} health={health} />
+        </Section>
+
+        <Section id="orders" title="الطلبات" hint={dateHint}>
+          {date ? (
+            <OrdersSection days={activeDays} currency={activeCurrency} branchLabel={branchLabel} />
+          ) : (
+            noDay
+          )}
+        </Section>
+
+        <Section id="complaints" title="شكاوى العملاء" hint={complaintUnread ? `${complaintUnread} جديدة` : undefined}>
+          <ComplaintsScreen />
+        </Section>
+
+        {!showExtras ? (
+          <button type="button" className="moretoggle" onClick={() => setShowExtras(true)}>
+            <span>أقسام إضافية</span>
+            <i>المبيعات التفصيلية · التشغيل · المخزن · المصروفات · المرتجعات · التنبيهات · الإعدادات</i>
+            <span className="caret">▾</span>
+          </button>
+        ) : null}
+
+        {showExtras ? (
+          <>
+            <Section id="sales" title="المبيعات التفصيلية" hint={dateHint}>
+              {date ? <SalesScreen {...screenProps} /> : noDay}
+            </Section>
+
+            <Section id="ops" title="التشغيل" hint="الحضور والدرج لليوم الحالي">
+              {date ? <OpsScreen {...screenProps} /> : noDay}
+            </Section>
+
+            <Section id="inventory" title="المخزن" hint={branchLabel}>
+              {date ? <InventoryScreen {...screenProps} /> : noDay}
+            </Section>
+
+            <Section id="expenses" title="المصروفات" hint={dateHint}>
+              {date ? <ExpensesScreen {...screenProps} /> : noDay}
+            </Section>
+
+            <Section id="returns" title="المرتجعات والإلغاءات" hint={dateHint}>
+              {date ? <ReturnsScreen {...screenProps} /> : noDay}
+            </Section>
+
+            <Section id="alerts" title="التنبيهات" hint={`${alertCount} تنبيه`}>
+              {date ? <AlertsScreen {...screenProps} /> : noDay}
+            </Section>
+
+            <Section id="more" title="الإعدادات والحساب">
+              <MoreScreen
+                {...screenProps}
+                onNavigate={(next) => jump(SECTION_OF[next] ?? 'more')}
+                alertCount={alertCount}
+                complaintCount={complaintUnread}
+                sourceLabel={dataSource.meta.label}
+                sourceNote={dataSource.meta.note}
+                branches={branches}
+                isDemo={dataSource.meta.isDemo}
+                isAdmin={isAdmin}
+                account={account}
+                onSignOut={dataSource.meta.isDemo ? undefined : () => void signOut()}
               />
-              {available.length > 1 ? (
-                <CurrencySwitch options={currencyOptions} value={activeCurrency} onChange={setCurrency} />
+            </Section>
+
+            {isAdmin ? (
+              <Section id="admin" title="صاحب النظام" hint="إدارة المنصة والأجهزة">
+                <AdminScreen />
+              </Section>
+            ) : null}
+
+            <button type="button" className="moretoggle hide" onClick={() => setShowExtras(false)}>
+              <span>إخفاء الأقسام الإضافية</span>
+              <span className="caret">▴</span>
+            </button>
+          </>
+        ) : null}
+
+        <footer className="page-foot">
+          <span>EGSOFT · لوحة المالك</span>
+          <span>{dataSource.meta.label}</span>
+        </footer>
+      </main>
+
+      {navOpen ? (
+        <div className="navsheet-backdrop" role="dialog" aria-modal="true" aria-label="أقسام اللوحة" onClick={() => setNavOpen(false)}>
+          <div className="navsheet" onClick={(event) => event.stopPropagation()}>
+            <div className="sheet-head">
+              <h3>أقسام اللوحة</h3>
+              <button type="button" className="iconbtn" onClick={() => setNavOpen(false)} aria-label="إغلاق">
+                ×
+              </button>
+            </div>
+            <div className="navlist">
+              {visible.map((section) => (
+                <button
+                  key={section.id}
+                  type="button"
+                  className={`navrow ${activeSection === section.id ? 'on' : ''}`}
+                  onClick={() => jump(section.id)}
+                >
+                  {section.label}
+                </button>
+              ))}
+              {!showExtras ? (
+                <button
+                  type="button"
+                  className="navrow more"
+                  onClick={() => {
+                    setShowExtras(true)
+                    setNavOpen(false)
+                  }}
+                >
+                  + أقسام إضافية
+                </button>
               ) : null}
             </div>
           </div>
-
-          <SyncBanner items={health} />
-          {syncNote ? <div className={`notice ${syncNote.tone === 'warn' ? 'warn' : 'info'}`}>{syncNote.text}</div> : null}
-          {data.error ? <div className="notice warn">تعذر تحميل البيانات: {data.error}</div> : null}
-          {data.loading && !data.day && date ? <div className="notice info">جارٍ تحميل البيانات…</div> : null}
-          {!date && !data.daysLoaded ? <div className="notice info">جارٍ تحميل الأيام…</div> : null}
-          {!date && data.daysLoaded ? (
-            <div className="notice info">
-              لسه مفيش يوم بيانات وصل من الفروع. أول ما فرع يرفع، الأرقام هتظهر هنا. الفروع نفسها ومواعيد آخر رفع
-              موجودة في قسم «الفروع».
-            </div>
-          ) : null}
-
-          <Section id="summary" title="ملخص اليوم" hint={dateHint}>
-            {date ? <HomeScreen {...screenProps} /> : noDay}
-          </Section>
-
-          <Section id="branches" title="الفروع" hint={`${branches.length} فرع`}>
-            <BranchesSection branches={branches} days={dayBranches} health={health} />
-          </Section>
-
-          <Section id="sales" title="المبيعات" hint={dateHint}>
-            {date ? <SalesScreen {...screenProps} /> : noDay}
-          </Section>
-
-          <Section id="ops" title="الطلبات والتشغيل" hint="الحضور والدرج لليوم الحالي">
-            {date ? <OpsScreen {...screenProps} /> : noDay}
-          </Section>
-
-          <Section id="inventory" title="المخزن" hint={branchLabel}>
-            {date ? <InventoryScreen {...screenProps} /> : noDay}
-          </Section>
-
-          <Section id="expenses" title="المصروفات" hint={dateHint}>
-            {date ? <ExpensesScreen {...screenProps} /> : noDay}
-          </Section>
-
-          <Section id="returns" title="المرتجعات والإلغاءات" hint={dateHint}>
-            {date ? <ReturnsScreen {...screenProps} /> : noDay}
-          </Section>
-
-          <Section id="alerts" title="التنبيهات" hint={`${alertCount} تنبيه`}>
-            {date ? <AlertsScreen {...screenProps} /> : noDay}
-          </Section>
-
-          <Section id="complaints" title="شكاوى العملاء" hint={complaintUnread ? `${complaintUnread} جديدة` : undefined}>
-            <ComplaintsScreen />
-          </Section>
-
-          <Section id="more" title="الإعدادات والحساب">
-            <MoreScreen
-              {...screenProps}
-              onNavigate={(next) => jump(SECTION_OF[next] ?? 'more')}
-              alertCount={alertCount}
-              complaintCount={complaintUnread}
-              sourceLabel={dataSource.meta.label}
-              sourceNote={dataSource.meta.note}
-              branches={branches}
-              isDemo={dataSource.meta.isDemo}
-              isAdmin={isAdmin}
-              account={account}
-              onSignOut={dataSource.meta.isDemo ? undefined : () => void signOut()}
-            />
-          </Section>
-
-          {isAdmin ? (
-            <Section id="admin" title="صاحب النظام" hint="إدارة المنصة والأجهزة">
-              <AdminScreen />
-            </Section>
-          ) : null}
-
-          <footer className="page-foot">
-            <span>EGSOFT · لوحة المالك</span>
-            <span>{dataSource.meta.label}</span>
-          </footer>
-        </main>
-      </div>
+        </div>
+      ) : null}
 
       {sheetOpen ? (
         <DaySheet

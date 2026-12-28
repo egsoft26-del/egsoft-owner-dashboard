@@ -500,6 +500,22 @@ export function buildBranchDay(config: MockBranchConfig, date: string, today: st
     runningDelivery: open.filter((order) => order.kind === 'delivery').length,
     previousSales,
     returns,
+    hours: (() => {
+      const byHour = new Map<number, { orders: number; sales: number }>()
+      for (const order of orders) {
+        if (order.status === 'cancelled') continue
+        const hour = order.at.getHours()
+        const current = byHour.get(hour) ?? { orders: 0, sales: 0 }
+        byHour.set(hour, { orders: current.orders + 1, sales: current.sales + order.total })
+      }
+      return [...byHour.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .map(([hour, value]) => ({
+          label: `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 ? 'ص' : 'م'}`,
+          orders: value.orders,
+          sales: value.sales
+        }))
+    })(),
     recentOrders,
     drawer
   }

@@ -103,6 +103,20 @@ export function toBranch(row: Row): Branch {
   }
 }
 
+/** الساعة في توقيت القاهرة، بالشكل اللي يترسم على الشاشة: 2 م / 11 ص. */
+function hourLabel(value: unknown): string {
+  const stamp = new Date(text(value))
+  if (!Number.isFinite(stamp.getTime())) return ''
+  const parts = new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
+    timeZone: 'Africa/Cairo',
+    hour: 'numeric',
+    hour12: true
+  }).formatToParts(stamp)
+  const hour = parts.find((part) => part.type === 'hour')?.value ?? ''
+  const period = parts.find((part) => part.type === 'dayPeriod')?.value ?? ''
+  return `${hour} ${period}`.trim()
+}
+
 function asArray(value: unknown): Row[] {
   return Array.isArray(value) ? (value as Row[]) : []
 }
@@ -245,6 +259,13 @@ export function buildBranchDay(branch: Branch, date: string, rows: SummaryRow[],
     runningDelivery: latest ? num(latest.running_delivery) : 0,
     previousSales,
     returns: collectReturns(rows),
+    hours: rows
+      .map((row) => ({
+        label: hourLabel(row.bucket_hour),
+        orders: num(row.orders_count),
+        sales: num(row.sales_total)
+      }))
+      .filter((point) => point.label),
     // مفيش صف لكل طلب في المخطط ده؛ الأرقام مجمّعة بالساعة
     recentOrders: [] as OrderRow[],
     drawer: null
