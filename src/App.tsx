@@ -23,6 +23,7 @@ import { ComplaintsScreen } from './screens/Complaints'
 import { loadOwnerComplaints } from './lib/complaints'
 import { COMPLAINTS_CHANGED_EVENT } from './hooks/useComplaints'
 import { AddBranchSheet } from './components/AddBranchSheet'
+import { RemoveBranchSheet, type RemovedBranch } from './components/RemoveBranchSheet'
 import { MoreScreen } from './screens/More'
 import { AdminScreen } from './screens/Admin'
 import { checkAdmin } from './lib/admin'
@@ -80,6 +81,8 @@ export default function Dashboard() {
   const [sheetOpen, setSheetOpen] = useState(false)
   // «إضافة فرع» من شريط الفروع: لحساب المالك بس
   const [addBranchOpen, setAddBranchOpen] = useState(false)
+  // «إزالة فرع» من نفس الشريط: لحساب المالك بس
+  const [removeBranchOpen, setRemoveBranchOpen] = useState(false)
   const [navOpen, setNavOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   // لما يختار يوم بنفسه، ما نغيّرش الاختيار تحته.
@@ -132,6 +135,17 @@ export default function Dashboard() {
   useEffect(() => {
     void loadBranches()
   }, [loadBranches])
+
+  // بعد إزالة فرع: القايمة بتتقرا تاني، والاختيار بيرجع «كل الفروع»، والمالك
+  // بيشوف سطر بيقول اللي حصل بدل ما الشاشة تتغيّر من غير كلام.
+  const onBranchRemoved = useCallback(
+    (removed: RemovedBranch) => {
+      setBranchId('all')
+      setSyncNote({ tone: 'ok', text: `«${removed.name}» اتشال من حسابك.` })
+      void loadBranches()
+    },
+    [loadBranches]
+  )
 
   const selectedIds = useMemo(
     () => (branchId === 'all' ? branches.map((branch) => branch.id) : [branchId]),
@@ -458,6 +472,7 @@ export default function Dashboard() {
             value={branchId}
             onChange={setBranchId}
             onAddBranch={session?.kind === 'owner' ? () => setAddBranchOpen(true) : undefined}
+            onRemoveBranch={session?.kind === 'owner' ? () => setRemoveBranchOpen(true) : undefined}
           />
           <div className="ctxrow">
             <DayNav
@@ -692,6 +707,15 @@ export default function Dashboard() {
       ) : null}
 
       {addBranchOpen ? <AddBranchSheet onClose={() => setAddBranchOpen(false)} /> : null}
+
+      {removeBranchOpen ? (
+        <RemoveBranchSheet
+          branches={branches}
+          currentId={branchId}
+          onClose={() => setRemoveBranchOpen(false)}
+          onRemoved={onBranchRemoved}
+        />
+      ) : null}
 
       {sheetOpen ? (
         <DaySheet

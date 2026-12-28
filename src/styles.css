@@ -170,13 +170,28 @@ button {
 .branchbar {
   display: flex;
   gap: 8px;
-  overflow-x: auto;
+  align-items: center;
   padding: 0 0 10px;
+}
+
+/* الفروع بتتزحلق لوحدها، و«إضافة فرع» و«إزالة فرع» قاعدين ثابتين على الشمال */
+.branchbar-scroll {
+  display: flex;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
   scrollbar-width: none;
 }
 
-.branchbar::-webkit-scrollbar {
+.branchbar-scroll::-webkit-scrollbar {
   display: none;
+}
+
+.branchbar-actions {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
 }
 
 .chipbtn {
@@ -211,6 +226,60 @@ button {
   border-style: dashed;
   border-color: rgba(46, 160, 106, 0.45);
   background: transparent;
+}
+
+/* «إزالة فرع»: جنب «إضافة فرع» بنفس الشكل، وبلون تحذير عشان ما تتلخبطش */
+.chipbtn.remove {
+  color: var(--red);
+  border-style: dashed;
+  border-color: rgba(192, 57, 43, 0.4);
+  background: transparent;
+}
+
+/* أيقونة لوحدها: الشريط على الموبايل ضيّق، والكلام معاها بيدفع الفروع بره */
+.chipbtn.remove.icon {
+  padding: 8px 10px;
+}
+
+/* شاشة تأكيد الإزالة: اسم الفرع لوحده وكبير، عشان ما يتشالش فرع بالغلط */
+.removetarget {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  background: var(--card-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.removetarget .k {
+  font-size: 10.5px;
+  color: var(--dim);
+}
+
+.removetarget b {
+  font-size: 15px;
+  color: var(--text);
+}
+
+.danger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--red);
+  color: #ffffff;
+  border: 0;
+  border-radius: 12px;
+  padding: 11px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.danger-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 /* ------------------------------ اختيار اليوم ------------------------------ */

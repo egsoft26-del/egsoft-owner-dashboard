@@ -37,7 +37,8 @@ import {
   PlusIcon,
   RefreshIcon,
   SalesIcon,
-  StoreIcon
+  StoreIcon,
+  TrashIcon
 } from './icons'
 
 export type Route =
@@ -542,42 +543,64 @@ export function BranchBar({
   branches,
   value,
   onChange,
-  onAddBranch
+  onAddBranch,
+  onRemoveBranch
 }: {
   branches: Branch[]
   value: string
   onChange: (branchId: string) => void
   /** بيظهر لحساب المالك بس: يضيف فرع بكود المطعم */
   onAddBranch?: () => void
+  /** بيظهر لحساب المالك بس: يشيل الفرع اللي واقف عليه من حسابه */
+  onRemoveBranch?: () => void
 }) {
+  // الفروع بتتزحلق لوحدها، و«إضافة فرع» و«إزالة فرع» قاعدين ثابتين على الشمال:
+  // مع كذا فرع كانوا بيتزحلقوا بره الشاشة على الموبايل، والمالك يفضل يدوّر عليهم.
   return (
     <div className="branchbar" role="group" aria-label="الفروع">
-      <button
-        type="button"
-        className={`chipbtn ${value === 'all' ? 'on' : ''}`}
-        onClick={() => onChange('all')}
-        aria-pressed={value === 'all'}
-      >
-        <StoreIcon size={15} />
-        كل الفروع
-      </button>
-      {branches.map((branch) => (
+      <div className="branchbar-scroll">
         <button
-          key={branch.id}
           type="button"
-          className={`chipbtn ${value === branch.id ? 'on' : ''}`}
-          onClick={() => onChange(branch.id)}
-          aria-pressed={value === branch.id}
+          className={`chipbtn ${value === 'all' ? 'on' : ''}`}
+          onClick={() => onChange('all')}
+          aria-pressed={value === 'all'}
         >
-          {branch.name}
-          <span className="cur">{currencySymbol(branch.currency)}</span>
+          <StoreIcon size={15} />
+          كل الفروع
         </button>
-      ))}
-      {onAddBranch ? (
-        <button type="button" className="chipbtn add" onClick={onAddBranch}>
-          <PlusIcon size={15} />
-          إضافة فرع
-        </button>
+        {branches.map((branch) => (
+          <button
+            key={branch.id}
+            type="button"
+            className={`chipbtn ${value === branch.id ? 'on' : ''}`}
+            onClick={() => onChange(branch.id)}
+            aria-pressed={value === branch.id}
+          >
+            {branch.name}
+            <span className="cur">{currencySymbol(branch.currency)}</span>
+          </button>
+        ))}
+      </div>
+      {onAddBranch || onRemoveBranch ? (
+        <div className="branchbar-actions">
+          {onAddBranch ? (
+            <button type="button" className="chipbtn add" onClick={onAddBranch}>
+              <PlusIcon size={15} />
+              إضافة فرع
+            </button>
+          ) : null}
+          {onRemoveBranch && branches.length ? (
+            <button
+              type="button"
+              className="chipbtn remove icon"
+              onClick={onRemoveBranch}
+              aria-label="إزالة الفرع من حسابي"
+              title="إزالة الفرع من حسابي"
+            >
+              <TrashIcon size={16} />
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   )

@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test:phone": "node --experimental-strip-types --test scripts/phone.test.mjs",
     "test:order-detail": "node --experimental-strip-types --test scripts/order-detail.test.mjs",
+    "test:branch-removal": "node --experimental-strip-types --test scripts/branch-removal.test.mjs",
     "timing:order-detail": "node --experimental-strip-types scripts/order-detail-timing.mjs"
   },
   "dependencies": {

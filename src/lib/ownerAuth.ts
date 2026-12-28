@@ -155,6 +155,37 @@ export async function linkBranchFromSession(
   return data ?? { ok: false, error: 'مقدرناش نضيف الفرع.' }
 }
 
+export interface RemoveBranchResult {
+  ok?: boolean
+  error?: string
+  branch_id?: string
+  branch_name?: string
+  branch_code?: string | null
+  last_seen_at?: string | null
+  /** آخر رفع أقل من ساعتين: الجهاز لسه شغال */
+  device_live?: boolean
+  /** عدد الفروع اللي فضلت على الحساب بعد الإزالة */
+  branches?: number
+}
+
+/** إزالة فرع من حساب المالك: بيختفي من الحساب، والبيانات بتفضل مكانها. */
+export async function removeBranchFromSession(
+  token: string,
+  branchId: string
+): Promise<RemoveBranchResult> {
+  try {
+    const { data, error } = await rpc<RemoveBranchResult>('dashboard_remove_branch', {
+      p_token: token,
+      p_branch_id: branchId
+    })
+    if (error) return { ok: false, error }
+    return data ?? { ok: false, error: 'مقدرناش نشيل الفرع.' }
+  } catch {
+    // النت قطع أو السيرفر مش رادّ: الرسالة الإنجليزي مالهاش لازمة على الشاشة
+    return { ok: false, error: 'مقدرناش نوصل للسيرفر. اتأكد من النت وجرّب تاني.' }
+  }
+}
+
 /** نفس الربط من جوه اللوحة (جلسة الموقع). */
 export async function linkRestaurantFromSession(token: string, code: string): Promise<LinkResult> {
   const { data, error } = await rpc<LinkResult>('dashboard_link_restaurant', {

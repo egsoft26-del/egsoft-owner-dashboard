@@ -131,6 +131,15 @@ export function PlusIcon({ size = 16 }: IconProps) {
   )
 }
 
+export function TrashIcon({ size = 16 }: IconProps) {
+  return (
+    <svg {...base(size)}>
+      <path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13" />
+      <path d="M10.5 11v5M13.5 11v5" />
+    </svg>
+  )
+}
+
 export function StoreIcon({ size = 18 }: IconProps) {
   return (
     <svg {...base(size)}>
