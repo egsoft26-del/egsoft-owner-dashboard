@@ -1,6 +1,9 @@
-// جلسة الموقع: توكن جاي من قاعدة البيانات، بيتحفظ على الجهاز وبيفتح اللوحة.
+// جلسة الموقع: توكن جاي من قاعدة البيانات، وبيعيش في تاب المتصفح بس.
 // نوعين: حساب مالك (اسم مستخدم) بيفتح كل فروعه، أو كود فرع بيفتح الفرع ده لوحده.
 // كلمة السر عمرها ما بتتحفظ هنا؛ التوكن بس.
+//
+// التخزين في sessionStorage مش localStorage: أول ما يتقفل التاب أو المتصفح،
+// التوكن بيروح لوحده، فاللوحة ما بترجعش مفتوحة في المرة الجاية.
 
 export type SessionKind = 'owner' | 'branch'
 
@@ -16,14 +19,23 @@ export interface SiteSession {
 
 const KEY = 'egsoft.site.session'
 
+// المتصفح ممكن يمنع التخزين (وضع خاص أو إعدادات)؛ في الحالة دي الجلسة بتفضل في الذاكرة بس.
+const store = (): Storage | null => {
+  try {
+    return window.sessionStorage
+  } catch {
+    return null
+  }
+}
+
 export function readSession(): SiteSession | null {
   try {
-    const raw = window.localStorage.getItem(KEY)
+    const raw = store()?.getItem(KEY) ?? null
     if (!raw) return null
     const parsed = JSON.parse(raw) as SiteSession
     if (!parsed?.token || !parsed?.expiresAt) return null
     if (new Date(parsed.expiresAt).getTime() <= Date.now()) {
-      window.localStorage.removeItem(KEY)
+      store()?.removeItem(KEY)
       return null
     }
     return parsed
@@ -34,7 +46,7 @@ export function readSession(): SiteSession | null {
 
 export function saveSession(session: SiteSession): void {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(session))
+    store()?.setItem(KEY, JSON.stringify(session))
   } catch {
     // مساحة ممتلئة: الجلسة هتفضل شغالة لحد ما الصفحة تتقفل
   }
@@ -42,7 +54,7 @@ export function saveSession(session: SiteSession): void {
 
 export function clearSession(): void {
   try {
-    window.localStorage.removeItem(KEY)
+    store()?.removeItem(KEY)
   } catch {
     // مفيش حاجة نقدر نعملها
   }
