@@ -55,6 +55,8 @@ export interface OrderResult {
   table_label?: string
   error?: string
   price_changed?: boolean
+  /** الشبكة نفسها وقفت، مش السيرفر رفض: العميل محتاج يعرف إن الطلب ما اتبعتش */
+  offline?: boolean
 }
 
 export interface OrderStatus {
@@ -83,26 +85,48 @@ export async function loadTable(token: string): Promise<TableInfo> {
   return (data ?? { ok: false }) as TableInfo
 }
 
+/**
+ * الخطأ ده من الشبكة نفسها مش رفض من السيرفر: رفض السيرفر بييجي بكود،
+ * وفشل الشبكة بييجي من غير كود ورسالته بتتكلم عن الاتصال.
+ */
+const networkError = (error: { message?: string; code?: string } | null): boolean => {
+  if (!error) return false
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true
+  if (error.code) return false
+  return /fetch|network|load failed|timed? ?out|abort|offline/i.test(error.message ?? '')
+}
+
+const offlineNow = () => typeof navigator !== 'undefined' && navigator.onLine === false
+
 export async function submitOrder(
   token: string,
   lines: CartLine[],
   note: string,
   expectedTotal: number
 ): Promise<OrderResult> {
-  if (!supabase) return { ok: false, error: 'الصفحة مش متاحة دلوقتي.' }
+  if (!supabase) return { ok: false, offline: true, error: 'الصفحة مش متاحة دلوقتي.' }
+  // من غير ما نجرّب أصلاً لو الجهاز نفسه قافل النت: أسرع للعميل، ومفيش طلب هيمشي
+  if (offlineNow()) return { ok: false, offline: true, error: 'النت واقف عندك.' }
   const items = lines.map((line) => ({
     item_id: line.item_id,
     variant_id: line.variant_id,
     qty: line.qty
   }))
-  const { data, error } = await supabase.rpc('submit_table_order', {
-    p_token: token,
-    p_items: items,
-    p_note: note.trim() ? note.trim() : null,
-    p_expected_total: expectedTotal
-  })
-  if (error) return { ok: false, error: 'الطلب مابعتش. جرّب تاني.' }
-  return (data ?? { ok: false }) as OrderResult
+  try {
+    const { data, error } = await supabase.rpc('submit_table_order', {
+      p_token: token,
+      p_items: items,
+      p_note: note.trim() ? note.trim() : null,
+      p_expected_total: expectedTotal
+    })
+    if (error) {
+      const offline = networkError(error)
+      return { ok: false, offline, error: offline ? 'النت واقف عندك.' : 'الطلب مابعتش.' }
+    }
+    return (data ?? { ok: false }) as OrderResult
+  } catch {
+    return { ok: false, offline: true, error: 'النت واقف عندك.' }
+  }
 }
 
 export async function orderStatus(orderId: string, clientKey: string): Promise<OrderStatus> {

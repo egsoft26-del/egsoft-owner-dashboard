@@ -14,6 +14,36 @@ import {
 
 const STORE_PREFIX = 'egsoft-table-order:'
 const MAX_QTY = 20
+/** لو السيرفر ما ردش في الوقت ده، بنقول للعميل يسأل كابتن الصالة بدل ما يفضل مستني */
+const SEND_WAIT_MS = 25_000
+/** لو الطلب اتبعت وعدّى الوقت ده من غير رد، بنقول للعميل إنه لسه ما وصلش للكاشير */
+const CASHIER_WAIT_MS = 45_000
+const DEFAULT_TTL_SECONDS = 300
+
+/**
+ * نص الفشل: العميل لازم يعرف حاجتين — إن الطلب ماوصلش، وإن اللي بيعمله هو
+ * إنه يرجع لكابتن الصالة. الحالتين مختلفين في الجملة بس.
+ */
+const SEND_PROBLEM = {
+  offline: {
+    badge: 'الطلب مابعتش',
+    title: 'الطلب ماوصلش للكاشير',
+    what: 'النت واقف عندك، فالطلب ما اتبعتش.',
+    help: 'ارجع لكابتن الصالة وقوله إن الطلب ماوصلش للكاشير، ولما النت يرجع جرّب تبعته تاني.'
+  },
+  failed: {
+    badge: 'الطلب مابعتش',
+    title: 'الطلب ماوصلش للكاشير',
+    what: 'حصلت مشكلة والطلب ما اتبعتش.',
+    help: 'ارجع لكابتن الصالة وقوله إن الطلب ماوصلش للكاشير، وبعدها جرّب تبعته تاني.'
+  },
+  unsure: {
+    badge: 'مش متأكدين',
+    title: 'مش عارفين الطلب وصل ولا لأ',
+    what: 'الطلب واخد وقت وماعرفناش نتأكد إنه وصل.',
+    help: 'كلّم كابتن الصالة يتأكد الأول، ولو الطلب ماوصلش ابعته تاني.'
+  }
+}
 
 /**
  * جمل الرفض الخمسة. النص ده هو اللي العميل بيشوفه، ومربوط بالكود اللي الكاشير
@@ -35,6 +65,25 @@ interface Sent {
   total: number
   expiresAt: string
   label: string
+  /** وقت ما الطلب اتبعت: عليه بنحسب امتى نقول إنه لسه ما وصلش */
+  sentAt?: string
+}
+
+interface SendProblem {
+  badge: string
+  title: string
+  what: string
+  help: string
+}
+
+/** وقت إرسال الطلب. الطلبات القديمة في المتصفح مفيهاش الوقت، فبنحسبه من وقت الانتهاء */
+const orderStartedAt = (record: Sent, ttlSeconds?: number): number => {
+  const saved = Date.parse(record.sentAt ?? '')
+  if (Number.isFinite(saved)) return saved
+  const expires = Date.parse(record.expiresAt ?? '')
+  if (!Number.isFinite(expires)) return 0
+  const ttl = Number(ttlSeconds && ttlSeconds > 0 ? ttlSeconds : DEFAULT_TTL_SECONDS)
+  return expires - ttl * 1000
 }
 
 const lineKey = (itemId: string, variantId: string | null) => `${itemId}|${variantId ?? ''}`
@@ -54,6 +103,7 @@ export function OrderPage() {
   const [note, setNote] = useState('')
   const [view, setView] = useState<'menu' | 'cart' | 'status'>('menu')
   const [sending, setSending] = useState(false)
+  const [sendProblem, setSendProblem] = useState<SendProblem | null>(null)
   const [sent, setSent] = useState<Sent | null>(null)
   const [status, setStatus] = useState<OrderStatus | null>(null)
   const [now, setNow] = useState(Date.now())
@@ -143,6 +193,16 @@ export function OrderPage() {
     })
   }, [sent, now, status?.status])
 
+  // أول ما الكاشير يقرر، بنرجّع العميل لشاشة الطلب عشان يشوف الرد، حتى لو كان بيراجع المنيو
+  const shownResult = useRef('')
+  useEffect(() => {
+    if (!sent || !status?.status || status.status === 'pending') return
+    const key = `${sent.id}:${status.status}`
+    if (shownResult.current === key) return
+    shownResult.current = key
+    setView('status')
+  }, [sent, status?.status])
+
   // لو الطلب خلص، بنمسح المحفوظ
   useEffect(() => {
     if (!token || !status?.status || status.status === 'pending') return
@@ -215,31 +275,9 @@ export function OrderPage() {
     )
   }
 
-  const send = async () => {
-    if (!cart.length || sending) return
-    setSending(true)
-    setError('')
-    setNotice('')
-    const result = await submitOrder(token, cart, note, total)
-    setSending(false)
-
-    if (!result.ok) {
-      if (result.price_changed) {
-        await resync()
-        setNotice(result.error ?? 'الأسعار اتغيّرت. راجع الطلب وجرّب تاني.')
-        return
-      }
-      setError(result.error ?? 'الطلب مابعتش. جرّب تاني.')
-      return
-    }
-
-    const record: Sent = {
-      id: String(result.order_id),
-      key: String(result.client_key),
-      total: Number(result.total ?? total),
-      expiresAt: String(result.expires_at ?? ''),
-      label: String(result.table_label ?? info?.table_label ?? '')
-    }
+  // الطلب اتبعت فعلاً: بنعرض شاشة المتابعة، وبنحفظه عشان لو الصفحة اتقفلت نكمّل عليه
+  const remember = (record: Sent) => {
+    setSendProblem(null)
     setSent(record)
     setStatus({ ok: true, status: 'pending' })
     setView('status')
@@ -248,6 +286,59 @@ export function OrderPage() {
     } catch {
       // المتصفح رافض يخزّن، مش مشكلة
     }
+  }
+
+  const send = async () => {
+    if (!cart.length || sending) return
+    setSending(true)
+    setSendProblem(null)
+    setNotice('')
+
+    // بنستنى رد السيرفر، بس مش للأبد: لو ما ردش في الوقت بنقول للعميل يسأل كابتن الصالة
+    const attempt = submitOrder(token, cart, note, total)
+    let timer = 0
+    const slow = new Promise<null>((resolve) => {
+      timer = window.setTimeout(() => resolve(null), SEND_WAIT_MS)
+    })
+    const result = await Promise.race([attempt, slow])
+    window.clearTimeout(timer)
+    setSending(false)
+
+    if (result === null) {
+      // مابنعيدش الإرسال لوحدنا: ممكن الطلب يتسجل مرتين. ولو وصل بعد كده بنكمّل عليه
+      setSendProblem(SEND_PROBLEM.unsure)
+      void attempt.then((late) => {
+        if (!late.ok) return
+        remember({
+          id: String(late.order_id),
+          key: String(late.client_key),
+          total: Number(late.total ?? total),
+          expiresAt: String(late.expires_at ?? ''),
+          label: String(late.table_label ?? info?.table_label ?? ''),
+          sentAt: new Date().toISOString()
+        })
+      })
+      return
+    }
+
+    if (!result.ok) {
+      if (result.price_changed) {
+        await resync()
+        setNotice(result.error ?? 'الأسعار اتغيّرت. راجع الطلب وجرّب تاني.')
+        return
+      }
+      setSendProblem(result.offline ? SEND_PROBLEM.offline : SEND_PROBLEM.failed)
+      return
+    }
+
+    remember({
+      id: String(result.order_id),
+      key: String(result.client_key),
+      total: Number(result.total ?? total),
+      expiresAt: String(result.expires_at ?? ''),
+      label: String(result.table_label ?? info?.table_label ?? ''),
+      sentAt: new Date().toISOString()
+    })
   }
 
   const startAgain = () => {
@@ -289,6 +380,9 @@ export function OrderPage() {
   const mm = Math.floor(remaining / 60000)
   const ss = Math.floor((remaining % 60000) / 1000)
   const state = status?.status ?? (sent ? 'pending' : null)
+  const startedAt = sent ? orderStartedAt(sent, info?.ttl_seconds) : 0
+  // عدّى وقت معقول من غير ما الكاشير يستلم: بنقول للعميل بصراحة، وبنكمّل متابعة
+  const notReached = Boolean(sent) && state === 'pending' && startedAt > 0 && now - startedAt >= CASHIER_WAIT_MS
 
   if (view === 'status' && sent) {
     return (
@@ -302,9 +396,24 @@ export function OrderPage() {
           <div className="ord-state">
             {state === 'pending' ? (
               <>
-                <div className="ord-badge wait">مستني التأكيد</div>
-                <h2 className="ord-title">طلبك وصل</h2>
-                <p className="ord-sub">الكاشير بيراجع الطلب، والشاشة دي هتتحدث لوحدها.</p>
+                <div className={`ord-badge ${notReached ? 'no' : 'wait'}`}>
+                  {notReached ? 'لسه ما وصلش' : 'مستني التأكيد'}
+                </div>
+                {notReached ? (
+                  <>
+                    <h2 className="ord-title">الطلب لسه ما وصلش للكاشير</h2>
+                    <p className="ord-sub">
+                      مفيش حد استلم طلبك لحد دلوقتي. ارجع لكابتن الصالة وقوله إن الطلب ماوصلش للكاشير،
+                      وهو هيتابع معاه.
+                    </p>
+                    <p className="ord-call-note">الشاشة دي لسه بتتابع الطلب، ولو وصل هتلاقي الرد هنا.</p>
+                  </>
+                ) : (
+                  <>
+                    <h2 className="ord-title">الطلب في الطريق للكاشير</h2>
+                    <p className="ord-sub">بنستنى الكاشير يستلم الطلب، والشاشة دي هتتحدث لوحدها.</p>
+                  </>
+                )}
                 <p className="ord-total">{money(sent.total, currency)}</p>
                 {remaining > 0 ? (
                   <p className="ord-sub">
@@ -313,6 +422,10 @@ export function OrderPage() {
                 ) : (
                   <p className="ord-sub">الوقت خلص، بنتأكد من الحالة…</p>
                 )}
+                <button type="button" className="primary-btn" onClick={() => setView('menu')}>
+                  اطلب حاجة كمان
+                </button>
+                <p className="ord-call-note">طلب تاني على نفس الترابيزة من غير ما تستنى رد الأول.</p>
               </>
             ) : null}
 
@@ -326,8 +439,9 @@ export function OrderPage() {
                 ) : null}
                 <p className="ord-total">{money(Number(status?.total ?? sent.total), currency)}</p>
                 <button type="button" className="primary-btn" onClick={startAgain}>
-                  طلب جديد
+                  اطلب حاجة كمان
                 </button>
+                <p className="ord-call-note">نفس الترابيزة، وطلب جديد لوحده.</p>
               </>
             ) : null}
 
@@ -419,7 +533,24 @@ export function OrderPage() {
               </label>
 
               {notice ? <div className="notice warn">{notice}</div> : null}
-              {error ? <div className="notice warn">{error}</div> : null}
+
+              {sendProblem ? (
+                <div className="ord-fail" role="alert">
+                  <div className="ord-badge no">{sendProblem.badge}</div>
+                  <h2 className="ord-title">{sendProblem.title}</h2>
+                  <p className="ord-sub">{sendProblem.what}</p>
+                  <p className="ord-fail-note">{sendProblem.help}</p>
+                </div>
+              ) : null}
+
+              {sent && state === 'pending' ? (
+                <div className="ord-live">
+                  <span>طلبك لسه مستني التأكيد</span>
+                  <button type="button" onClick={() => setView('status')}>
+                    شوف حالته
+                  </button>
+                </div>
+              ) : null}
 
               <div className="ord-sum">
                 <span>الإجمالي</span>
@@ -427,7 +558,7 @@ export function OrderPage() {
               </div>
 
               <button className="primary-btn" type="button" onClick={() => void send()} disabled={sending}>
-                {sending ? 'بنبعت الطلب…' : 'إرسال الطلب'}
+                {sending ? 'بنبعت الطلب…' : sendProblem ? 'جرّب تبعته تاني' : 'إرسال الطلب'}
               </button>
               <button type="button" className="linkbtn" onClick={() => setView('menu')}>
                 رجوع للمنيو
@@ -450,6 +581,15 @@ export function OrderPage() {
         </p>
         {info.note ? <p className="menu-note">{info.note}</p> : null}
       </header>
+
+      {sent && state === 'pending' ? (
+        <div className="ord-live ord-live-top">
+          <span>طلبك لسه مستني التأكيد</span>
+          <button type="button" onClick={() => setView('status')}>
+            شوف حالته
+          </button>
+        </div>
+      ) : null}
 
       <nav className="menu-tabs" aria-label="أقسام المنيو">
         {categories.map((category) => (
