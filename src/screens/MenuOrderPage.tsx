@@ -650,6 +650,10 @@ export function MenuOrderPage() {
                 </div>
               ) : null}
 
+              {/* الطلب ماوصلش (النت فاصل أو السيرفر مش راد): العميل بيلاقي رقم المطعم جاهز
+                  يتصل بيه، مش كلام بس. نفس اللي بيحصل لما المطعم ما يردش في 5 دقايق. */}
+              {sendProblem ? callCard('اتصل بالمطعم', 'قول اسمك ورقمك للمطعم، وهو يشوف طلبك ويأكده معاك.') : null}
+
               <div className="ord-sum">
                 <span>المجموع</span>
                 <b>{money(subtotal, currency)}</b>
