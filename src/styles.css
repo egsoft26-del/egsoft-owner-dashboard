@@ -4190,6 +4190,99 @@ input[type='time'] {
   padding: 14px 16px 48px;
 }
 
+/* ---- تابات اللوحة: كل قسم لوحده بدل صفحة طويلة ---- */
+.tabbar {
+  position: sticky;
+  top: 56px;
+  z-index: 26;
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tabbar::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  border: 1px solid var(--line-2);
+  background: #fff;
+  color: var(--text-2);
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.tab:hover {
+  border-color: var(--brand-2);
+  color: var(--brand);
+}
+
+.tab.on {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+  font-weight: 700;
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--brand-2);
+  outline-offset: 2px;
+}
+
+.tabbadge {
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #e5484d;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.tab.on .tabbadge {
+  background: #fff;
+  color: var(--brand);
+}
+
+.tabpanel {
+  display: block;
+  animation: none;
+}
+
+@media (max-width: 640px) {
+  .tabbar {
+    top: 50px;
+    padding: 7px 8px;
+    gap: 5px;
+  }
+
+  .tab {
+    padding: 6px 11px;
+    font-size: 12px;
+  }
+}
+
 .locbar {
   position: sticky;
   top: 56px;
