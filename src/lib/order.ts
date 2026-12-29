@@ -1,3 +1,4 @@
+import { hashTableToken } from './route'
 import { supabase } from './supabase'
 
 /** صنف في صفحة الطلب: فيه أرقام الصنف والحجم عشان السيرفر يتحقق منهم */
@@ -92,9 +93,8 @@ export interface OrderStatus {
   error?: string
 }
 
-export function tableTokenFromHash(): string {
-  const match = window.location.hash.match(/^#\/t\/([a-z0-9]+)/i)
-  return match ? match[1].toLowerCase() : ''
+export function tableTokenFromHash(hash: string = window.location.hash): string {
+  return hashTableToken(hash)
 }
 
 export async function loadTable(token: string): Promise<TableInfo> {

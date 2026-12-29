@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadMenu, menuRevision, money, priceLabel, slugFromHash, type PublicMenu } from '../lib/menu'
 import { CategoryChips, useCategoryFilter } from '../components/CategoryTabs'
+import { LAST_MENU_KEY } from '../lib/route'
 
 /**
  * منيو الزائر: صفحة عامة، من غير تسجيل دخول، وبتقرا من دالة واحدة بالمفتاح اللطيف.
@@ -39,6 +40,11 @@ export function PublicMenuScreen() {
       }
       revisionRef.current = result.revision ?? null
       setMenu(result)
+      try {
+        window.localStorage.setItem(LAST_MENU_KEY, result.slug ?? slug)
+      } catch {
+        // التخزين مقفول: الصفحة شغالة عادي
+      }
       // العنوان اللي في الرابط قديم: بنوديه لعنوان الفرع الحالي في شريط العنوان
       if (result.slug && result.slug !== slug) {
         window.history.replaceState(null, '', `#/menu/${result.slug}`)

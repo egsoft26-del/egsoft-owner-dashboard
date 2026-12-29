@@ -6,67 +6,63 @@ import { PublicMenuScreen } from './screens/PublicMenu'
 import { OrderPage } from './screens/OrderPage'
 import { MenuOrderPage } from './screens/MenuOrderPage'
 import { ComplaintPage } from './screens/ComplaintPage'
-import { slugFromHash } from './lib/menu'
-import { tableTokenFromHash } from './lib/order'
-import { menuOrderSlugFromHash } from './lib/menuOrder'
-import { complaintTokenFromHash } from './lib/complaints'
+import { CustomerHome } from './screens/CustomerHome'
+import { resolveRoute, type LocalStore, type PublicRoute } from './lib/route'
 import './styles.css'
 
 /**
  * الصفحات العامة بتتحدد من الرابط: المنيو، صفحة الطاولة، صفحة الشكوى، وصفحة
- * طلب المنيو (دليفري/تيك أواي). أي رابط تاني بيفتح لوحة المالك بعد الدخول.
- * الاسم بيتحسب من الـhash الحالي، والراوت بيتغيّر لما الـhash يتغيّر — عشان
- * زرار «اطلب» في المنيو يفتح صفحة الطلب من غير إعادة تحميل.
+ * طلب المنيو (دليفري/تيك أواي). لوحة المالك ليها عنوان واحد بس (#/owner)
+ * ومش مربوط من أي صفحة عامة.
+ *
+ * الجذر: لو الجهاز عليه طاولة أو طلب محفوظ، بيفتح صفحة الطاولة على طول؛
+ * غير كده بيفتح صفحة العميل. مفيش حالة واحدة الجذر بيفتح فيها اللوجين.
  */
-type PublicRoute =
-  | { kind: 'complaint' }
-  | { kind: 'table'; slug: string }
-  | { kind: 'menu-order'; slug: string }
-  | { kind: 'menu'; slug: string }
-  | { kind: 'dashboard' }
-
-/** عناوين الصفحة اللي بتفتح لوحة المالك: الجذر. أي عنوان تاني مش معروف. */
-const DASHBOARD_HASHES = new Set(['', '#', '#/', '#/home'])
-
-/**
- * بيرجّع الصفحة اللي العنوان بيفتحها، أو null لو العنوان مش معروف.
- * null مش «لوحة المالك»: الزائر اللي واقف على صفحة عامة (منيو أو طاولة) لو
- * العنوان اتغيّر لحاجة مش معروفة، بيفضل مكانه. أي رجوع للوحة هنا معناه إن
- * العميل يطلب منه حساب مالك ما عندوش.
- */
-function readRoute(): PublicRoute | null {
-  if (complaintTokenFromHash()) return { kind: 'complaint' }
-  const table = tableTokenFromHash()
-  if (table) return { kind: 'table', slug: table }
-  const order = menuOrderSlugFromHash()
-  if (order) return { kind: 'menu-order', slug: order }
-  const slug = slugFromHash()
-  if (slug) return { kind: 'menu', slug }
-  if (DASHBOARD_HASHES.has(window.location.hash)) return { kind: 'dashboard' }
-  return null
+const browserStore = (): LocalStore | null => {
+  try {
+    return window.localStorage
+  } catch {
+    return null
+  }
 }
 
-const sameRoute = (a: PublicRoute, b: PublicRoute) => a.kind === b.kind && ('slug' in a ? a.slug : '') === ('slug' in b ? b.slug : '')
+const sameRoute = (a: PublicRoute, b: PublicRoute) =>
+  a.kind === b.kind && ('slug' in a ? a.slug : '') === ('slug' in b ? b.slug : '')
+
+/** بيستبدل العنوان بالرابط اللي الراوت اتحسب منه، من غير خطوة زيادة في الرجوع. */
+function applyRedirect(redirect: string | undefined) {
+  if (!redirect || window.location.hash === redirect) return
+  window.history.replaceState(null, '', redirect)
+}
 
 function Root() {
-  const [route, setRoute] = useState<PublicRoute>(() => readRoute() ?? { kind: 'dashboard' })
+  const [route, setRoute] = useState<PublicRoute>(() => {
+    const resolved = resolveRoute(window.location.hash, browserStore())
+    applyRedirect(resolved.redirect)
+    return resolved.route
+  })
 
   useEffect(() => {
     const onHash = () => {
-      const next = readRoute()
-      // عنوان مش معروف: منسيبش الزائر يقع في لوحة المالك، الصفحة اللي هو فيها زي ما هي
-      if (!next) return
+      const resolved = resolveRoute(window.location.hash, browserStore())
+      applyRedirect(resolved.redirect)
       // نفس الصفحة = مفيش إعادة رسم، عشان تنقّل اللوحة بين شاشاتها ما يلمسش حالتها
-      setRoute((current) => (sameRoute(current, next) ? current : next))
+      setRoute((current) => (sameRoute(current, resolved.route) ? current : resolved.route))
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
+  // عنوان التاب: اللوحة اسمها لوحدها، وصفحات العميل باسم المحل
+  useEffect(() => {
+    document.title = route.kind === 'owner' ? 'EGSOFT | لوحة المالك' : 'EGSOFT'
+  }, [route.kind])
+
   if (route.kind === 'complaint') return <ComplaintPage />
   if (route.kind === 'table') return <OrderPage />
   if (route.kind === 'menu-order') return <MenuOrderPage />
   if (route.kind === 'menu') return <PublicMenuScreen />
+  if (route.kind === 'home') return <CustomerHome />
   return (
     <LoginGate>
       <Dashboard />

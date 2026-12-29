@@ -13,7 +13,8 @@
     "timing:order-detail": "node --experimental-strip-types scripts/order-detail-timing.mjs",
     "test:security": "node scripts/security-audit.mjs",
     "test:sync-truth": "node --experimental-strip-types --test scripts/sync-truth.test.mjs",
-    "test:push": "node --experimental-strip-types --test scripts/push-order.test.mjs"
+    "test:push": "node --experimental-strip-types --test scripts/push-order.test.mjs",
+    "test:route": "node --experimental-strip-types --test scripts/route.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.90.0",

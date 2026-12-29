@@ -15,6 +15,7 @@ import {
   type TableInfo
 } from '../lib/order'
 import { liveHealthy, onLiveSignal, sendLiveSignal } from '../lib/liveSignals'
+import { LAST_TABLE_KEY } from '../lib/route'
 
 const STORE_PREFIX = 'egsoft-table-order:'
 /** الطلب المحفوظ بيفضل معروض ٦ ساعات، بعدها يبقى طلب يوم تاني وبنمسحه */
@@ -159,6 +160,12 @@ export function OrderPage() {
         return
       }
       setInfo(result)
+      // بنفتكر الطاولة على الجهاز: أي فتح للجذر بعد كده بيروح عليها
+      try {
+        window.localStorage.setItem(LAST_TABLE_KEY, token)
+      } catch {
+        // التخزين مقفول: الصفحة شغالة عادي، بس الجذر مش هيعرف الطاولة
+      }
     })
 
     try {

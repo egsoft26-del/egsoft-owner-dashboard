@@ -4881,3 +4881,33 @@ select {
 .ord-push .ord-call-note {
   margin: 0;
 }
+
+/* صفحة العميل على الجذر: تلميح بسيط بدل أي حاجة تخص المالك */
+.home-card {
+  margin: 28px auto 0;
+  max-width: 420px;
+  padding: 22px 18px 26px;
+  background: #fff;
+  border: 1px solid #ece7dd;
+  border-radius: 18px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+
+.home-mark {
+  font-size: 30px;
+  line-height: 1;
+  color: #0f7a4f;
+}
+
+.home-card h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.home-card .menu-note {
+  margin: 0;
+}

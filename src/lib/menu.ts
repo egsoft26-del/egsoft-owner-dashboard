@@ -1,3 +1,4 @@
+import { hashMenuSlug } from './route'
 import { supabase } from './supabase'
 import { readSession } from './session'
 import { currencySymbol } from './format'
@@ -33,10 +34,8 @@ export interface PublicMenu {
   error?: string
 }
 
-export function slugFromHash(): string {
-  // العنوان بقى فيه شرطات (nesta-menu)، فبناخد الحروف والأرقام والشرطة
-  const match = window.location.hash.match(/^#\/menu\/([A-Za-z0-9-]+)/)
-  return match ? match[1].toLowerCase() : ''
+export function slugFromHash(hash: string = window.location.hash): string {
+  return hashMenuSlug(hash)
 }
 
 /**

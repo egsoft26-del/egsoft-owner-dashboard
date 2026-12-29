@@ -1,5 +1,5 @@
 {
-  "name": "EGSOFT | لوحة المالك",
+  "name": "EGSOFT",
   "short_name": "EGSOFT",
   "start_url": "./",
   "display": "standalone",
@@ -18,5 +18,6 @@
       "type": "image/png",
       "purpose": "any"
     }
-  ]
+  ],
+  "description": "EGSOFT"
 }

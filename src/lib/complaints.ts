@@ -1,3 +1,4 @@
+import { hashComplaintToken } from './route'
 import { supabase } from './supabase'
 
 /**
@@ -58,9 +59,8 @@ export interface ComplaintInput {
 }
 
 /** التوكن اللي في رابط الفاتورة: #/c/<token> */
-export function complaintTokenFromHash(): string {
-  const match = window.location.hash.match(/^#\/c\/([A-Za-z0-9]+)/)
-  return match ? match[1].toLowerCase() : ''
+export function complaintTokenFromHash(hash: string = window.location.hash): string {
+  return hashComplaintToken(hash)
 }
 
 /** اسم المكان اللي بيستقبل الزائر. بنسأل القاعدة عشان الصفحة ما تعرضش اسم غلط. */

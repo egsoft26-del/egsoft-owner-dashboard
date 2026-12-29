@@ -1,3 +1,4 @@
+import { hashMenuOrderSlug } from './route'
 import { supabase } from './supabase'
 import { resolveMenuSlug } from './menu'
 import type { CartLine, OrderCategory } from './order'
@@ -70,9 +71,8 @@ export interface MenuOrderStatus {
 }
 
 /** رابط الطلب: #/menu/<slug>/order — نفس السلاج اللي على كود QR */
-export function menuOrderSlugFromHash(): string {
-  const match = window.location.hash.match(/^#\/menu\/([A-Za-z0-9-]+)\/order/i)
-  return match ? match[1].toLowerCase() : ''
+export function menuOrderSlugFromHash(hash: string = window.location.hash): string {
+  return hashMenuOrderSlug(hash)
 }
 
 export function isMenuOrderHash(): boolean {
