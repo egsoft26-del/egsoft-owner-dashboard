@@ -382,6 +382,34 @@ export default function Dashboard() {
   )
   const current = sections.find((section) => section.id === activeSection) ?? sections[0]
 
+  /**
+   * التاريخ الميلادي الحقيقي: بيتحدّث لوحده كل نص دقيقة، فأول ما الساعة تعدّي
+   * نص الليل كارت الحضور بيقلب على اليوم الجديد من غير ما الصفحة تتعمل لها reload.
+   */
+  const [calendarToday, setCalendarToday] = useState<string>(() => localDayKey())
+  useEffect(() => {
+    const tick = () => {
+      const next = localDayKey()
+      setCalendarToday((current) => (current === next ? current : next))
+    }
+    const timer = window.setInterval(tick, 30_000)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [])
+
+  // أول ما التاريخ الحقيقي يقلب بعد نص الليل، بنعيد القراءة عشان الحضور يجيب صفوف اليوم الجديد
+  const rolledOnce = useRef(false)
+  useEffect(() => {
+    if (!rolledOnce.current) {
+      rolledOnce.current = true
+      return
+    }
+    reloadData()
+  }, [calendarToday, reloadData])
+
   // التنقل بين التابات: القسم المفتوح بيتغيّر، والصفحة بترجع لفوق.
   const goTo = useCallback((id: string) => {
     setActiveSection(id)
@@ -396,6 +424,7 @@ export default function Dashboard() {
 
   const screenProps: ScreenProps = {
     date,
+    calendarToday,
     isToday,
     allBranches: branchId === 'all',
     branchLabel,

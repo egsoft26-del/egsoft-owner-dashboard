@@ -10,6 +10,8 @@ export interface CurrencyOption {
 
 export interface ScreenProps {
   date: string
+  /** التاريخ الميلادي الحقيقي دلوقتي — بيتغيّر لوحده بعد نص الليل */
+  calendarToday: string
   isToday: boolean
   allBranches: boolean
   branchLabel: string
