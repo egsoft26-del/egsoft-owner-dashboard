@@ -100,6 +100,8 @@ export default function Dashboard() {
   const [isAdmin, setIsAdmin] = useState(false)
   // عدد الشكاوى اللي لسه ما اتقريتش: بيظهر على أيقونة الرسايل في الهيدر
   const [complaintUnread, setComplaintUnread] = useState(0)
+  // إجمالي الشكاوى: السطر في الإعدادات بيفرق بين «جديدة» و«إجمالي»
+  const [complaintTotal, setComplaintTotal] = useState(0)
   // القسم اللي هو واقف عليه، عشان يبان في الشريط الثابت
   const [activeSection, setActiveSection] = useState<string>('summary')
   // نتيجة آخر تحديث لكل فرع: هل وصل رفع بعده ولا لأ
@@ -119,8 +121,11 @@ export default function Dashboard() {
     if (dataSource.meta.isDemo) return
     let alive = true
     const load = async () => {
-      const result = await loadOwnerComplaints(1)
-      if (alive && result.ok) setComplaintUnread(result.unread)
+      const result = await loadOwnerComplaints(100)
+      if (alive && result.ok) {
+        setComplaintUnread(result.unread)
+        setComplaintTotal(result.rows.length)
+      }
     }
     void load()
     const timer = window.setInterval(() => void load(), 60_000)
@@ -609,6 +614,7 @@ export default function Dashboard() {
               onNavigate={(next) => goTo(SECTION_OF[next] ?? 'more')}
               alertCount={alertCount}
               complaintCount={complaintUnread}
+              complaintTotal={complaintTotal}
               sourceLabel={dataSource.meta.label}
               sourceNote={dataSource.meta.note}
               branches={branches}
