@@ -71,7 +71,7 @@ export interface MenuOrderStatus {
 
 /** رابط الطلب: #/menu/<slug>/order — نفس السلاج اللي على كود QR */
 export function menuOrderSlugFromHash(): string {
-  const match = window.location.hash.match(/^#\/menu\/([A-Za-z0-9]+)\/order/i)
+  const match = window.location.hash.match(/^#\/menu\/([A-Za-z0-9-]+)\/order/i)
   return match ? match[1].toLowerCase() : ''
 }
 

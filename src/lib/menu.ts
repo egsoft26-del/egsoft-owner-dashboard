@@ -34,7 +34,8 @@ export interface PublicMenu {
 }
 
 export function slugFromHash(): string {
-  const match = window.location.hash.match(/^#\/menu\/([A-Za-z0-9]+)/)
+  // العنوان بقى فيه شرطات (nesta-menu)، فبناخد الحروف والأرقام والشرطة
+  const match = window.location.hash.match(/^#\/menu\/([A-Za-z0-9-]+)/)
   return match ? match[1].toLowerCase() : ''
 }
 
