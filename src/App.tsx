@@ -5,9 +5,9 @@ import { supabase } from './lib/supabase'
 import { clearSession, readSession } from './lib/session'
 import type { Branch, BranchDay, CurrencyCode } from './data/types'
 import { useDashboardData } from './hooks/useDashboardData'
-import { dayLabel, localDayKey, shortDayLabel, timeLabel } from './lib/format'
+import { dayLabel, durationLabel, localDayKey, shortDayLabel, timeLabel } from './lib/format'
 import { buildAlerts } from './lib/alerts'
-import { healthFor, refreshVerdict, type RefreshCheck } from './lib/health'
+import { branchHealth, healthFor, refreshVerdict, type RefreshCheck } from './lib/health'
 import { BranchBar, CurrencySwitch, DayNav, SyncBanner, SyncTruth, DaySheet, type Route } from './components/ui'
 import { AlertIcon, LogoutIcon, MailIcon } from './components/icons'
 import { Section } from './components/Section'
@@ -55,11 +55,12 @@ const SECTIONS: PageSection[] = [
 
 /** روابط «المزيد» القديمة بقت قفزات لنفس القسم في الصفحة. */
 /**
- * وقت الانتظار بعد طلب الرفع. تطبيق الفرع بيسأل عن الطلبات كل دقيقة، فـ٨٤ ثانية
- * كفاية إنه يستلم الطلب ويرفع. لو مافيش رفع جديد في الوقت ده، الجهاز مش متصل.
+ * متابعة الرفع في الخلفية. زرار «تحديث» بيرجع على طول، والأرقام بتتحدث لوحدها
+ * أول ما الفرع يرفع: بنسأل على `last_seen_at` كل دقيقة، وهو نداء خفيف.
+ * (مافيش Realtime هنا: الزائر بيقرا بدوال جلسة، ودور anon مالوش صلاحية قراءة
+ * على branches، فالتغييرات مش هتوصله.)
  */
-const REFRESH_WAIT_MS = 12_000
-const REFRESH_ATTEMPTS = 7
+const WATCH_INTERVAL_MS = 60_000
 
 const SECTION_OF: Record<Route, string> = {
   home: 'summary',
@@ -146,6 +147,7 @@ export default function Dashboard() {
     void loadBranches()
   }, [loadBranches])
 
+
   // بعد إزالة فرع: القايمة بتتقرا تاني، والاختيار بيرجع «كل الفروع»، والمالك
   // بيشوف سطر بيقول اللي حصل بدل ما الشاشة تتغيّر من غير كلام.
   const onBranchRemoved = useCallback(
@@ -170,15 +172,85 @@ export default function Dashboard() {
     [branches, selectedIds]
   )
 
+  // آخر قايمة فروع شافها الشاشة: المتابعة بتقارن بيها عشان تعرف إن وصل رفع جديد
+  const branchesRef = useRef<Branch[]>([])
+  useEffect(() => {
+    branchesRef.current = branches
+  }, [branches])
+
+  /**
+   * متابعة الرفع في الخلفية: كل دقيقة بنسأل على `last_seen_at` بس. لو اتغيّر،
+   * معناها إن الفرع رفع فعلًا، فبنعيد قراءة الأرقام. مفيش سبينر ومفيش انتظار:
+   * الشاشة بتفضل زي ما هي، والأرقام هي اللي بتتحدث.
+   */
+  const reloadData = data.reload
+  useEffect(() => {
+    if (dataSource.meta.isDemo) return
+    let stopped = false
+    const stamp = (list: Branch[]) => list.map((branch) => `${branch.id}:${branch.lastSeenAt ?? ''}`).join('|')
+    let last = stamp(branchesRef.current)
+
+    const tick = async () => {
+      if (stopped || document.visibilityState !== 'visible') return
+      let list: Branch[]
+      try {
+        list = await dataSource.loadBranches()
+      } catch {
+        return
+      }
+      if (stopped) return
+      const next = stamp(list)
+      if (next === last) return
+      last = next
+      const verdicts = refreshVerdict(branchesRef.current, list, Date.now())
+      const arrived = verdicts.filter((verdict) => verdict.arrived)
+      setBranches(list)
+      if (!arrived.length) return
+      setSyncChecks((current) => {
+        const updated = { ...current }
+        for (const verdict of arrived) {
+          updated[verdict.branchId] = { branchId: verdict.branchId, requestedAt: Date.now(), arrived: true }
+        }
+        return updated
+      })
+      reloadData()
+      setSyncNote({
+        tone: 'ok',
+        text: `وصل رفع جديد من ${arrived
+          .map((verdict) => `«${verdict.name}»${verdict.lastSeenAt ? ` الساعة ${timeLabel(verdict.lastSeenAt)}` : ''}`)
+          .join('، ')}، والأرقام اتحدثت.`
+      })
+    }
+
+    const timer = window.setInterval(() => void tick(), WATCH_INTERVAL_MS)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void tick()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      stopped = true
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [reloadData, setBranches])
+
   const handleRefresh = useCallback(async () => {
     if (syncBusy) return
     setSyncBusy(true)
     setSyncNote(null)
     try {
-      const before = branches
-      const result = await dataSource.requestSync(selectedIds)
-      if (!result.supported) {
-        data.reload()
+      // طلب الرفع بيتبعت في الخلفية: مابنستناش الفرع، بنقرا اللي على السيرفر دلوقتي وبنقول
+      // آخر رفع امتى والجهاز متصل ولا لأ. أول ما يوصل رفع جديد، الأرقام بتتحدث لوحدها.
+      const syncPromise = dataSource.requestSync(selectedIds).catch(() => null)
+      const before = branchesRef.current
+      const fresh = await dataSource.loadBranches()
+      setBranches(fresh)
+      // لو الفرع رفع من آخر مرة الشاشة قريت فيها، الأرقام بتتحدث على طول
+      const moved = refreshVerdict(before, fresh, Date.now()).some((verdict) => verdict.arrived)
+      if (moved) data.reload()
+      const result = await syncPromise
+
+      if (result && !result.supported) {
         setSyncNote({
           tone: 'info',
           text: dataSource.meta.isDemo
@@ -187,81 +259,30 @@ export default function Dashboard() {
         })
         return
       }
-      if (!result.requested) {
-        // مفيش طلب اتبعت، فمفيش حاجة نقول إنها اتحدثت
-        await loadBranches()
-        setSyncNote({
-          tone: 'warn',
-          text: 'الطلب مابعتش للفرع، فمفيش تحديث. جرّب تاني بعد شوية.'
-        })
-        return
-      }
 
-      const requestedAt = Date.now()
+      const selected = fresh.filter((branch) => selectedIds.includes(branch.id))
+      const parts = selected.map((branch) => {
+        const health = branchHealth(branch)
+        if (health.state === 'never') return `«${branch.name}» الجهاز مش متصل · لسه ما رفعش ولا مرة`
+        const state = health.state === 'live' ? 'الجهاز متصل' : 'الجهاز مش متصل'
+        return `«${branch.name}» ${state} · آخر رفع ${timeLabel(health.lastSeenAt ?? '')} · بقاله ${durationLabel(
+          health.minutes ?? 0
+        )}`
+      })
+      const requested = result?.requested ?? 0
       setSyncNote({
-        tone: 'info',
-        text: `بعتنا طلب رفع لـ ${result.requested} فرع، ومستنيين الفرع يرفع…`
+        tone: requested ? 'info' : 'warn',
+        text: requested
+          ? `${parts.join('، ')}. بعتنا طلب رفع، وأول ما الفرع يرفع الأرقام هتتحدث لوحدها.`
+          : `${parts.join('، ')}. الطلب مابعتش للفرع (فيه طلب مفتوح بالفعل)، واللي على الشاشة آخر حاجة وصلت.`
       })
-
-      // بنستنى الرفع نفسه: التطبيق بيسأل عن الطلبات كل دقيقة، فالفرصة دي كفاية.
-      // لو مافيش رفع جديد خلال الوقت ده، الجهاز مش متصل — ومش هنقول إن فيه تحديث.
-      let fresh = before
-      for (let attempt = 0; attempt < REFRESH_ATTEMPTS; attempt += 1) {
-        await new Promise((resolve) => setTimeout(resolve, REFRESH_WAIT_MS))
-        fresh = await dataSource.loadBranches()
-        const allArrived = before.every((branch) => {
-          const now = fresh.find((item) => item.id === branch.id)
-          return Boolean(now && (now.lastSeenAt ?? '') !== (branch.lastSeenAt ?? ''))
-        })
-        if (allArrived) break
-      }
-
-      const verdicts = refreshVerdict(before, fresh, requestedAt)
-      setSyncChecks((current) => {
-        const next = { ...current }
-        for (const verdict of verdicts) {
-          next[verdict.branchId] = {
-            branchId: verdict.branchId,
-            requestedAt,
-            arrived: verdict.arrived
-          }
-        }
-        return next
-      })
-      await loadBranches()
-      data.reload()
-
-      const arrived = verdicts.filter((verdict) => verdict.arrived)
-      const missing = verdicts.filter((verdict) => !verdict.arrived)
-      const line = (verdict: (typeof verdicts)[number]) =>
-        verdict.lastSeenAt
-          ? `«${verdict.name}» آخر رفع ${timeLabel(verdict.lastSeenAt)}`
-          : `«${verdict.name}» لسه ما رفعش ولا مرة`
-
-      if (!missing.length) {
-        setSyncNote({
-          tone: 'ok',
-          text: `تم التحديث: وصل رفع جديد من ${arrived.map(line).join('، ')}.`
-        })
-      } else if (!arrived.length) {
-        setSyncNote({
-          tone: 'warn',
-          text: `الجهاز مش متصل: ${missing.map(line).join('، ')}. اللي على الشاشة آخر حاجة وصلت، مش أرقام محدثة.`
-        })
-      } else {
-        setSyncNote({
-          tone: 'warn',
-          text: `وصل رفع جديد من ${arrived.map(line).join('، ')}. لكن الجهاز مش متصل عند ${missing
-            .map(line)
-            .join('، ')}، واللي عليها هو آخر حاجة وصلت.`
-        })
-      }
     } catch (reason) {
       setSyncNote({ tone: 'warn', text: `تعذر طلب الرفع: ${(reason as Error).message}` })
     } finally {
       setSyncBusy(false)
     }
-  }, [syncBusy, branches, selectedIds, data, loadBranches])
+  }, [syncBusy, selectedIds, loadBranches, setBranches])
+
 
   // يوم التشغيل الحالي للفرع: أحدث يوم فيه مبيعات فعلية. يوم التشغيل في تطبيق الفرع
   // بيتسلسل من أول تنصيب ومش بالضرورة تاريخ النهارده، فمبناخدش تاريخ التقويم.
