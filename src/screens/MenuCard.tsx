@@ -6,10 +6,17 @@ import { PrintSheet } from '../components/PrintSheet'
 import {
   checkMenuSlug,
   listBranchMenus,
+  listPublicLinks,
+  menuDeliveryUrl,
   regenerateMenuSlug,
   saveMenuSlug,
-  type BranchMenuRow
+  type BranchMenuRow,
+  type PublicLinkRow,
+  type PublicLinkTable
 } from '../lib/menu'
+
+/** صف الفرع في الكارت: بيانات المنيو + الرابطين + أكواد الطاولات */
+type Row = BranchMenuRow & { delivery_url: string; tables: PublicLinkTable[] }
 
 const when = (iso: string | null) =>
   iso
@@ -22,26 +29,38 @@ const when = (iso: string | null) =>
     : '—'
 
 /**
- * منيو الفرع على النت: كل فرع ليه رابط قصير وكود QR.
- * المالك بيقدر ينسخ الرابط، يطبعه على ورقة للطربيزة، أو يغيّر الرابط لو اتسرب.
+ * روابط الفرع على النت، كل واحد لوحده وبكوده:
+ *   • رابط المنيو: الصفحة اللي بتعرض الأصناف.
+ *   • رابط الدليفري/التيك أواي: رابط دايم بيتنشر على السوشيال.
+ *   • أكواد الطاولات: كل طاولة بكودها اللي بيتطبع ويلزق على الطربيزة.
  */
 export function MenuCard() {
-  const [rows, setRows] = useState<BranchMenuRow[]>([])
+  const [rows, setRows] = useState<Row[]>([])
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [printing, setPrinting] = useState<BranchMenuRow | null>(null)
+  const [printing, setPrinting] = useState<{ title: string; value: string; line: string } | null>(null)
   // تعديل عنوان المنيو: المالك بيكتبه بنفسه، وبنقول له فاضي ولا محجوز قبل الحفظ
   const [editing, setEditing] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [slugNote, setSlugNote] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null)
 
   const reload = async () => {
-    const result = await listBranchMenus()
-    setRows(result.rows)
-    setError(result.error ?? '')
+    const [menus, links] = await Promise.all([listBranchMenus(), listPublicLinks()])
+    const byId = new Map<string, PublicLinkRow>((links.rows ?? []).map((row) => [row.id, row]))
+    setRows(
+      menus.rows.map((row) => {
+        const link = byId.get(row.id)
+        return {
+          ...row,
+          delivery_url: link?.delivery_url ?? menuDeliveryUrl(row.menu_url),
+          tables: link?.tables ?? []
+        }
+      })
+    )
+    setError(menus.error ?? links.error ?? '')
     setLoaded(true)
   }
 
@@ -59,11 +78,11 @@ export function MenuCard() {
     return () => window.clearTimeout(timer)
   }, [printing])
 
-  const copy = async (row: BranchMenuRow) => {
+  const copy = async (value: string, key: string) => {
     try {
-      await navigator.clipboard.writeText(row.menu_url)
-      setCopied(row.id)
-      window.setTimeout(() => setCopied((current) => (current === row.id ? null : current)), 2500)
+      await navigator.clipboard.writeText(value)
+      setCopied(key)
+      window.setTimeout(() => setCopied((current) => (current === key ? null : current)), 2500)
     } catch {
       setError('النسخ مش متاح في المتصفح ده. اختار الرابط وانسخه بإيدك.')
     }
@@ -156,7 +175,7 @@ export function MenuCard() {
                         {row.menu_url}
                       </div>
                       <div className="rowline">
-                        <button type="button" className="secondarybtn" onClick={() => void copy(row)}>
+                        <button type="button" className="secondarybtn" onClick={() => void copy(row.menu_url, row.id)}>
                           {copied === row.id ? 'اتنسخ' : 'نسخ الرابط'}
                         </button>
                         <a className="secondarybtn" href={row.menu_url} target="_blank" rel="noreferrer">
@@ -166,10 +185,77 @@ export function MenuCard() {
                     </div>
                   </div>
 
+                  {/* رابط الدليفري: دايم، بيتنشر على السوشيال، مالوش علاقة بأي طاولة */}
+                  <div className="qrrow linkrow">
+                    <div className="qrimg">
+                      <QRCodeSVG value={row.delivery_url} size={96} level="M" marginSize={2} />
+                    </div>
+                    <div className="qrside">
+                      <span className="qrlabel">رابط الدليفري والتيك أواي</span>
+                      <div className="menulink" dir="ltr">
+                        {row.delivery_url}
+                      </div>
+                      <p className="muted small qrnote">
+                        الرابط ده دايم: انشره على انستجرام وفيسبوك وتيك توك، أو حطه على أيقونة على الموبايل. بيفتح
+                        الطلب على طول، ومفيهوش أي حاجة عن الطاولات.
+                      </p>
+                      <div className="rowline">
+                        <button
+                          type="button"
+                          className="secondarybtn"
+                          onClick={() => void copy(row.delivery_url, row.id + ':delivery')}
+                        >
+                          {copied === row.id + ':delivery' ? 'اتنسخ' : 'نسخ الرابط'}
+                        </button>
+                        <a className="secondarybtn" href={row.delivery_url} target="_blank" rel="noreferrer">
+                          فتح صفحة الطلب
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* أكواد الطاولات: كل طاولة بكودها، للطباعة واللزق على الترابيزة */}
+                  <div className="tableqrs">
+                    <span className="qrlabel">أكواد الطاولات</span>
+                    {row.tables.length ? (
+                      <div className="tableqrgrid">
+                        {row.tables.map((table) => (
+                          <div className="tableqr" key={table.id}>
+                            <div className="qrimg">
+                              <QRCodeSVG value={table.table_url} size={72} level="M" marginSize={2} />
+                            </div>
+                            <b>طاولة {table.label}</b>
+                            <div className="rowline">
+                              <button
+                                type="button"
+                                className="linkbtn"
+                                onClick={() => void copy(table.table_url, table.id)}
+                              >
+                                {copied === table.id ? 'اتنسخ' : 'نسخ'}
+                              </button>
+                              <button
+                                type="button"
+                                className="linkbtn"
+                                onClick={() =>
+                                  setPrinting({
+                                    title: `${row.name} · طاولة ${table.label}`,
+                                    value: table.table_url,
+                                    line: 'امسح الكود واطلب من الطاولة'
+                                  })
+                                }
+                              >
+                                طباعة
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="muted small">لسه مفيش طاولات على الفرع ده. أرقام الطاولات بتيجي من تطبيق الفرع.</p>
+                    )}
+                  </div>
+
                   <div className="cl-foot">
-                    <button type="button" className="secondarybtn" onClick={() => setPrinting(row)}>
-                      طباعة ورقة QR للطربيزة
-                    </button>
                     <button
                       type="button"
                       className="secondarybtn"
@@ -250,7 +336,7 @@ export function MenuCard() {
 
       {printing
         ? createPortal(
-            <PrintSheet title={printing.name} value={printing.menu_url} line="امسح الكود تشوف المنيو" />,
+            <PrintSheet title={printing.title} value={printing.value} line={printing.line} />,
             document.body
           )
         : null}

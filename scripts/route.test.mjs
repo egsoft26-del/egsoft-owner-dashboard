@@ -1,14 +1,15 @@
-// الراوت من العنوان: العميل مايشوفش لوحة المالك أبداً، والجذر بيفتح آخر طاولة.
+// الراوت من العنوان: العميل مايشوفش لوحة المالك أبداً، والجذر ما بيخمّنش طاولة.
 // التشغيل: npm run test:route
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   LAST_MENU_KEY,
-  LAST_TABLE_KEY,
   OWNER_HASH,
-  ORDER_STORE_PREFIX,
-  lastTableToken,
+  deliveryHash,
+  hashMenuOrderSlug,
+  hashTableToken,
+  lastMenuSlug,
   resolveRoute
 } from '../src/lib/route.ts'
 
@@ -22,47 +23,39 @@ function store(entries = {}) {
   }
 }
 
-const kind = (hash, s = null) => resolveRoute(hash, s).route.kind
+const kind = (hash) => resolveRoute(hash).kind
 
-test('الجذر من غير أي حاجة محفوظة بيفتح صفحة العميل، مش اللوجين', () => {
+test('الجذر بيفتح صفحة الاختيار، مش اللوجين ومش طاولة', () => {
   for (const hash of ['', '#', '#/', '#/home']) {
-    assert.equal(kind(hash, store()), 'home', `العنوان ${JSON.stringify(hash)}`)
-    assert.equal(kind(hash, null), 'home')
+    assert.equal(kind(hash), 'home', `العنوان ${JSON.stringify(hash)}`)
   }
 })
 
-test('الجذر ومعاه طاولة محفوظة بيفتح صفحة الطاولة ويصلّح العنوان', () => {
-  const s = store({ [LAST_TABLE_KEY]: '9mmfq96hvq' })
-  for (const hash of ['', '#', '#/', '#/home']) {
-    const { route, redirect } = resolveRoute(hash, s)
-    assert.deepEqual(route, { kind: 'table', slug: '9mmfq96hvq' })
-    assert.equal(redirect, '#/t/9mmfq96hvq')
-  }
-})
-
-test('طلب محفوظ على الجهاز بيفتح طاولته، وأحدث طلب هو اللي بيكسب', () => {
-  const s = store({
-    [ORDER_STORE_PREFIX + 'oldtable1']: JSON.stringify({ id: 'o1', savedAt: 1000 }),
-    [ORDER_STORE_PREFIX + 'newtable2']: JSON.stringify({ id: 'o2', savedAt: 5000 }),
-    [ORDER_STORE_PREFIX + 'midtable3']: JSON.stringify({ id: 'o3', savedAt: 3000 })
+test('الجذر ما بيروحش لطاولة حتى لو الجهاز طلب من طاولة قبل كده', () => {
+  // الطلب المحفوظ والمنيو المحفوظ مالهمش أي تأثير على الجذر
+  const saved = store({
+    'egsoft-table-order:9mmfq96hvq': JSON.stringify({ id: 'o1', savedAt: Date.now() }),
+    [LAST_MENU_KEY]: 'nesta-menu'
   })
-  assert.equal(lastTableToken(s), 'newtable2')
-  assert.deepEqual(resolveRoute('#/', s).route, { kind: 'table', slug: 'newtable2' })
+  assert.equal(lastMenuSlug(saved), 'nesta-menu')
+  assert.deepEqual(resolveRoute(''), { kind: 'home' })
+  assert.deepEqual(resolveRoute('#/'), { kind: 'home' })
 })
 
-test('من غير طاولة: الجذر بيفتح آخر منيو اتفتح على الجهاز', () => {
-  const s = store({ [LAST_MENU_KEY]: 'nesta-menu' })
-  const { route, redirect } = resolveRoute('#/', s)
-  assert.deepEqual(route, { kind: 'menu', slug: 'nesta-menu' })
-  assert.equal(redirect, '#/menu/nesta-menu')
+test('رابط الطاولة بيفتح الطاولة، ورابط الدليفري بيفتح الطلب', () => {
+  assert.deepEqual(resolveRoute('#/t/qy3wh8pjg4'), { kind: 'table', slug: 'qy3wh8pjg4' })
+  assert.deepEqual(resolveRoute('#/menu/nesta-menu/order'), { kind: 'menu-order', slug: 'nesta-menu' })
+  assert.deepEqual(resolveRoute('#/menu/nesta-menu'), { kind: 'menu', slug: 'nesta-menu' })
+  assert.deepEqual(resolveRoute('#/c/abc123'), { kind: 'complaint' })
 })
 
-test('الروابط اللي على الأكود المطبوع والمنيو بتفضل زي ما هي', () => {
-  assert.equal(kind('#/t/qy3wh8pjg4'), 'table')
-  assert.equal(kind('#/menu/nesta-menu'), 'menu')
-  assert.equal(kind('#/menu/nesta-menu/order'), 'menu-order')
-  assert.equal(kind('#/c/abc123'), 'complaint')
-  assert.equal(kind('#/menu/vrmk3yyc'), 'menu')
+test('رابط الدليفري مالوش أي علاقة بالطاولات', () => {
+  assert.equal(deliveryHash('nesta-menu'), '#/menu/nesta-menu/order')
+  assert.equal(deliveryHash(''), '')
+  const route = resolveRoute(deliveryHash('nesta-menu'))
+  assert.equal(route.kind, 'menu-order')
+  assert.equal(hashTableToken(deliveryHash('nesta-menu')), '')
+  assert.equal(hashMenuOrderSlug(deliveryHash('nesta-menu')), 'nesta-menu')
 })
 
 test('لوحة المالك على عنوانها بس، وده العنوان الوحيد اللي بيفتحها', () => {
@@ -84,22 +77,18 @@ test('لوحة المالك على عنوانها بس، وده العنوان �
     '#/anything'
   ]
   for (const hash of publicHashes) {
-    assert.notEqual(kind(hash, store({ [LAST_TABLE_KEY]: 'qy3wh8pjg4' })), 'owner', `العنوان ${hash}`)
+    assert.notEqual(kind(hash), 'owner', `العنوان ${hash}`)
   }
 })
 
-test('عنوان مش معروف بيروح لصفحة العميل مش للوجين', () => {
+test('عنوان مش معروف بيروح لصفحة الاختيار مش للوجين', () => {
   assert.equal(kind('#/login'), 'home')
   assert.equal(kind('#/dashboard'), 'home')
   assert.equal(kind('#/ownerx'), 'home')
 })
 
 test('تخزين بايظ مايكسرش الصفحة', () => {
-  const s = store({
-    [ORDER_STORE_PREFIX + 'table1']: '{مش جيسون',
-    [LAST_TABLE_KEY]: 'طاولة غلط'
-  })
-  assert.equal(lastTableToken(s), 'table1')
-  const broken = { length: 1, key: () => ORDER_STORE_PREFIX + 'table1', getItem: () => '{' }
-  assert.equal(lastTableToken(broken), 'table1')
+  const broken = { length: 1, key: () => LAST_MENU_KEY, getItem: () => 'اسم غلط!' }
+  assert.equal(lastMenuSlug(broken), '')
+  assert.equal(lastMenuSlug(null), '')
 })

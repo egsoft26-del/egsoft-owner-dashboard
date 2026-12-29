@@ -85,3 +85,25 @@ test('public_complaint_shop ما بيديش أي بيانات غير اسم ال
   const r = await asRole(db, 'anon', () => rpc(db, `select public.public_complaint_shop('ctokB1') j`))
   eq(Object.keys(r).sort(), ['branch_name', 'ok', 'shop_name'], 'الدالة بترجّع حقول زيادة')
 })
+
+test('public_home بيرجّع رابط الدليفري بس، من غير أي حاجة عن الطاولات', async (db) => {
+  // الإعدادات فاضية، والفرع المنشور واحد بس: هو اللي بيستقبل الدليفري
+  const r = await asRole(db, 'anon', () => rpc(db, `select public.public_home() j`))
+  eq(r.ok, true, 'الفرع المنشور الوحيد ما اتعرّفش')
+  eq(Object.keys(r).sort(), ['branch_name', 'delivery_url', 'menu_slug', 'menu_url', 'ok', 'shop_name'], 'الدالة بترجّع حقول زيادة')
+  eq(r.menu_slug, 'menua1', 'الرابط مش على الفرع المنشور')
+  assert(String(r.delivery_url).endsWith('/#/menu/menua1/order'), 'رابط الدليفري مش على /order')
+  assert(!JSON.stringify(r).includes('tabletok'), 'الرابط فيه توكن طاولة')
+})
+
+test('public_home بيحترم الفرع اللي في الإعدادات', async (db) => {
+  await db.exec(`update public.app_settings set value = 'menua1' where key = 'public_shop_slug'`)
+  const r = await asRole(db, 'anon', () => rpc(db, `select public.public_home() j`))
+  eq(r.menu_slug, 'menua1', 'الإعدادات اتجاهلت')
+  await db.exec(`update public.app_settings set value = '' where key = 'public_shop_slug'`)
+})
+
+test('dashboard_public_links بيرفض من غير جلسة', async (db) => {
+  const err = await asRole(db, 'anon', () => throws(() => db.query(`select public.dashboard_public_links('nope')`)))
+  assert(err, 'دالة اللوحة اشتغلت من غير جلسة')
+})

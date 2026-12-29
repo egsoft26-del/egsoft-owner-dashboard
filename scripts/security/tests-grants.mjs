@@ -15,7 +15,8 @@ const CLIENT_RPC = [
   'branch_complaint_read','ingest_hourly_summary','ingest_attendance','claim_sync_request',
   'claim_next_table_order','claim_next_menu_order','decide_table_order','decide_menu_order',
   'claim_order_detail_request','answer_order_detail','order_detail_result','set_branch_password',
-  'register_branch','push_menu','push_branch_contacts'
+  'register_branch','push_menu','push_branch_contacts',
+  'public_home','dashboard_public_links'
 ]
 
 const INTERNAL_ONLY = [

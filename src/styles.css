@@ -4911,3 +4911,78 @@ select {
 .home-card .menu-note {
   margin: 0;
 }
+
+/* صفحة الجذر: اختيار العميل — في المطعم ولا دليفري */
+.home-pick {
+  width: 100%;
+  max-width: 460px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.home-pick + .home-pick {
+  margin-top: 12px;
+}
+
+.home-quiet {
+  font-size: 12.5px;
+  opacity: 0.85;
+}
+
+.home-delivery {
+  border-color: #cfe3d4;
+  background: #f4faf6;
+}
+
+.home-go {
+  margin-top: 4px;
+  display: inline-block;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: #0f7a4f;
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+/* كارت الروابط في اللوحة: المنيو، الدليفري، وأكواد الطاولات كل واحد لوحده */
+.linkrow {
+  border-top: 1px dashed #e6e0d5;
+  padding-top: 10px;
+}
+
+.qrnote {
+  margin: 4px 0 0;
+  line-height: 1.6;
+}
+
+.tableqrs {
+  border-top: 1px dashed #e6e0d5;
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tableqrgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 10px;
+}
+
+.tableqr {
+  border: 1px solid #ece7dd;
+  border-radius: 12px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: #fff;
+  font-size: 13px;
+}
+
+.tableqr .qrimg {
+  width: 72px;
+  height: 72px;
+}

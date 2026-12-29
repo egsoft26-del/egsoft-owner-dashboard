@@ -168,3 +168,56 @@ export async function saveMenuSlug(
     error: result?.error
   }
 }
+
+/** رابط الدليفري/التيك أواي الثابت للفرع، جاهز للنشر على السوشيال. */
+export function menuDeliveryUrl(menuUrl: string | null | undefined): string {
+  const base = (menuUrl ?? '').trim().replace(/\/+$/, '')
+  return base ? `${base}/order` : ''
+}
+
+/** بيانات صفحة الجذر: المحل اللي بيستقبل الدليفري على الموقع ده. */
+export interface PublicHome {
+  ok: boolean
+  shop_name?: string
+  branch_name?: string
+  menu_slug?: string
+  menu_url?: string
+  delivery_url?: string
+}
+
+export async function loadPublicHome(): Promise<PublicHome> {
+  if (!supabase) return { ok: false }
+  const { data, error } = await supabase.rpc('public_home')
+  if (error) return { ok: false }
+  const home = (data ?? { ok: false }) as PublicHome
+  return home.ok ? home : { ok: false }
+}
+
+/** صف طاولة في اللوحة: رقمها ورابط كودها. */
+export interface PublicLinkTable {
+  id: string
+  label: string
+  is_active: boolean
+  table_url: string
+}
+
+/** فروع المالك بروابطها العامة: المنيو، الدليفري، وأكواد الطاولات. */
+export interface PublicLinkRow {
+  id: string
+  name: string
+  menu_slug: string | null
+  menu_url: string | null
+  delivery_url: string | null
+  is_published: boolean
+  tables: PublicLinkTable[]
+}
+
+export async function listPublicLinks(): Promise<{ rows: PublicLinkRow[]; error?: string }> {
+  if (!supabase) return { rows: [], error: 'مفيش اتصال بقاعدة البيانات.' }
+  const session = readSession()
+  if (!session) return { rows: [], error: 'الجلسة انتهت، سجّل دخول تاني.' }
+  const { data, error } = await supabase.rpc('dashboard_public_links', { p_token: session.token })
+  if (error) return { rows: [], error: error.message }
+  const rows = Array.isArray(data) ? (data as PublicLinkRow[]) : []
+  return { rows }
+}
