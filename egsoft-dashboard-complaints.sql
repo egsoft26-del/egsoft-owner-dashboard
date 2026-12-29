@@ -25,7 +25,7 @@ language sql
 immutable
 set search_path = ''
 as $$
-  select 'https://egsoft-owner-dashboard.pages.dev'::text
+  select 'https://egsoft.pages.dev'::text
 $$;
 
 grant execute on function public.public_site_base() to anon, authenticated;

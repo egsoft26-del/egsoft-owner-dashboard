@@ -1853,7 +1853,7 @@ $$;
 --     حتى لو المنيو منشور. الصف بيتحط مرة واحدة، وما بيغطيش قيمة موجودة.
 -- ----------------------------------------------------------------------------
 insert into public.app_settings (key, value)
-values ('public_site_url', 'https://egsoft-owner-dashboard.pages.dev')
+values ('public_site_url', 'https://egsoft.pages.dev')
 on conflict (key) do nothing;
 
 -- ----------------------------------------------------------------------------

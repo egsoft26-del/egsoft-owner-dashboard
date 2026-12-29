@@ -30,7 +30,7 @@ create table if not exists public.app_settings (
   updated_at timestamptz not null default now()
 );
 
--- مطلوب للروابط اللي بتتحط في الأكواد، مثال: https://egsoft-owner-dashboard.pages.dev
+-- مطلوب للروابط اللي بتتحط في الأكواد، مثال: https://egsoft.pages.dev
 -- لو سبته فاضي، الأكواد هتطلع من غير رابط، والتطبيق هيقول إن مفيش أكواد تتطبع.
 insert into public.app_settings (key, value)
 values ('public_site_url', '')
