@@ -96,7 +96,7 @@ const clockOf = (iso?: string | null) => {
  * الأسعار المعروضة للعرض بس — السيرفر بيحسبها من منيوه هو.
  */
 export function MenuOrderPage() {
-  const [slug] = useState(menuOrderSlugFromHash())
+  const [slug, setSlug] = useState(menuOrderSlugFromHash())
   const [info, setInfo] = useState<MenuOrderInfo | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -132,6 +132,11 @@ export function MenuOrderPage() {
         return
       }
       setInfo(result)
+      // رابط قديم: بنكمل بعنوان الفرع الحالي، عشان الطلب يتبعت بالعنوان الصح
+      if (result.slug && result.slug !== slug) {
+        window.history.replaceState(null, '', `#/menu/${result.slug}/order`)
+        setSlug(result.slug)
+      }
     })
 
     try {

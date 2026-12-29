@@ -39,6 +39,11 @@ export function PublicMenuScreen() {
       }
       revisionRef.current = result.revision ?? null
       setMenu(result)
+      // العنوان اللي في الرابط قديم: بنوديه لعنوان الفرع الحالي في شريط العنوان
+      if (result.slug && result.slug !== slug) {
+        window.history.replaceState(null, '', `#/menu/${result.slug}`)
+        setSlug(result.slug)
+      }
     })
     return () => {
       cancelled = true

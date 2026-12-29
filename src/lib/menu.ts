@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { readSession } from './session'
 import { currencySymbol } from './format'
 
 /** صنف زي ما الزائر بيشوفه. مفيش أي حاجة عن التكلفة أو المخزون هنا. */
@@ -20,6 +21,8 @@ export interface PublicMenuCategory {
 
 export interface PublicMenu {
   ok: boolean
+  /** العنوان الحالي للفرع، لما الزائر يفتح عنوان قديم بنوديه عليه */
+  slug?: string
   revision?: number
   updated_at?: string
   currency?: string
@@ -35,11 +38,35 @@ export function slugFromHash(): string {
   return match ? match[1].toLowerCase() : ''
 }
 
+/**
+ * العنوان الحالي للفرع لو العنوان اللي معانا قديم (alias)، وإلا نفس العنوان.
+ * العنوان القديم اللي على QR مطبوع لازم يفضل يفتح المنيو.
+ */
+export async function resolveMenuSlug(slug: string): Promise<string> {
+  if (!supabase || !slug) return slug
+  const { data, error } = await supabase.rpc('menu_alias_target', { p_slug: slug })
+  if (error) return slug
+  const target = typeof data === 'string' ? data : ''
+  return target || slug
+}
+
 export async function loadMenu(slug: string): Promise<PublicMenu> {
   if (!supabase) return { ok: false, error: 'المنيو مش متاح دلوقتي.' }
   const { data, error } = await supabase.rpc('public_menu', { p_slug: slug })
   if (error) return { ok: false, error: 'المنيو مش متاح دلوقتي.' }
-  return (data ?? { ok: false }) as PublicMenu
+
+  const menu = (data ?? { ok: false }) as PublicMenu
+  if (menu.ok) return menu
+
+  // عنوان قديم؟ بنجيب عنوان الفرع الحالي ونفتح بيه، والصفحة بتحدّث العنوان في الشريط
+  const target = await resolveMenuSlug(slug)
+  if (target && target !== slug) {
+    const retry = await supabase.rpc('public_menu', { p_slug: target })
+    const fresh = (retry.data ?? null) as PublicMenu | null
+    if (!retry.error && fresh?.ok) return { ...fresh, slug: target }
+  }
+
+  return menu
 }
 
 export async function menuRevision(slug: string): Promise<number | null> {
@@ -104,4 +131,40 @@ export async function regenerateMenuSlug(
   if (error) return { ok: false, error: error.message }
   const result = data as { ok?: boolean; menu_slug?: string; menu_url?: string } | null
   return { ok: Boolean(result?.ok), menu_slug: result?.menu_slug, menu_url: result?.menu_url }
+}
+
+/** عنوان المنيو اللي المالك بيكتبه بنفسه: بنتأكد إنه فاضي قبل الحفظ */
+export async function checkMenuSlug(slug: string): Promise<{ ok: boolean; slug?: string; error?: string }> {
+  if (!supabase) return { ok: false, error: 'مفيش اتصال بقاعدة البيانات.' }
+  const session = readSession()
+  if (!session) return { ok: false, error: 'الجلسة انتهت، سجّل دخول تاني.' }
+  const { data, error } = await supabase.rpc('dashboard_menu_slug_check', {
+    p_token: session.token,
+    p_slug: slug
+  })
+  if (error) return { ok: false, error: error.message }
+  const result = data as { ok?: boolean; slug?: string; error?: string } | null
+  return { ok: Boolean(result?.ok), slug: result?.slug, error: result?.error }
+}
+
+export async function saveMenuSlug(
+  branchId: string,
+  slug: string
+): Promise<{ ok: boolean; menu_slug?: string; menu_url?: string; error?: string }> {
+  if (!supabase) return { ok: false, error: 'مفيش اتصال بقاعدة البيانات.' }
+  const session = readSession()
+  if (!session) return { ok: false, error: 'الجلسة انتهت، سجّل دخول تاني.' }
+  const { data, error } = await supabase.rpc('dashboard_set_menu_slug', {
+    p_token: session.token,
+    p_branch_id: branchId,
+    p_slug: slug
+  })
+  if (error) return { ok: false, error: error.message }
+  const result = data as { ok?: boolean; menu_slug?: string; menu_url?: string; error?: string } | null
+  return {
+    ok: Boolean(result?.ok),
+    menu_slug: result?.menu_slug,
+    menu_url: result?.menu_url,
+    error: result?.error
+  }
 }

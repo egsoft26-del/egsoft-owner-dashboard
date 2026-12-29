@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { resolveMenuSlug } from './menu'
 import type { CartLine, OrderCategory } from './order'
 import { normalizePhone } from './phone'
 
@@ -7,6 +8,8 @@ export { isPhoneNumber, normalizePhone } from './phone'
 /** صفحة المنيو للطلب: نفس منيو الطاولة، وزيه أرقام المطعم وأنواع الطلب */
 export interface MenuOrderInfo {
   ok: boolean
+  /** العنوان الحالي للفرع، لما الرابط اللي معانا يكون قديم */
+  slug?: string
   revision?: number
   updated_at?: string
   currency?: string
@@ -80,7 +83,19 @@ export async function loadMenuOrder(slug: string): Promise<MenuOrderInfo> {
   if (!supabase) return { ok: false, error: 'المنيو مش متاح دلوقتي.' }
   const { data, error } = await supabase.rpc('public_menu_order', { p_slug: slug })
   if (error) return { ok: false, error: 'المنيو مش متاح دلوقتي.' }
-  return (data ?? { ok: false }) as MenuOrderInfo
+
+  const info = (data ?? { ok: false }) as MenuOrderInfo
+  if (info.ok) return info
+
+  // رابط قديم؟ بنجيب عنوان الفرع الحالي، والصفحة بتكمل بيه عشان الطلب يتبعت صح
+  const target = await resolveMenuSlug(slug)
+  if (target && target !== slug) {
+    const retry = await supabase.rpc('public_menu_order', { p_slug: target })
+    const fresh = (retry.data ?? null) as MenuOrderInfo | null
+    if (!retry.error && fresh?.ok) return { ...fresh, slug: target }
+  }
+
+  return info
 }
 
 const networkError = (error: { message?: string; code?: string } | null): boolean => {

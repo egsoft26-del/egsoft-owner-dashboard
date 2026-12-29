@@ -3,7 +3,13 @@ import { createPortal } from 'react-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import { Card, CardHead, Empty } from '../components/ui'
 import { PrintSheet } from '../components/PrintSheet'
-import { listBranchMenus, regenerateMenuSlug, type BranchMenuRow } from '../lib/menu'
+import {
+  checkMenuSlug,
+  listBranchMenus,
+  regenerateMenuSlug,
+  saveMenuSlug,
+  type BranchMenuRow
+} from '../lib/menu'
 
 const when = (iso: string | null) =>
   iso
@@ -27,6 +33,10 @@ export function MenuCard() {
   const [confirming, setConfirming] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [printing, setPrinting] = useState<BranchMenuRow | null>(null)
+  // تعديل عنوان المنيو: المالك بيكتبه بنفسه، وبنقول له فاضي ولا محجوز قبل الحفظ
+  const [editing, setEditing] = useState<string | null>(null)
+  const [draft, setDraft] = useState('')
+  const [slugNote, setSlugNote] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null)
 
   const reload = async () => {
     const result = await listBranchMenus()
@@ -59,6 +69,39 @@ export function MenuCard() {
     }
   }
 
+  const openSlugEditor = (row: BranchMenuRow) => {
+    setEditing(row.id)
+    setDraft(row.menu_slug ?? '')
+    setSlugNote(null)
+    setError('')
+  }
+
+  const saveSlug = async (row: BranchMenuRow) => {
+    const clean = draft.trim().toLowerCase()
+    if (!clean) return
+    setBusy(true)
+    setSlugNote(null)
+    setError('')
+    const check = await checkMenuSlug(clean)
+    if (!check.ok) {
+      setBusy(false)
+      setSlugNote({ tone: 'warn', text: check.error ?? 'العنوان ده مش متاح.' })
+      return
+    }
+    const result = await saveMenuSlug(row.id, clean)
+    setBusy(false)
+    if (!result.ok) {
+      setSlugNote({ tone: 'warn', text: result.error ?? 'مقدرناش نحفظ العنوان.' })
+      return
+    }
+    setEditing(null)
+    setSlugNote({
+      tone: 'ok',
+      text: `العنوان بقى ${result.menu_slug}. الرابط القديم لسه شغال وبيوصل لنفس المنيو.`
+    })
+    await reload()
+  }
+
   const regenerate = async (row: BranchMenuRow) => {
     setBusy(true)
     setError('')
@@ -81,6 +124,7 @@ export function MenuCard() {
       </p>
 
       {error ? <div className="notice warn">{error}</div> : null}
+      {slugNote ? <div className={`notice ${slugNote.tone === 'ok' ? 'ok' : 'warn'}`}>{slugNote.text}</div> : null}
 
       {!loaded ? (
         <p className="muted">جارٍ التحميل…</p>
@@ -129,11 +173,49 @@ export function MenuCard() {
                     <button
                       type="button"
                       className="secondarybtn"
+                      onClick={() => (editing === row.id ? setEditing(null) : openSlugEditor(row))}
+                    >
+                      تعديل العنوان
+                    </button>
+                    <button
+                      type="button"
+                      className="secondarybtn"
                       onClick={() => setConfirming(confirming === row.id ? null : row.id)}
                     >
                       تغيير الرابط
                     </button>
                   </div>
+
+                  {editing === row.id ? (
+                    <div className="notice info slugedit">
+                      <label className="field">
+                        عنوان المنيو
+                        <input
+                          value={draft}
+                          dir="ltr"
+                          placeholder="nesta-menu"
+                          maxLength={40}
+                          onChange={(event) => {
+                            setDraft(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))
+                            setSlugNote(null)
+                          }}
+                        />
+                      </label>
+                      <p className="muted small">
+                        حروف إنجليزية صغيرة وأرقام وشرطة بس. الرابط بيبقى
+                        <span dir="ltr"> …/#/menu/{draft || '…'} </span>
+                        والرابط القديم بيفضل شغال.
+                      </p>
+                      <div className="rowline" style={{ marginTop: 8 }}>
+                        <button type="button" className="primary-btn" disabled={busy || !draft.trim()} onClick={() => void saveSlug(row)}>
+                          {busy ? 'لحظة…' : 'اتأكد من العنوان واحفظه'}
+                        </button>
+                        <button type="button" className="linkbtn" onClick={() => setEditing(null)}>
+                          إلغاء
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
 
                   {confirming === row.id ? (
                     <div className="notice warn">
