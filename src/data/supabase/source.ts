@@ -247,6 +247,17 @@ function sumSent(rows: SummaryRow[], key: string): number | null {
   return total
 }
 
+/**
+ * المحصّل: الرقم اللي الفرع بعته. لو ما بعتوش، مجموع طرق الدفع اللي بعتها هو
+ * نفس المحصّل (الكاش + الكارت + المحفظة). لو مفيش تقسيمة أصلًا، null — مش صفر.
+ */
+function collectedOf(rows: Row[], payments: PaymentSplit[]): number | null {
+  const sent = payloadTotal(rows, COLLECTED_PAYLOAD_FIELD)
+  if (sent !== null) return sent
+  const paid = payments.reduce((sum, payment) => sum + payment.amount, 0)
+  return paid > 0 ? paid : null
+}
+
 export function buildBranchDay(branch: Branch, date: string, rows: SummaryRow[], previousSales: number | null): BranchDay {
   const sales = rows.reduce((sum, row) => sum + num(row.sales_total), 0)
   const orders = rows.reduce((sum, row) => sum + num(row.orders_count), 0)
@@ -262,7 +273,7 @@ export function buildBranchDay(branch: Branch, date: string, rows: SummaryRow[],
     currency: branch.currency,
     date,
     sales,
-    collected: payloadTotal(rows, COLLECTED_PAYLOAD_FIELD),
+    collected: collectedOf(rows, payments),
     deliveryCommission: payloadTotal(rows, COMMISSION_PAYLOAD_FIELD),
     orders,
     cancelledOrders: rows.reduce((sum, row) => sum + num(row.cancelled_orders), 0),
