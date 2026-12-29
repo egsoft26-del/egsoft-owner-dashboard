@@ -25,7 +25,16 @@ type PublicRoute =
   | { kind: 'menu'; slug: string }
   | { kind: 'dashboard' }
 
-function readRoute(): PublicRoute {
+/** عناوين الصفحة اللي بتفتح لوحة المالك: الجذر. أي عنوان تاني مش معروف. */
+const DASHBOARD_HASHES = new Set(['', '#', '#/', '#/home'])
+
+/**
+ * بيرجّع الصفحة اللي العنوان بيفتحها، أو null لو العنوان مش معروف.
+ * null مش «لوحة المالك»: الزائر اللي واقف على صفحة عامة (منيو أو طاولة) لو
+ * العنوان اتغيّر لحاجة مش معروفة، بيفضل مكانه. أي رجوع للوحة هنا معناه إن
+ * العميل يطلب منه حساب مالك ما عندوش.
+ */
+function readRoute(): PublicRoute | null {
   if (complaintTokenFromHash()) return { kind: 'complaint' }
   const table = tableTokenFromHash()
   if (table) return { kind: 'table', slug: table }
@@ -33,17 +42,20 @@ function readRoute(): PublicRoute {
   if (order) return { kind: 'menu-order', slug: order }
   const slug = slugFromHash()
   if (slug) return { kind: 'menu', slug }
-  return { kind: 'dashboard' }
+  if (DASHBOARD_HASHES.has(window.location.hash)) return { kind: 'dashboard' }
+  return null
 }
 
 const sameRoute = (a: PublicRoute, b: PublicRoute) => a.kind === b.kind && ('slug' in a ? a.slug : '') === ('slug' in b ? b.slug : '')
 
 function Root() {
-  const [route, setRoute] = useState<PublicRoute>(readRoute)
+  const [route, setRoute] = useState<PublicRoute>(() => readRoute() ?? { kind: 'dashboard' })
 
   useEffect(() => {
     const onHash = () => {
       const next = readRoute()
+      // عنوان مش معروف: منسيبش الزائر يقع في لوحة المالك، الصفحة اللي هو فيها زي ما هي
+      if (!next) return
       // نفس الصفحة = مفيش إعادة رسم، عشان تنقّل اللوحة بين شاشاتها ما يلمسش حالتها
       setRoute((current) => (sameRoute(current, next) ? current : next))
     }

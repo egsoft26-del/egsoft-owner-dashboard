@@ -60,6 +60,22 @@ export function money(amount: number, currency: string): string {
   return `${text} ${symbol}`
 }
 
+/**
+ * السعر اللي الزائر بيشوفه جنب اسم الصنف.
+ * الصنف اللي سعره الأساسي صفر وليه أحجام سعره في الأحجام، فبنكتب «من أرخص حجم»
+ * بدل ما نكتب صفر جنب اسمه — الصفر ده مش سعر بيع.
+ */
+export function priceLabel(
+  item: { price: number; variants: { price: number }[] },
+  currency: string
+): string {
+  const base = Number(item.price) || 0
+  if (base > 0) return money(base, currency)
+  const variantPrices = item.variants.map((variant) => Number(variant.price) || 0).filter((price) => price > 0)
+  if (variantPrices.length) return `من ${money(Math.min(...variantPrices), currency)}`
+  return money(base, currency)
+}
+
 /** صف من قائمة منيوهات فروع المالك. */
 export interface BranchMenuRow {
   id: string

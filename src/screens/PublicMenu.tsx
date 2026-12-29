@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { loadMenu, menuRevision, money, slugFromHash, type PublicMenu } from '../lib/menu'
+import { loadMenu, menuRevision, money, priceLabel, slugFromHash, type PublicMenu } from '../lib/menu'
+import { CategoryChips, useCategoryFilter } from '../components/CategoryTabs'
 
 /**
  * منيو الزائر: صفحة عامة، من غير تسجيل دخول، وبتقرا من دالة واحدة بالمفتاح اللطيف.
@@ -11,6 +12,8 @@ export function PublicMenuScreen() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const revisionRef = useRef<number | null>(null)
+  const categories = menu?.categories ?? []
+  const { index: activeCategory, pick: pickCategory, listRef } = useCategoryFilter(categories.length)
 
   useEffect(() => {
     const onHash = () => setSlug(slugFromHash())
@@ -100,7 +103,7 @@ export function PublicMenuScreen() {
   }
 
   const currency = menu.currency ?? 'EGP'
-  const categories = menu.categories ?? []
+  const category = categories[activeCategory]
 
   return (
     <div className={slug ? 'menu-page has-order-bar' : 'menu-page'}>
@@ -110,44 +113,40 @@ export function PublicMenuScreen() {
         {menu.note ? <p className="menu-note">{menu.note}</p> : null}
       </header>
 
-      <nav className="menu-tabs" aria-label="أقسام المنيو">
-        {categories.map((category) => (
-          <a key={category.name} href={`#cat-${encodeURIComponent(category.name)}`}>
-            {category.name}
-          </a>
-        ))}
-      </nav>
+      <CategoryChips
+        names={categories.map((entry) => entry.name)}
+        active={activeCategory}
+        onPick={pickCategory}
+      />
 
-      <main className="menu-shell">
-        {categories.length ? (
-          categories.map((category) => (
-            <section className="menu-cat" key={category.name} id={`cat-${encodeURIComponent(category.name)}`}>
-              <h2>{category.name}</h2>
-              {category.description ? <p className="menu-cat-note">{category.description}</p> : null}
-              <ul>
-                {category.items.map((item) => (
-                  <li key={item.name} className={item.available ? '' : 'off'}>
-                    <div className="mi-top">
-                      <span className="mi-name">{item.name}</span>
-                      <span className="mi-price">{money(item.price, currency)}</span>
-                    </div>
-                    {item.description ? <p className="mi-desc">{item.description}</p> : null}
-                    {item.variants.length ? (
-                      <ul className="mi-variants">
-                        {item.variants.map((variant) => (
-                          <li key={variant.name} className={variant.available ? '' : 'off'}>
-                            <span>{variant.name}</span>
-                            <span>{money(variant.price, currency)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                    {!item.available ? <span className="mi-off">غير متوفر</span> : null}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))
+      <main className="menu-shell" ref={listRef}>
+        {category ? (
+          <section className="menu-cat">
+            <h2>{category.name}</h2>
+            {category.description ? <p className="menu-cat-note">{category.description}</p> : null}
+            <ul>
+              {category.items.map((item) => (
+                <li key={item.name} className={item.available ? '' : 'off'}>
+                  <div className="mi-top">
+                    <span className="mi-name">{item.name}</span>
+                    <span className="mi-price">{priceLabel(item, currency)}</span>
+                  </div>
+                  {item.description ? <p className="mi-desc">{item.description}</p> : null}
+                  {item.variants.length ? (
+                    <ul className="mi-variants">
+                      {item.variants.map((variant) => (
+                        <li key={variant.name} className={variant.available ? '' : 'off'}>
+                          <span>{variant.name}</span>
+                          <span>{money(variant.price, currency)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {!item.available ? <span className="mi-off">غير متوفر</span> : null}
+                </li>
+              ))}
+            </ul>
+          </section>
         ) : (
           <p className="menu-note">المنيو لسه ما اترفعش.</p>
         )}

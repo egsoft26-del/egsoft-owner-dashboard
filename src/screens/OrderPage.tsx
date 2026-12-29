@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { money } from '../lib/menu'
+import { money, priceLabel } from '../lib/menu'
+import { CategoryChips, useCategoryFilter } from '../components/CategoryTabs'
 import {
   loadTable,
   orderStatus,
@@ -127,6 +128,8 @@ export function OrderPage() {
   const [now, setNow] = useState(Date.now())
   const resumed = useRef(false)
   const expiryChecked = useRef(false)
+  // قسم واحد بس ظاهر في المرة، والشرايطة بتفلتر في نفس الصفحة
+  const { index: activeCategory, pick: pickCategory, listRef } = useCategoryFilter(info?.categories?.length ?? 0)
 
   // فتح الصفحة: منيو + لو فيه طلب محفوظ من مرة قبل كده نكمّل متابعته
   useEffect(() => {
@@ -407,6 +410,7 @@ export function OrderPage() {
   }
 
   const categories: OrderCategory[] = info.categories ?? []
+  const activeCategoryData = categories[Math.min(activeCategory, Math.max(0, categories.length - 1))]
   // الخدمة والضريبة اللي على الأصناف: بنقولها للعميل من أول ما يفتح المنيو،
   // والنسبة بتظهر لو كل الأصناف عليها نفس النسبة.
   const serviceRates = Array.from(new Set(categories.flatMap(category => category.items.map(item => Number(item.service_rate ?? 0))).filter(rate => rate > 0)))
@@ -655,21 +659,19 @@ export function OrderPage() {
         </div>
       ) : null}
 
-      <nav className="menu-tabs" aria-label="أقسام المنيو">
-        {categories.map((category) => (
-          <a key={category.name} href={`#cat-${encodeURIComponent(category.name)}`}>
-            {category.name}
-          </a>
-        ))}
-      </nav>
+      <CategoryChips
+        names={categories.map((category) => category.name)}
+        active={activeCategory}
+        onPick={pickCategory}
+      />
 
-      <main className="menu-shell ord-shell">
-        {categories.map((category) => (
-          <section className="menu-cat" key={category.name} id={`cat-${encodeURIComponent(category.name)}`}>
-            <h2>{category.name}</h2>
-            {category.description ? <p className="menu-cat-note">{category.description}</p> : null}
+      <main className="menu-shell ord-shell" ref={listRef}>
+        {activeCategoryData ? (
+          <section className="menu-cat">
+            <h2>{activeCategoryData.name}</h2>
+            {activeCategoryData.description ? <p className="menu-cat-note">{activeCategoryData.description}</p> : null}
             <ul>
-              {category.items.map((item) => {
+              {activeCategoryData.items.map((item) => {
                 const inCart = cart
                   .filter((line) => line.item_id === item.id)
                   .reduce((sum, line) => sum + line.qty, 0)
@@ -677,7 +679,7 @@ export function OrderPage() {
                   <li key={item.id} className={item.available ? '' : 'off'}>
                     <div className="mi-top">
                       <span className="mi-name">{item.name}</span>
-                      <span className="mi-price">{money(item.price, currency)}</span>
+                      <span className="mi-price">{priceLabel(item, currency)}</span>
                     </div>
                     {item.description ? <p className="mi-desc">{item.description}</p> : null}
 
@@ -706,13 +708,14 @@ export function OrderPage() {
                         {inCart ? <span className="ord-incart">في السلة {inCart}</span> : null}
                       </div>
                     )}
-
                   </li>
                 )
               })}
             </ul>
           </section>
-        ))}
+        ) : (
+          <p className="menu-note">المنيو لسه ما اترفعش.</p>
+        )}
 
         {notice ? <div className="notice warn">{notice}</div> : null}
         {error ? <div className="notice warn">{error}</div> : null}
