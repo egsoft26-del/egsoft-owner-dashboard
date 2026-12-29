@@ -5,7 +5,6 @@ import { Card, CardHead, Empty, MoreRow } from '../components/ui'
 import { supabase } from '../lib/supabase'
 import { AlertIcon, BagIcon, BoxIcon, MailIcon, WalletIcon } from '../components/icons'
 import { MenuCard } from './MenuCard'
-import { TablesCard } from './TablesCard'
 import { RestaurantCard } from '../components/RestaurantCard'
 import { PasswordCard } from '../components/PasswordCard'
 import type { Branch } from '../data/types'
@@ -99,8 +98,6 @@ export function MoreScreen(props: MoreProps) {
       ) : null}
 
       {!props.isDemo ? <MenuCard /> : null}
-
-      {!props.isDemo ? <TablesCard branches={props.branches} /> : null}
 
       {!props.isDemo && props.account?.kind === 'owner' ? (
         <RestaurantCard
