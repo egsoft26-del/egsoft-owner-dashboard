@@ -1,5 +1,5 @@
 -- ============================================================================
--- EG SOFT — خطوة 7 من 29: شكاوى العملاء من كود الفاتورة
+-- EG SOFT — خطوة 7 من 30: شكاوى العملاء من كود الفاتورة
 --
 -- الملف الأصلي في المستودع: egsoft-dashboard-complaints.sql
 -- آمن لو اتنفّذ أكتر من مرة. نفّذ ملفات المجلد بالترتيب الرقمي.
@@ -142,7 +142,7 @@ begin
   return jsonb_build_object(
     'ok', true,
     'token', v_token,
-    'url', public.public_site_base() || '/#/c/' || v_token
+    'url', public.public_site_base() || '/c/' || v_token
   );
 end;
 $$;

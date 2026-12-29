@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { money, priceLabel } from '../lib/menu'
+import { orderPath } from '../lib/route'
 import { CategoryChips, useCategoryFilter } from '../components/CategoryTabs'
 import {
   contactLine,
@@ -134,7 +135,7 @@ export function MenuOrderPage() {
       setInfo(result)
       // رابط قديم: بنكمل بعنوان الفرع الحالي، عشان الطلب يتبعت بالعنوان الصح
       if (result.slug && result.slug !== slug) {
-        window.history.replaceState(null, '', `#/menu/${result.slug}/order`)
+        window.history.replaceState(null, '', orderPath(result.slug))
         setSlug(result.slug)
       }
     })

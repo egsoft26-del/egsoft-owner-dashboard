@@ -1,0 +1,4 @@
+# مسارات حقيقية: /table/<token>، /order/<slug>، /owner.
+# الاستضافة بتخدّم index.html لأي مسار مش ملف، فالروابط دي بتفتح من أول مرة
+# (وكمان لو حد عمل refresh وهو واقف على /order/xxx).
+/*    /index.html    200

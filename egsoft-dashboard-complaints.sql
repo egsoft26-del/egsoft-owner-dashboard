@@ -135,7 +135,7 @@ begin
   return jsonb_build_object(
     'ok', true,
     'token', v_token,
-    'url', public.public_site_base() || '/#/c/' || v_token
+    'url', public.public_site_base() || '/c/' || v_token
   );
 end;
 $$;

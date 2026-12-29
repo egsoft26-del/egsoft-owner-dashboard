@@ -92,7 +92,7 @@ test('public_home بيرجّع رابط الدليفري بس، من غير أي
   eq(r.ok, true, 'الفرع المنشور الوحيد ما اتعرّفش')
   eq(Object.keys(r).sort(), ['branch_name', 'delivery_url', 'menu_slug', 'menu_url', 'ok', 'shop_name'], 'الدالة بترجّع حقول زيادة')
   eq(r.menu_slug, 'menua1', 'الرابط مش على الفرع المنشور')
-  assert(String(r.delivery_url).endsWith('/#/menu/menua1/order'), 'رابط الدليفري مش على /order')
+  assert(String(r.delivery_url).endsWith('/order/menua1'), 'رابط الدليفري مش على /order/<slug>')
   assert(!JSON.stringify(r).includes('tabletok'), 'الرابط فيه توكن طاولة')
 })
 

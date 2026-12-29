@@ -81,3 +81,58 @@ export function resolveRoute(hash: string): PublicRoute {
   if (isOwnerHash(hash)) return { kind: 'owner' }
   return { kind: 'home' }
 }
+
+// ---------------------------------------------------------------------------
+// مسارات حقيقية (بدل الـ#): /table/<token>، /order/<slug>، /owner، /c/<token>.
+// العنوان القديم (#/t/<token> و #/menu/<slug>/order) لسه شغال: بيتحوّل للمسار
+// الجديد أول ما الصفحة تفتح، فالأكواد اللي اتطبع قبل كده ما بتبوظش.
+// ---------------------------------------------------------------------------
+
+export const OWNER_PATH = '/owner'
+export const tablePath = (token: string): string => (token ? '/table/' + token : '')
+export const orderPath = (slug: string): string => (slug ? '/order/' + slug : '')
+export const menuPath = (slug: string): string => (slug ? '/menu/' + slug : '')
+export const complaintPath = (token: string): string => (token ? '/c/' + token : '')
+
+const TOKEN = /^[A-Za-z0-9]{4,64}$/
+const SLUG = /^[A-Za-z0-9-]{1,80}$/
+
+/** الراوت من المسار الحقيقي. أي مسار مش معروف بيرجع null (يعني مش مسار صفحة). */
+export function routeFromPath(pathname: string): PublicRoute | null {
+  const parts = String(pathname || '/').split('/').filter(Boolean)
+  if (!parts.length) return null
+  const [first, second] = parts
+  if (parts.length === 1 && first.toLowerCase() === 'owner') return { kind: 'owner' }
+  if (parts.length === 2) {
+    if (first.toLowerCase() === 'table' && TOKEN.test(second)) return { kind: 'table', slug: second.toLowerCase() }
+    if (first.toLowerCase() === 'order' && SLUG.test(second)) return { kind: 'menu-order', slug: second.toLowerCase() }
+    if (first.toLowerCase() === 'menu' && SLUG.test(second)) return { kind: 'menu', slug: second.toLowerCase() }
+    if (first.toLowerCase() === 'c' && TOKEN.test(second)) return { kind: 'complaint' }
+  }
+  return null
+}
+
+/** المسار اللي بيعبّر عن الراوت. الجذر = صفحة اختيار العميل. */
+export function canonicalPath(route: PublicRoute): string {
+  switch (route.kind) {
+    case 'owner': return OWNER_PATH
+    case 'table': return tablePath(route.slug)
+    case 'menu-order': return orderPath(route.slug)
+    case 'menu': return menuPath(route.slug)
+    case 'complaint': return ''   // الشكوى بتفتح بتوكنها في الـhash؛ بتفضل زي ما هي
+    default: return '/'
+  }
+}
+
+/**
+ * لو العنوان القديم بالـhash، بيرجّع المسار الجديد اللي لازم نستبدله بيه.
+ * غير كده بيرجّع '' (مفيش تحويل).
+ */
+export function upgradeHashAddress(pathname: string, hash: string): string {
+  if (routeFromPath(pathname)) return ''
+  if (!hash || hash === '#') return ''
+  const route = resolveRoute(hash)
+  if (route.kind === 'complaint') return ''
+  if (route.kind === 'home') return ''
+  return canonicalPath(route)
+}

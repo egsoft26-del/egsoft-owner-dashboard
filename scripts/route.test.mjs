@@ -10,7 +10,10 @@ import {
   hashMenuOrderSlug,
   hashTableToken,
   lastMenuSlug,
-  resolveRoute
+  resolveRoute,
+  routeFromPath,
+  canonicalPath,
+  upgradeHashAddress
 } from '../src/lib/route.ts'
 
 /** تخزين وهمي: نفس اللي المتصفح بيعمله، من غير متصفح. */
@@ -91,4 +94,35 @@ test('تخزين بايظ مايكسرش الصفحة', () => {
   const broken = { length: 1, key: () => LAST_MENU_KEY, getItem: () => 'اسم غلط!' }
   assert.equal(lastMenuSlug(broken), '')
   assert.equal(lastMenuSlug(null), '')
+})
+
+test('المسارات الحقيقية: كل صفحة ليها مسارها بس', () => {
+  assert.deepEqual(routeFromPath('/table/9mmfq96hvq'), { kind: 'table', slug: '9mmfq96hvq' })
+  assert.deepEqual(routeFromPath('/order/nesta-menu'), { kind: 'menu-order', slug: 'nesta-menu' })
+  assert.deepEqual(routeFromPath('/menu/nesta-menu'), { kind: 'menu', slug: 'nesta-menu' })
+  assert.deepEqual(routeFromPath('/owner'), { kind: 'owner' })
+  assert.deepEqual(routeFromPath('/c/abc123'), { kind: 'complaint' })
+  assert.equal(routeFromPath('/'), null)
+  assert.equal(routeFromPath('/anything-else'), null)
+  // الطاولة ما تفتحش صفحة الدليفري والعكس
+  assert.notEqual(routeFromPath('/table/x')?.kind, routeFromPath('/order/x')?.kind)
+})
+
+test('العنوان القديم بالـ# بيتحوّل للمسار الجديد', () => {
+  assert.equal(upgradeHashAddress('/', '#/t/9mmfq96hvq'), '/table/9mmfq96hvq')
+  assert.equal(upgradeHashAddress('/', '#/menu/nesta-menu/order'), '/order/nesta-menu')
+  assert.equal(upgradeHashAddress('/', '#/menu/nesta-menu'), '/menu/nesta-menu')
+  assert.equal(upgradeHashAddress('/', '#/owner'), '/owner')
+  // المسار الجديد ما بيتحوّلش تاني
+  assert.equal(upgradeHashAddress('/table/9mmfq96hvq', ''), '')
+  // الجذر بيفضل زي ما هو
+  assert.equal(upgradeHashAddress('/', ''), '')
+})
+
+test('canonicalPath بيرجّع نفس المسار اللي بيتقرا منه', () => {
+  for (const path of ['/table/abc123', '/order/nesta-menu', '/menu/nesta-menu', '/owner']) {
+    const route = routeFromPath(path)
+    assert.ok(route, path)
+    assert.equal(canonicalPath(route), path)
+  }
 })

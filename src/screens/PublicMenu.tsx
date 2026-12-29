@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadMenu, menuRevision, money, priceLabel, slugFromHash, type PublicMenu } from '../lib/menu'
 import { CategoryChips, useCategoryFilter } from '../components/CategoryTabs'
-import { LAST_MENU_KEY } from '../lib/route'
+import { LAST_MENU_KEY, menuPath, orderPath } from '../lib/route'
 
 /**
  * منيو الزائر: صفحة عامة، من غير تسجيل دخول، وبتقرا من دالة واحدة بالمفتاح اللطيف.
@@ -47,7 +47,7 @@ export function PublicMenuScreen() {
       }
       // العنوان اللي في الرابط قديم: بنوديه لعنوان الفرع الحالي في شريط العنوان
       if (result.slug && result.slug !== slug) {
-        window.history.replaceState(null, '', `#/menu/${result.slug}`)
+        window.history.replaceState(null, '', menuPath(result.slug))
         setSlug(result.slug)
       }
     })
@@ -166,7 +166,7 @@ export function PublicMenuScreen() {
       {/* نفس الرابط اللي على كود QR: العميل بيفتح المنيو ويقدر يطلب دليفري أو تيك أواي من هنا */}
       {slug ? (
         <div className="ord-bar">
-          <a className="ord-bar-btn ord-bar-link" href={`#/menu/${slug}/order`}>
+          <a className="ord-bar-btn ord-bar-link" href={orderPath(slug)}>
             <span>اطلب دليفري أو تيك أواي</span>
             <b>اطلب</b>
           </a>

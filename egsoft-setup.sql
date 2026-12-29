@@ -22,7 +22,7 @@
 --         بقيمة عشوائية لو مش موجود، وتقدر تقراها من الجدول وقت ما تحتاجها.
 --     من غيرهم الموقع شغال عادي، بس لوحة المنصة وأكواد الاشتراك ما بيشتغلوش.
 --
--- الملف ده متولّد من 29 ملف في المستودع بنفس ترتيب README.
+-- الملف ده متولّد من 30 ملف في المستودع بنفس ترتيب README.
 -- متعدّلوش بإيدك: عدّل الملف الأصلي وبعدها شغّل npm run build:setup-sql.
 -- ============================================================================
 
@@ -33,7 +33,7 @@ create extension if not exists pgcrypto with schema extensions;
 
 
 -- ============================================================================
--- [1/29] egsoft-dashboard-schema.sql
+-- [1/30] egsoft-dashboard-schema.sql
 -- الجداول الأساسية: shops، branches، hourly_summaries، staff، attendance
 -- ============================================================================
 
@@ -1313,7 +1313,7 @@ $$;
 
 
 -- ============================================================================
--- [2/29] egsoft-dashboard-multitenant.sql
+-- [2/30] egsoft-dashboard-multitenant.sql
 -- المتاجر المتعددة وأكوادها
 -- ============================================================================
 
@@ -1645,7 +1645,7 @@ $$;
 
 
 -- ============================================================================
--- [3/29] egsoft-dashboard-branch-login.sql
+-- [3/30] egsoft-dashboard-branch-login.sql
 -- كلمة سر الفرع، وعمود branches.login_password_hash
 -- ============================================================================
 
@@ -2087,7 +2087,7 @@ $$;
 
 
 -- ============================================================================
--- [4/29] egsoft-dashboard-owner-login.sql
+-- [4/30] egsoft-dashboard-owner-login.sql
 -- حساب المالك وجلساته
 -- ============================================================================
 
@@ -2877,7 +2877,7 @@ $$;
 
 
 -- ============================================================================
--- [5/29] egsoft-dashboard-owner-branches.sql
+-- [5/30] egsoft-dashboard-owner-branches.sql
 -- ربط المالك بفروعه
 -- ============================================================================
 
@@ -3110,7 +3110,7 @@ $$;
 
 
 -- ============================================================================
--- [6/29] egsoft-dashboard-sync.sql
+-- [6/30] egsoft-dashboard-sync.sql
 -- طلب الرفع من الموقع، وإعادة تعريف ingest_hourly_summary
 -- ============================================================================
 
@@ -3451,7 +3451,7 @@ $$;
 
 
 -- ============================================================================
--- [7/29] egsoft-dashboard-complaints.sql
+-- [7/30] egsoft-dashboard-complaints.sql
 -- شكاوى العملاء من كود الفاتورة
 -- ============================================================================
 
@@ -3592,7 +3592,7 @@ begin
   return jsonb_build_object(
     'ok', true,
     'token', v_token,
-    'url', public.public_site_base() || '/#/c/' || v_token
+    'url', public.public_site_base() || '/c/' || v_token
   );
 end;
 $$;
@@ -3876,7 +3876,7 @@ grant execute on function public.owner_complaint_read(uuid) to authenticated;
 
 
 -- ============================================================================
--- [8/29] egsoft-dashboard-table-qr.sql
+-- [8/30] egsoft-dashboard-table-qr.sql
 -- طاولات الفرع وأكواد QR، app_settings، device_audit
 -- ============================================================================
 
@@ -4129,7 +4129,7 @@ comment on function public.sync_dining_tables(uuid, text, text, text[]) is
 
 
 -- ============================================================================
--- [9/29] egsoft-dashboard-table-orders.sql
+-- [9/30] egsoft-dashboard-table-orders.sql
 -- طلبات الطاولات: claim/decide/release
 -- ============================================================================
 
@@ -4416,7 +4416,7 @@ commit;
 
 
 -- ============================================================================
--- [10/29] egsoft-dashboard-table-ordering.sql
+-- [10/30] egsoft-dashboard-table-ordering.sql
 -- منيو الموقع، صفحة الطاولة، إرسال الطلب، إدارة الطاولات
 -- ============================================================================
 
@@ -5123,7 +5123,7 @@ commit;
 
 
 -- ============================================================================
--- [11/29] egsoft-dashboard-table-order-comments-charges.sql
+-- [11/30] egsoft-dashboard-table-order-comments-charges.sql
 -- تعليق على كل سطر، والخدمة والضريبة، وعلامة الطاولة المشغولة
 -- ============================================================================
 
@@ -5742,7 +5742,7 @@ $function$;
 
 
 -- ============================================================================
--- [12/29] egsoft-dashboard-menu-push.sql
+-- [12/30] egsoft-dashboard-menu-push.sql
 -- نشر المنيو: branches.menu_slug، push_menu، صفحة المنيو العامة
 -- ============================================================================
 
@@ -6166,7 +6166,7 @@ commit;
 
 
 -- ============================================================================
--- [13/29] egsoft-dashboard-login-guards.sql
+-- [13/30] egsoft-dashboard-login-guards.sql
 -- حماية الدخول: المحاولات والحجب
 -- ============================================================================
 
@@ -6389,7 +6389,7 @@ commit;
 
 
 -- ============================================================================
--- [14/29] egsoft-dashboard-subscriptions.sql
+-- [14/30] egsoft-dashboard-subscriptions.sql
 -- إدارة المنصة والاشتراكات: platform_admins، signing_secrets، subscription_codes
 -- ============================================================================
 
@@ -6789,7 +6789,7 @@ commit;
 
 
 -- ============================================================================
--- [15/29] egsoft-dashboard-devices.sql
+-- [15/30] egsoft-dashboard-devices.sql
 -- أجهزة الفرع ونقلها وأكواد التنصيب
 -- ============================================================================
 
@@ -7304,7 +7304,7 @@ commit;
 
 
 -- ============================================================================
--- [16/29] egsoft-dashboard-maintenance.sql
+-- [16/30] egsoft-dashboard-maintenance.sql
 -- الصيانة: التقرير والتنظيف وتجميع الساعات القديمة
 -- ============================================================================
 
@@ -8023,7 +8023,7 @@ commit;
 
 
 -- ============================================================================
--- [17/29] egsoft-dashboard-current-functions.sql
+-- [17/30] egsoft-dashboard-current-functions.sql
 -- النسخة الشغالة من الدوال اللي عرّفتها الملفات الأولى أقدم
 -- ============================================================================
 
@@ -8957,7 +8957,7 @@ commit;
 
 
 -- ============================================================================
--- [18/29] egsoft-dashboard-owner-signup.sql
+-- [18/30] egsoft-dashboard-owner-signup.sql
 -- حساب المالك: تسجيل، كود المطعم، ربط الفروع، أول مطعم من التطبيق
 -- ============================================================================
 
@@ -10913,7 +10913,7 @@ $$;
 
 
 -- ============================================================================
--- [19/29] egsoft-dashboard-retention.sql
+-- [19/30] egsoft-dashboard-retention.sql
 -- عمر الاحتفاظ ووظايف pg_cron
 -- ============================================================================
 
@@ -11150,7 +11150,7 @@ commit;
 
 
 -- ============================================================================
--- [20/29] egsoft-dashboard-menu-orders.sql
+-- [20/30] egsoft-dashboard-menu-orders.sql
 -- طلبات المنيو (دليفري/تيك أواي) من كود QR
 -- ============================================================================
 
@@ -12005,7 +12005,7 @@ commit;
 
 
 -- ============================================================================
--- [21/29] egsoft-dashboard-menu-order-charges.sql
+-- [21/30] egsoft-dashboard-menu-order-charges.sql
 -- خدمة وضريبة طلبات المنيو بنسب كل نوع طلب
 -- ============================================================================
 
@@ -12485,7 +12485,7 @@ commit;
 
 
 -- ============================================================================
--- [22/29] egsoft-dashboard-order-detail.sql
+-- [22/30] egsoft-dashboard-order-detail.sql
 -- تفاصيل الأوردر الملغي: طلب المالك وسؤال الجهاز وردّه
 -- ============================================================================
 
@@ -12864,7 +12864,7 @@ grant execute on function public.order_detail_result(text, uuid) to anon, authen
 
 
 -- ============================================================================
--- [23/29] egsoft-dashboard-menu-order-contacts-grant.sql
+-- [23/30] egsoft-dashboard-menu-order-contacts-grant.sql
 -- صلاحية push_branch_contacts للتطبيق (anon)
 -- ============================================================================
 
@@ -12892,7 +12892,7 @@ commit;
 
 
 -- ============================================================================
--- [24/29] egsoft-dashboard-branch-remove.sql
+-- [24/30] egsoft-dashboard-branch-remove.sql
 -- إزالة فرع من حساب المالك
 -- ============================================================================
 
@@ -13172,7 +13172,7 @@ $$;
 
 
 -- ============================================================================
--- [25/29] egsoft-dashboard-security-hardening.sql
+-- [25/30] egsoft-dashboard-security-hardening.sql
 -- تقفيل الثغرات: RLS، وقفل الدوال الداخلية، وحدود المحاولات
 -- ============================================================================
 
@@ -14117,7 +14117,7 @@ revoke execute on function public.dashboard_sessions_trim() from anon, authentic
 
 
 -- ============================================================================
--- [26/29] egsoft-dashboard-public-links.sql
+-- [26/30] egsoft-dashboard-public-links.sql
 -- روابط المنيو والدليفري وأكواد الطاولات لكل فرع في نداء واحد
 -- ============================================================================
 
@@ -14286,8 +14286,8 @@ grant execute on function public.dashboard_public_links(text) to anon, authentic
 
 
 -- ============================================================================
--- [27/29] egsoft-dashboard-site-url.sql
--- 
+-- [27/30] egsoft-dashboard-site-url.sql
+-- عنوان الموقع: اللوحة بتقول للمشروع عنوانه أول دخول
 -- ============================================================================
 
 -- ============================================================================
@@ -14347,7 +14347,95 @@ grant execute on function public.dashboard_set_public_site_url(text, text) to an
 
 
 -- ============================================================================
--- [28/29] egsoft-dashboard-menu-slugs.sql
+-- [28/30] egsoft-dashboard-site-paths.sql
+-- مسارات حقيقية (/table، /order، /owner) بدل الـ#
+-- ============================================================================
+
+-- ============================================================================
+-- EGSOFT · Owner Dashboard — مسارات الموقع الحقيقية
+-- ملف تكميلي، آمن لو اتنفّذ أكتر من مرة.
+--
+-- اللي بيغيّره:
+--   1) روابط الموقع بقت مسارات حقيقية بدل الـ#:
+--        /table/<token>   صفحة الطاولة (طاولة واحدة بس)
+--        /order/<slug>    الدليفري والتيك أواي للمحل
+--        /menu/<slug>     صفحة المنيو
+--        /c/<token>       صفحة الشكوى
+--        /owner           لوحة المالك
+--      الأكواد القديمة (#/t/... و #/menu/.../order) لسه شغالة: الموقع بيحوّلها
+--      للمسارات الجديدة أول ما تفتح، فالأكواد اللي اتطبع قبل كده ما بتبوظش.
+--   2) public_site_base() بقت بتقرا عنوان الموقع من app_settings.public_site_url
+--      بدل عنوان ثابت في الكود، فأي مشروع جديد بيطبع روابطه هو.
+-- ============================================================================
+
+-- ----------------------------------------------------------------------------
+-- 0) عنوان الموقع: من الإعدادات، مش من الكود
+-- ----------------------------------------------------------------------------
+create or replace function public.public_site_base()
+returns text
+language sql
+stable
+security definer
+set search_path to ''
+as $function$
+  select rtrim(coalesce((select s.value from public.app_settings s where s.key = 'public_site_url'), ''), '/')
+$function$;
+
+grant execute on function public.public_site_base() to anon, authenticated, service_role;
+
+-- ----------------------------------------------------------------------------
+-- 1) روابط المنيو والدليفري
+-- ----------------------------------------------------------------------------
+create or replace function public.menu_url(p_slug text)
+ returns text
+ language sql
+ stable
+ security definer
+ set search_path to ''
+as $function$
+  select case
+    when coalesce(btrim(p_slug), '') = '' then null
+    else public.public_site_base() || '/menu/' || p_slug
+  end
+$function$;
+
+create or replace function public.menu_delivery_url(p_slug text)
+ returns text
+ language sql
+ stable
+ security definer
+ set search_path to ''
+as $function$
+  select case
+    when coalesce(btrim(p_slug), '') = '' then null
+    else public.public_site_base() || '/order/' || p_slug
+  end
+$function$;
+
+-- ----------------------------------------------------------------------------
+-- 2) رابط الطاولة: /table/<token>
+-- ----------------------------------------------------------------------------
+create or replace function public.table_url(p_token text)
+ returns text
+ language sql
+ stable
+ security definer
+ set search_path to ''
+as $function$
+  select public.public_site_base() || '/table/' || coalesce(p_token, '')
+$function$;
+
+revoke all on function public.menu_url(text) from public, anon, authenticated;
+revoke all on function public.menu_delivery_url(text) from public, anon, authenticated;
+revoke all on function public.table_url(text) from public, anon, authenticated;
+grant execute on function public.menu_url(text) to anon, authenticated, service_role;
+grant execute on function public.menu_delivery_url(text) to anon, authenticated, service_role;
+grant execute on function public.table_url(text) to service_role;
+
+
+
+-- ============================================================================
+-- [29/30] egsoft-dashboard-menu-slugs.sql
 -- عنوان المنيو المقروء، والرابط القديم يفضل شغال
 -- ============================================================================
 
@@ -14771,7 +14859,7 @@ $migrate$;
 
 
 -- ============================================================================
--- [29/29] egsoft-dashboard-order-push.sql
+-- [30/30] egsoft-dashboard-order-push.sql
 -- إشعار المطبخ بالطلب الجديد فورًا (pg_net)
 -- ============================================================================
 

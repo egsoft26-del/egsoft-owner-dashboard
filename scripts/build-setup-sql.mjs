@@ -48,7 +48,9 @@ const WHAT = {
   'egsoft-dashboard-security-hardening.sql': 'تقفيل الثغرات: RLS، وقفل الدوال الداخلية، وحدود المحاولات',
   'egsoft-dashboard-public-links.sql': 'روابط المنيو والدليفري وأكواد الطاولات لكل فرع في نداء واحد',
   'egsoft-dashboard-menu-slugs.sql': 'عنوان المنيو المقروء، والرابط القديم يفضل شغال',
-  'egsoft-dashboard-order-push.sql': 'إشعار المطبخ بالطلب الجديد فورًا (pg_net)'
+  'egsoft-dashboard-order-push.sql': 'إشعار المطبخ بالطلب الجديد فورًا (pg_net)',
+  'egsoft-dashboard-site-url.sql': 'عنوان الموقع: اللوحة بتقول للمشروع عنوانه أول دخول',
+  'egsoft-dashboard-site-paths.sql': 'مسارات حقيقية (/table، /order، /owner) بدل الـ#'
 }
 
 // أي ملف egsoft-dashboard-*.sql في الجذر مش في القايمة دي معناه إن الملف النهائي ناقصه حاجة.

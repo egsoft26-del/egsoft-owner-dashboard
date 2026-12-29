@@ -7,7 +7,7 @@ import { OrderPage } from './screens/OrderPage'
 import { MenuOrderPage } from './screens/MenuOrderPage'
 import { ComplaintPage } from './screens/ComplaintPage'
 import { CustomerHome } from './screens/CustomerHome'
-import { resolveRoute, type PublicRoute } from './lib/route'
+import { canonicalPath, routeFromPath, upgradeHashAddress, resolveRoute, type PublicRoute } from './lib/route'
 
 /**
  * الصفحات العامة بتتحدد من الرابط: المنيو، صفحة الطاولة، صفحة الشكوى، وصفحة
@@ -20,17 +20,34 @@ import { resolveRoute, type PublicRoute } from './lib/route'
 const sameRoute = (a: PublicRoute, b: PublicRoute) =>
   a.kind === b.kind && ('slug' in a ? a.slug : '') === ('slug' in b ? b.slug : '')
 
+// المسار الحقيقي هو الأساس. العنوان القديم بالـ# بيتحوّل للمسار الجديد أول ما الصفحة تفتح،
+// فالأكواد اللي اتطبع قبل التغيير ده بتفضل شغالة.
+const readRoute = (): PublicRoute => {
+  const path = routeFromPath(window.location.pathname)
+  if (path) return path
+  const upgrade = upgradeHashAddress(window.location.pathname, window.location.hash)
+  if (upgrade) {
+    window.history.replaceState(null, '', upgrade)
+    return routeFromPath(upgrade) || resolveRoute(window.location.hash)
+  }
+  return resolveRoute(window.location.hash)
+}
+
 function Root() {
-  const [route, setRoute] = useState<PublicRoute>(() => resolveRoute(window.location.hash))
+  const [route, setRoute] = useState<PublicRoute>(() => readRoute())
 
   useEffect(() => {
-    const onHash = () => {
-      const next = resolveRoute(window.location.hash)
+    const onAddressChange = () => {
+      const next = readRoute()
       // نفس الصفحة = مفيش إعادة رسم، عشان تنقّل اللوحة بين شاشاتها ما يلمسش حالتها
       setRoute((current) => (sameRoute(current, next) ? current : next))
     }
-    window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
+    window.addEventListener('popstate', onAddressChange)
+    window.addEventListener('hashchange', onAddressChange)
+    return () => {
+      window.removeEventListener('popstate', onAddressChange)
+      window.removeEventListener('hashchange', onAddressChange)
+    }
   }, [])
 
   // عنوان التاب: اللوحة اسمها لوحدها، وصفحات العميل باسم الموقع
