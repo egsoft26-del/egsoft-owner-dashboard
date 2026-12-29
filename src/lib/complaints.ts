@@ -1,5 +1,6 @@
 import { hashComplaintToken } from './route'
 import { supabase } from './supabase'
+import { readSession } from './session'
 
 /**
  * شكاوى العملاء: الصفحة العامة اللي الزائر بيفتحها من كود QR على الفاتورة،
@@ -93,7 +94,12 @@ export async function loadOwnerComplaints(
   limit = 100
 ): Promise<{ ok: boolean; unread: number; rows: Complaint[]; error?: string }> {
   if (!supabase) return { ok: false, unread: 0, rows: [], error: 'مفيش اتصال بقاعدة البيانات.' }
-  const { data, error } = await supabase.rpc('owner_complaints', { p_limit: limit })
+  // المالك داخل بتوكن جلسة الموقع، مش بجلسة auth: بنقرا بيه عشان الصندوق ما يقولش
+  // «لازم تسجل دخول» لمالك داخل فعلًا.
+  const session = readSession()
+  const { data, error } = session
+    ? await supabase.rpc('dashboard_complaints', { p_token: session.token, p_limit: limit })
+    : await supabase.rpc('owner_complaints', { p_limit: limit })
   if (error) return { ok: false, unread: 0, rows: [], error: error.message }
   const result = (data ?? {}) as { ok?: boolean; unread?: number; rows?: Complaint[]; error?: string }
   return {
@@ -107,7 +113,10 @@ export async function loadOwnerComplaints(
 /** تعليم شكوى كمقروءة. الحالة بتتخزن في القاعدة، فالتطبيق والموقع بيفضلوا متفقين. */
 export async function markComplaintRead(id: string): Promise<boolean> {
   if (!supabase) return false
-  const { data, error } = await supabase.rpc('owner_complaint_read', { p_complaint_id: id })
+  const session = readSession()
+  const { data, error } = session
+    ? await supabase.rpc('dashboard_complaint_read', { p_token: session.token, p_complaint_id: id })
+    : await supabase.rpc('owner_complaint_read', { p_complaint_id: id })
   if (error) return false
   return Boolean((data as { ok?: boolean } | null)?.ok)
 }

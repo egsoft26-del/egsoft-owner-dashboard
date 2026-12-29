@@ -42,9 +42,8 @@ function lastSyncLabel(branch: Branch): string {
 
 export function MoreScreen(props: MoreProps) {
   const returns = mergeReturns(props.days)
-  const lowStock = props.inventory.filter(
-    (row) => row.currency === props.currency && row.quantity < row.reorderLevel
-  ).length
+  const stockRows = props.inventory.filter((row) => row.currency === props.currency)
+  const lowStock = stockRows.filter((row) => row.quantity < row.reorderLevel).length
 
   return (
     <div className="stack">
@@ -73,7 +72,7 @@ export function MoreScreen(props: MoreProps) {
         <MoreRow
           icon={<BoxIcon size={16} />}
           label="المخزن"
-          value={`${lowStock} صنف تحت حد الطلب`}
+          value={stockRows.length ? `${lowStock} صنف تحت حد الطلب` : 'الفرع ما بعتش المخزن'}
           onClick={() => props.onNavigate('inventory')}
         />
       </Card>
