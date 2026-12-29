@@ -499,11 +499,12 @@ export function StaffCard({ shifts, branchName }: { shifts: StaffShift[]; branch
               <span className="times">{shiftTimes(shift)}</span>
             </div>
             {shift.lateMinutes > 0 ? <span className="pill late">متأخر {shift.lateMinutes} د</span> : null}
-            <span className={`pill ${shift.checkedIn ? 'in' : 'out'}`}>
+            {/* الحالة بس هنا؛ الأوقات كلها في سطر الأوقات تحت الاسم، عشان ما تتكررش */}
+            <span className={`pill ${shift.checkedIn ? (shift.checkOutAt ? 'out' : 'in') : 'out'}`}>
               {shift.checkedIn && shift.checkInAt
                 ? shift.checkOutAt
-                  ? `خرج · ${timeLabel(shift.checkOutAt)}`
-                  : 'لسه موجود'
+                  ? 'خرج'
+                  : 'حاضر'
                 : shift.status === 'absent'
                   ? 'غايب'
                   : 'لم يسجل'}
