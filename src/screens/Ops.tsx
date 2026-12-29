@@ -4,8 +4,11 @@ import { Card, CardHead, Empty, KeyValue, StaffCard } from '../components/ui'
 import type { ScreenProps } from './shared'
 
 export function OpsScreen(props: ScreenProps) {
-  const { currency, isToday, ops } = props
+  const { currency, isToday, ops, calendarToday } = props
   const branches = ops.filter((branch) => branch.currency === currency)
+  // بعد نص الليل الصفوف اللي في الإيد بتبقى بتاعة أمس، فبنستنى حضور اليوم الجديد
+  const staffOf = (branch: (typeof branches)[number]) =>
+    branch.calendarDate && branch.calendarDate !== calendarToday ? [] : branch.staff
 
   return (
     <div className="stack">
@@ -79,9 +82,9 @@ export function OpsScreen(props: ScreenProps) {
 
               <div className="span2">
                 <StaffCard
-                  shifts={branch.staff}
+                  shifts={staffOf(branch)}
                   branchName={branch.branchName}
-                  dateLabel={branch.calendarDate ? shortDayLabel(branch.calendarDate) : undefined}
+                  dateLabel={shortDayLabel(calendarToday)}
                 />
               </div>
             </div>
