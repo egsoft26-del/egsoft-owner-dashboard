@@ -221,6 +221,10 @@ grant execute on function public.order_push_tick() to service_role;
 -- ----------------------------------------------------------------------------
 do $cron$
 begin
+  if not exists (select 1 from pg_extension where extname = 'pg_cron') then
+    raise notice 'pg_cron مش متاح على القاعدة دي: جدولة الإشعارات هتشتغل لما الامتداد يتفعّل.';
+    return;
+  end if;
   if exists (select 1 from cron.job where jobname = 'order-push-tick') then
     perform cron.unschedule('order-push-tick');
   end if;

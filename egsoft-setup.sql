@@ -54,6 +54,26 @@ create extension if not exists pgcrypto with schema extensions;
 -- ============================================================================
 
 -- ============================================================================
+-- 0) الامتدادات اللي الملفات الجاية بتستخدمها
+-- ============================================================================
+-- على Supabase الاتنين متاحين وبيتفعّلوا من هنا. لو القاعدة مش عليها الامتدادات
+-- (نسخة محلية مثلًا) بنكمّل من غيرهم: الجداول والدوال بتتعمل عادي، والوظايف
+-- المجدولة بتتخطى بهدوء لحد ما الامتداد يتفعّل.
+do $$
+begin
+  begin
+    create extension if not exists pg_cron;
+  exception when others then
+    raise notice 'pg_cron مش متاح على القاعدة دي: الوظايف المجدولة هتتخطى.';
+  end;
+  begin
+    create extension if not exists pg_net;
+  exception when others then
+    raise notice 'pg_net مش متاح على القاعدة دي: إشعارات Push هتشتغل لما الامتداد يتفعّل.';
+  end;
+end $$;
+
+-- ============================================================================
 -- 1) الجداول
 -- ============================================================================
 
@@ -15079,6 +15099,10 @@ grant execute on function public.order_push_tick() to service_role;
 -- ----------------------------------------------------------------------------
 do $cron$
 begin
+  if not exists (select 1 from pg_extension where extname = 'pg_cron') then
+    raise notice 'pg_cron مش متاح على القاعدة دي: جدولة الإشعارات هتشتغل لما الامتداد يتفعّل.';
+    return;
+  end if;
   if exists (select 1 from cron.job where jobname = 'order-push-tick') then
     perform cron.unschedule('order-push-tick');
   end if;
