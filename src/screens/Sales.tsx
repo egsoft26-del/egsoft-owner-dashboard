@@ -29,10 +29,9 @@ export function SalesScreen(props: ScreenProps) {
       <DiscountsCard discounts={discounts} currency={currency} />
 
       <Card>
-        <CardHead title="متوسط الطلب وعمولة الدليفري" />
-        <KeyValue label="متوسط الطلب" value={formatMoney(totals.averageOrder, currency, true)} />
+        <CardHead title="عمولة الدليفري" />
         <KeyValue
-          label="عمولة الدليفري"
+          label="إجمالي عمولة الدليفري"
           value={
             totals.deliveryCommission === null
               ? 'الفرع ما بعتهاش'

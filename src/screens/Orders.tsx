@@ -1,4 +1,4 @@
-import { currencySymbol, formatAmount, formatMoney } from '../lib/format'
+import { formatAmount, formatMoney } from '../lib/format'
 import type { BranchDay, CurrencyCode } from '../data/types'
 
 /**
@@ -18,10 +18,7 @@ export function OrdersSection({
   /** ملخص المبيعات لسه بيتحمّل: الأرقام اللي تحت مش أرقام حقيقية لسه */
   loading?: boolean
 }) {
-  const orders = days.reduce((sum, day) => sum + day.orders, 0)
   const cancelled = days.reduce((sum, day) => sum + day.cancelledOrders, 0)
-  const sales = days.reduce((sum, day) => sum + day.sales, 0)
-  const average = orders ? sales / orders : 0
 
   // ساعات اليوم كلها في صف واحد، مجمّعة على الفروع المعروضة
   const byHour = new Map<string, { orders: number; sales: number; sort: number }>()
@@ -49,17 +46,8 @@ export function OrdersSection({
 
   return (
     <div className="orders-wrap">
+      {/* عدد الطلبات والمتوسط بيتقالوا مرة واحدة فوق؛ هنا اللي مش موجود هناك */}
       <div className="statgrid">
-        <div className="bigstat">
-          <span className="k">عدد الطلبات</span>
-          <b className="num">{formatAmount(orders)}</b>
-          <span className="sub">طلب · {branchLabel}</span>
-        </div>
-        <div className="bigstat">
-          <span className="k">متوسط الطلب</span>
-          <b className="num">{formatAmount(average, true)}</b>
-          <span className="sub">{currencySymbol(currency)} للطلب</span>
-        </div>
         <div className={`bigstat ${cancelled ? 'warn' : ''}`}>
           <span className="k">طلبات ملغية</span>
           <b className="num">{formatAmount(cancelled)}</b>
