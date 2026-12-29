@@ -11,12 +11,22 @@ import {
   regenerateMenuSlug,
   saveMenuSlug,
   type BranchMenuRow,
-  type PublicLinkRow,
   type PublicLinkTable
 } from '../lib/menu'
 
 /** صف الفرع في الكارت: بيانات المنيو + الرابطين + أكواد الطاولات */
-type Row = BranchMenuRow & { delivery_url: string; tables: PublicLinkTable[] }
+type Row = {
+  id: string
+  name: string
+  menu_slug: string | null
+  menu_url: string | null
+  revision: number
+  is_published: boolean
+  updated_at: string | null
+  items_count: number
+  delivery_url: string
+  tables: PublicLinkTable[]
+}
 
 const when = (iso: string | null) =>
   iso
@@ -48,19 +58,34 @@ export function MenuCard() {
   const [slugNote, setSlugNote] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null)
 
   const reload = async () => {
+    // الفروع بتيجي من الروابط العامة (بتشتغل بجلسة الموقع)، وبيانات المنيو
+    // (عدد الأصناف وآخر تحديث) بتتضاف عليها لو متاحة.
     const [menus, links] = await Promise.all([listBranchMenus(), listPublicLinks()])
-    const byId = new Map<string, PublicLinkRow>((links.rows ?? []).map((row) => [row.id, row]))
-    setRows(
-      menus.rows.map((row) => {
-        const link = byId.get(row.id)
-        return {
+    const meta = new Map<string, BranchMenuRow>((menus.rows ?? []).map((row) => [row.id, row]))
+    const source: Row[] = links.rows.length
+      ? links.rows.map((row) => {
+          const extra = meta.get(row.id)
+          return {
+            id: row.id,
+            name: row.name,
+            menu_slug: row.menu_slug,
+            menu_url: row.menu_url ?? extra?.menu_url ?? null,
+            revision: extra?.revision ?? 0,
+            is_published: row.is_published ?? extra?.is_published ?? false,
+            updated_at: extra?.updated_at ?? null,
+            items_count: extra?.items_count ?? 0,
+            delivery_url: row.delivery_url ?? menuDeliveryUrl(row.menu_url),
+            tables: row.tables ?? []
+          }
+        })
+      : menus.rows.map((row) => ({
           ...row,
-          delivery_url: link?.delivery_url ?? menuDeliveryUrl(row.menu_url),
-          tables: link?.tables ?? []
-        }
-      })
-    )
-    setError(menus.error ?? links.error ?? '')
+          menu_url: row.menu_url ?? null,
+          delivery_url: menuDeliveryUrl(row.menu_url),
+          tables: []
+        }))
+    setRows(source)
+    setError(links.rows.length ? '' : menus.error ?? links.error ?? '')
     setLoaded(true)
   }
 
@@ -88,14 +113,14 @@ export function MenuCard() {
     }
   }
 
-  const openSlugEditor = (row: BranchMenuRow) => {
+  const openSlugEditor = (row: Row) => {
     setEditing(row.id)
     setDraft(row.menu_slug ?? '')
     setSlugNote(null)
     setError('')
   }
 
-  const saveSlug = async (row: BranchMenuRow) => {
+  const saveSlug = async (row: Row) => {
     const clean = draft.trim().toLowerCase()
     if (!clean) return
     setBusy(true)
@@ -121,7 +146,7 @@ export function MenuCard() {
     await reload()
   }
 
-  const regenerate = async (row: BranchMenuRow) => {
+  const regenerate = async (row: Row) => {
     setBusy(true)
     setError('')
     const result = await regenerateMenuSlug(row.id)
@@ -165,25 +190,31 @@ export function MenuCard() {
                     <span>آخر تحديث {when(row.updated_at)}</span>
                   </div>
 
-                  <div className="qrrow">
-                    <div className="qrimg">
-                      <QRCodeSVG value={row.menu_url} size={96} level="M" marginSize={2} />
-                    </div>
-                    <div className="qrside">
-                      <span className="qrlabel">رابط المنيو</span>
-                      <div className="menulink" dir="ltr">
-                        {row.menu_url}
+                  {row.menu_url ? (
+                    <div className="qrrow">
+                      <div className="qrimg">
+                        <QRCodeSVG value={row.menu_url} size={96} level="M" marginSize={2} />
                       </div>
-                      <div className="rowline">
-                        <button type="button" className="secondarybtn" onClick={() => void copy(row.menu_url, row.id)}>
-                          {copied === row.id ? 'اتنسخ' : 'نسخ الرابط'}
-                        </button>
-                        <a className="secondarybtn" href={row.menu_url} target="_blank" rel="noreferrer">
-                          فتح المنيو
-                        </a>
+                      <div className="qrside">
+                        <span className="qrlabel">رابط المنيو</span>
+                        <div className="menulink" dir="ltr">
+                          {row.menu_url}
+                        </div>
+                        <div className="rowline">
+                          <button
+                            type="button"
+                            className="secondarybtn"
+                            onClick={() => void copy(row.menu_url ?? '', row.id)}
+                          >
+                            {copied === row.id ? 'اتنسخ' : 'نسخ الرابط'}
+                          </button>
+                          <a className="secondarybtn" href={row.menu_url} target="_blank" rel="noreferrer">
+                            فتح المنيو
+                          </a>
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  ) : null}
 
                   {/* رابط الدليفري: دايم، بيتنشر على السوشيال، مالوش علاقة بأي طاولة */}
                   <div className="qrrow linkrow">
