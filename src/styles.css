@@ -1172,6 +1172,15 @@ input[type='time'] {
   color: var(--dim);
 }
 
+/* سطر أوقات الحضور تحت اسم الموظف: دخل، خرج، والساعات */
+.srow .nm .times {
+  display: block;
+  margin-top: 1px;
+  font-size: 10px;
+  color: var(--dim);
+  white-space: normal;
+}
+
 .pill {
   font-size: 10px;
   font-weight: 600;

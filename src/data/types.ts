@@ -150,6 +150,10 @@ export interface StaffShift {
   role: string
   checkedIn: boolean
   checkInAt: string | null
+  /** وقت الخروج. null وهو لسه جوه، أو لو الفرع ما بعتوش */
+  checkOutAt: string | null
+  /** present / late / absent زي ما التطبيق بيبعتها. فاضي = مش مبعوتة */
+  status: string
   lateMinutes: number
 }
 

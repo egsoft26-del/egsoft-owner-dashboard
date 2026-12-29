@@ -15,6 +15,7 @@ import {
   formatAmount,
   formatMoney,
   formatQuantity,
+  formatSpan,
   orderKindLabel,
   paymentLabel,
   timeLabel,
@@ -460,6 +461,22 @@ export function OrdersCard({
   )
 }
 
+/** سطر الأوقات تحت الاسم: الدخول، الخروج، والساعات بينهم. */
+function shiftTimes(shift: StaffShift): string {
+  if (!shift.checkInAt) {
+    return shift.status === 'absent' ? 'غايب النهاردة' : 'الفرع ما بعتش تسجيله'
+  }
+  const parts = [`دخل ${timeLabel(shift.checkInAt)}`]
+  if (shift.checkOutAt) {
+    parts.push(`خرج ${timeLabel(shift.checkOutAt)}`)
+    const span = formatSpan(shift.checkInAt, shift.checkOutAt)
+    if (span) parts.push(span)
+  } else {
+    parts.push('لسه موجود')
+  }
+  return parts.join(' · ')
+}
+
 export function StaffCard({ shifts, branchName }: { shifts: StaffShift[]; branchName?: string }) {
   const present = shifts.filter((shift) => shift.checkedIn).length
   // مفيش أسماء خالص = الفرع ما بعتش حضور، مش «صفر حاضر». الرقم بيبان بس لما يوصل اسم حد.
@@ -479,10 +496,17 @@ export function StaffCard({ shifts, branchName }: { shifts: StaffShift[]; branch
             <div className="nm">
               <b>{shift.name}</b>
               <span>{shift.role || 'موظف'}</span>
+              <span className="times">{shiftTimes(shift)}</span>
             </div>
             {shift.lateMinutes > 0 ? <span className="pill late">متأخر {shift.lateMinutes} د</span> : null}
             <span className={`pill ${shift.checkedIn ? 'in' : 'out'}`}>
-              {shift.checkedIn && shift.checkInAt ? `حاضر · ${timeLabel(shift.checkInAt)}` : 'لم يسجل'}
+              {shift.checkedIn && shift.checkInAt
+                ? shift.checkOutAt
+                  ? `خرج · ${timeLabel(shift.checkOutAt)}`
+                  : 'لسه موجود'
+                : shift.status === 'absent'
+                  ? 'غايب'
+                  : 'لم يسجل'}
             </span>
           </div>
         ))

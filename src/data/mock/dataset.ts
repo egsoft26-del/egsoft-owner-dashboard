@@ -579,12 +579,18 @@ export function buildOps(config: MockBranchConfig, today: string, now: Date = ne
     const checkIn = new Date(`${today}T00:00:00`)
     checkIn.setMinutes(checkInMinutes)
     const checkedIn = !absent && checkIn.getTime() <= now.getTime()
+    // في البيانات التجريبية: اللي دخل بدري خرج بعد 8 ساعات، واللي لسه في نوبته مخرجش
+    const checkOut = checkedIn && checkInMinutes + 480 <= now.getMinutes() + 60 * 12
+      ? new Date(checkIn.getTime() + 8 * 60 * 60 * 1000)
+      : null
     return {
       id: `${config.id}-emp-${index}`,
       name: member.name,
       role: member.role,
       checkedIn,
       checkInAt: checkedIn ? checkIn.toISOString() : null,
+      checkOutAt: checkOut ? checkOut.toISOString() : null,
+      status: absent ? 'absent' : lateBy > 0 ? 'late' : 'present',
       lateMinutes: checkedIn && lateBy > 0 ? lateBy : 0
     }
   })
