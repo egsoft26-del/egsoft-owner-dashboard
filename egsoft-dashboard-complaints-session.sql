@@ -16,7 +16,6 @@
 create or replace function public.dashboard_complaints(p_token text, p_limit integer default 100)
 returns jsonb
 language plpgsql
-stable
 security definer
 set search_path = ''
 as $$

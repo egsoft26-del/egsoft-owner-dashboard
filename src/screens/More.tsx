@@ -15,6 +15,8 @@ interface MoreProps extends ScreenProps {
   onNavigate: (route: Route) => void
   alertCount: number
   complaintCount: number
+  /** إجمالي الشكاوى، مش غير المقروءة بس */
+  complaintTotal: number
   sourceLabel: string
   sourceNote: string
   branches: Branch[]
@@ -51,7 +53,13 @@ export function MoreScreen(props: MoreProps) {
         <MoreRow
           icon={<MailIcon size={16} />}
           label="شكاوى العملاء"
-          value={props.complaintCount ? `${props.complaintCount} شكوى جديدة` : 'مفيش شكاوى جديدة'}
+          value={
+            !props.complaintTotal
+              ? 'مفيش شكاوى'
+              : props.complaintCount
+                ? `${props.complaintCount} غير مقروءة · ${props.complaintTotal} إجمالي`
+                : `${props.complaintTotal} شكوى · مفيش غير مقروءة`
+          }
           onClick={() => props.onNavigate('complaints')}
         />
         <MoreRow
