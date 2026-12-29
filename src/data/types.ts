@@ -45,6 +45,11 @@ export interface SoldItem {
   category: string
   quantity: number
   revenue: number
+  /**
+   * وحدة الكمية زي ما التطبيق بيبعتها: «دقيقة» لشرائح الواي فاي، «قطعة» لأي حاجة تانية.
+   * فاضية = التطبيق ما بعتهاش، واللوجو بيكتب «مرة» زي الأول.
+   */
+  unit?: string
 }
 
 export interface ExpenseLine {

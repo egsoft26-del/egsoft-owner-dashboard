@@ -14,6 +14,7 @@ import {
   dayLabel,
   formatAmount,
   formatMoney,
+  formatQuantity,
   orderKindLabel,
   paymentLabel,
   timeLabel,
@@ -268,10 +269,10 @@ export function TopItemsCard({
   items,
   limit,
   title = 'أكتر الأصناف مبيعًا',
-  note = 'بالعدد: عدد المرات اللي الصنف اتباع فيها في اليوم المختار. الأصناف اللي اتباعت في أكتر من ساعة بتتجمع مع بعض.',
+  note = 'بالعدد اللي الفرع بيبعته: مرات البيع، أو الدقايق في حالة شرائح الواي فاي. الأصناف اللي اتباعت في أكتر من ساعة بتتجمع مع بعض.',
   tag
 }: {
-  items: { name: string; quantity: number; category?: string }[]
+  items: { name: string; quantity: number; category?: string; unit?: string }[]
   limit?: number
   title?: string
   note?: string
@@ -298,8 +299,8 @@ export function TopItemsCard({
                   ) : null}
                 </span>
                 <span className="qty">
-                  <b>{formatAmount(item.quantity)}</b>
-                  <small>مرة</small>
+                  <b>{formatQuantity(item.quantity, item.unit).value}</b>
+                  <small>{formatQuantity(item.quantity, item.unit).unit}</small>
                 </span>
               </div>
             ))}

@@ -169,13 +169,16 @@ function mergeItems(rows: SummaryRow[]): SoldItem[] {
       const name = firstText(item, ['name', 'item', 'title', 'item_name']) || 'صنف'
       // التجميع بمعرّف المنتج. الاسم للعرض بس.
       const key = id ? `id:${id}` : `anonymous:${anonymous++}`
+      const unit = firstText(item, ['unit'])
       const current = map.get(key) ?? {
         id,
         name: name.trim(),
         category: firstText(item, ['category', 'group']),
         quantity: 0,
-        revenue: 0
+        revenue: 0,
+        unit
       }
+      if (!current.unit && unit) current.unit = unit
       current.quantity += firstNumber(item, ['quantity', 'qty', 'count', 'units', 'sold'])
       current.revenue += firstNumber(item, ['revenue', 'amount', 'total', 'sales'])
       map.set(key, current)
