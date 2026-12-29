@@ -412,6 +412,7 @@ export const supabaseSource: DashboardSource = {
       branchName: branch.name,
       currency: branch.currency,
       date: today,
+      calendarDate: today,
       isOpen: branch.isOpen,
       opensAt: branch.opensAt,
       closesAt: branch.closesAt,
