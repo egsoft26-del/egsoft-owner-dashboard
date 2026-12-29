@@ -1,4 +1,4 @@
-import { formatMoney, timeLabel } from '../lib/format'
+import { formatMoney, shortDayLabel, timeLabel } from '../lib/format'
 import { branchHealth } from '../lib/health'
 import { Card, CardHead, Empty, KeyValue, StaffCard } from '../components/ui'
 import type { ScreenProps } from './shared'
@@ -10,8 +10,8 @@ export function OpsScreen(props: ScreenProps) {
   return (
     <div className="stack">
       <div className="notice info">
-        الحضور بيتعرض لليوم الحالي بس. أول ما يبدأ يوم تشغيلي جديد الصفحة بتفتح من أول وجديد، ومفيش رجوع لحضور
-        الأيام اللي فاتت.
+        الحضور بيتسجل بتاريخ اليوم الحقيقي، مش بتاريخ يوم التشغيل: يوم التشغيل ممكن يبقى قبل التاريخ أو بعده.
+        الدرج والأرقام فوق بيتبعوا يوم التشغيل المختار. الحضور لليوم الحقيقي بس، ومفيش رجوع لأيام فاتت.
       </div>
 
       {!isToday ? (
@@ -52,7 +52,7 @@ export function OpsScreen(props: ScreenProps) {
 
               <Card>
                 <CardHead
-                  title="درج الكاشير"
+                  title="درج الكاشير · يوم التشغيل"
                   tag={drawer ? (drawer.isClosed ? 'اتقفل' : 'مفتوح') : 'مفيش بيانات'}
                 />
                 {drawer ? (
@@ -78,7 +78,11 @@ export function OpsScreen(props: ScreenProps) {
               </Card>
 
               <div className="span2">
-                <StaffCard shifts={branch.staff} branchName={branch.branchName} />
+                <StaffCard
+                  shifts={branch.staff}
+                  branchName={branch.branchName}
+                  dateLabel={branch.calendarDate ? shortDayLabel(branch.calendarDate) : undefined}
+                />
               </div>
             </div>
           )

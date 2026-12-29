@@ -600,6 +600,7 @@ export function buildOps(config: MockBranchConfig, today: string, now: Date = ne
     branchName: config.name,
     currency: config.currency,
     date: today,
+    calendarDate: today,
     isOpen: isOpenNow(config, now),
     opensAt: config.opensAt,
     closesAt: config.closesAt,

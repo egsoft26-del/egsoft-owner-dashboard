@@ -167,6 +167,8 @@ export interface BranchOps {
   closesAt: string
   drawer: Drawer | null
   staff: StaffShift[]
+  /** التاريخ الميلادي الحقيقي اللي الحضور بيتسجل تحته — مش يوم التشغيل */
+  calendarDate: string
 }
 
 export interface InventoryRow {

@@ -477,14 +477,23 @@ function shiftTimes(shift: StaffShift): string {
   return parts.join(' · ')
 }
 
-export function StaffCard({ shifts, branchName }: { shifts: StaffShift[]; branchName?: string }) {
+export function StaffCard({
+  shifts,
+  branchName,
+  dateLabel
+}: {
+  shifts: StaffShift[]
+  branchName?: string
+  /** التاريخ الميلادي الحقيقي اللي الحضور بيتسجل تحته */
+  dateLabel?: string
+}) {
   const present = shifts.filter((shift) => shift.checkedIn).length
   // مفيش أسماء خالص = الفرع ما بعتش حضور، مش «صفر حاضر». الرقم بيبان بس لما يوصل اسم حد.
   const sent = shifts.length > 0
   return (
     <Card>
       <CardHead
-        title={branchName ? `حضور اليوم · ${branchName}` : 'حضور اليوم'}
+        title={[dateLabel ? `حضور ${dateLabel}` : 'حضور اليوم', branchName].filter(Boolean).join(' · ')}
         tag={sent ? `${present} من ${shifts.length}` : 'مفيش بيانات'}
       />
       {shifts.length ? (
@@ -512,7 +521,9 @@ export function StaffCard({ shifts, branchName }: { shifts: StaffShift[]; branch
           </div>
         ))
       ) : (
-        <Empty text="الفرع ما بعتش حضور النهاردة. الحضور بيتعرض لما تطبيق الفرع يبعت أسماء الموظفين وتسجيلهم." />
+        <Empty
+          text={`الفرع ما بعتش حضور ${dateLabel ?? 'النهاردة'}. الحضور بيتسجل بتاريخ اليوم الحقيقي، وبيتعرض لما تطبيق الفرع يبعت أسماء الموظفين وتسجيلهم.`}
+        />
       )}
     </Card>
   )
