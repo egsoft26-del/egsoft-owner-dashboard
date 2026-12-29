@@ -10,6 +10,10 @@ import {
   hashMenuOrderSlug,
   hashTableToken,
   lastMenuSlug,
+  menuSlugFromAddress,
+  menuOrderSlugFromAddress,
+  tableTokenFromAddress,
+  complaintTokenFromAddress,
   resolveRoute,
   routeFromPath,
   canonicalPath,
@@ -125,4 +129,20 @@ test('canonicalPath بيرجّع نفس المسار اللي بيتقرا من�
     assert.ok(route, path)
     assert.equal(canonicalPath(route), path)
   }
+})
+
+test('الصفحات بتقرا سلاجها من المسار، والـhash احتياطي', () => {
+  assert.equal(menuSlugFromAddress('/menu/nesta-menu', ''), 'nesta-menu')
+  assert.equal(menuSlugFromAddress('/', '#/menu/nesta-menu'), 'nesta-menu')
+  assert.equal(menuOrderSlugFromAddress('/order/nesta-menu', ''), 'nesta-menu')
+  assert.equal(menuOrderSlugFromAddress('/', '#/menu/nesta-menu/order'), 'nesta-menu')
+  assert.equal(tableTokenFromAddress('/table/qy3wh8pjg4', ''), 'qy3wh8pjg4')
+  assert.equal(tableTokenFromAddress('/', '#/t/qy3wh8pjg4'), 'qy3wh8pjg4')
+  assert.equal(complaintTokenFromAddress('/c/abc123', ''), 'abc123')
+  assert.equal(complaintTokenFromAddress('/', '#/c/abc123'), 'abc123')
+})
+
+test('مسار صفحة تانية ما بياخدش سلاج من الـhash', () => {
+  assert.equal(menuSlugFromAddress('/owner', '#/menu/nesta-menu'), '')
+  assert.equal(tableTokenFromAddress('/menu/nesta-menu', '#/t/qy3wh8pjg4'), '')
 })

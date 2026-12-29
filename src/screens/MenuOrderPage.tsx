@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { money, priceLabel } from '../lib/menu'
-import { orderPath } from '../lib/route'
+import { menuOrderSlugFromAddress, orderPath } from '../lib/route'
 import { CategoryChips, useCategoryFilter } from '../components/CategoryTabs'
 import {
   contactLine,
   loadMenuOrder,
-  menuOrderSlugFromHash,
   menuOrderStatus,
   submitMenuOrder,
   type MenuOrderInfo,
@@ -97,7 +96,7 @@ const clockOf = (iso?: string | null) => {
  * الأسعار المعروضة للعرض بس — السيرفر بيحسبها من منيوه هو.
  */
 export function MenuOrderPage() {
-  const [slug, setSlug] = useState(menuOrderSlugFromHash())
+  const [slug, setSlug] = useState(menuOrderSlugFromAddress())
   const [info, setInfo] = useState<MenuOrderInfo | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')

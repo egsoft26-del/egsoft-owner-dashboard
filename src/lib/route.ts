@@ -136,3 +136,60 @@ export function upgradeHashAddress(pathname: string, hash: string): string {
   if (route.kind === 'home') return ''
   return canonicalPath(route)
 }
+
+// ---------------------------------------------------------------------------
+// الصفحات بتقرا عنوانها من العنوان اللي في الشريط: المسار الحقيقي الأول،
+// والـhash احتياطي — عشان الروابط القديمة اللي على الأكواد المطبوعة تفضل شغالة.
+// ---------------------------------------------------------------------------
+
+/** المسار الحقيقي لو العنوان مسار صفحة، وإلا null. */
+export function addressRoute(pathname: string = window.location.pathname): PublicRoute | null {
+  try {
+    return routeFromPath(pathname)
+  } catch {
+    return null
+  }
+}
+
+/** سلاج المنيو من العنوان: /menu/<slug> أو #/menu/<slug>. */
+export function menuSlugFromAddress(
+  pathname: string = window.location.pathname,
+  hash: string = window.location.hash
+): string {
+  const route = addressRoute(pathname)
+  if (route?.kind === 'menu') return route.slug
+  if (route) return ''
+  return hashMenuSlug(hash)
+}
+
+/** سلاج طلب الدليفري: /order/<slug> أو #/menu/<slug>/order. */
+export function menuOrderSlugFromAddress(
+  pathname: string = window.location.pathname,
+  hash: string = window.location.hash
+): string {
+  const route = addressRoute(pathname)
+  if (route?.kind === 'menu-order') return route.slug
+  if (route) return ''
+  return hashMenuOrderSlug(hash)
+}
+
+/** توكن الطاولة: /table/<token> أو #/t/<token>. */
+export function tableTokenFromAddress(
+  pathname: string = window.location.pathname,
+  hash: string = window.location.hash
+): string {
+  const route = addressRoute(pathname)
+  if (route?.kind === 'table') return route.slug
+  if (route) return ''
+  return hashTableToken(hash)
+}
+
+/** توكن الشكوى: /c/<token> أو #/c/<token>. */
+export function complaintTokenFromAddress(
+  pathname: string = window.location.pathname,
+  hash: string = window.location.hash
+): string {
+  const parts = String(pathname || '/').split('/').filter(Boolean)
+  if (parts.length === 2 && parts[0].toLowerCase() === 'c' && TOKEN.test(parts[1])) return parts[1].toLowerCase()
+  return hashComplaintToken(hash)
+}

@@ -6,12 +6,12 @@ import {
   RATING_LABELS,
   REASON_CODES,
   REASON_LABELS,
-  complaintTokenFromHash,
   loadComplaintShop,
   submitComplaint,
   type ComplaintReason,
   type ComplaintShop
 } from '../lib/complaints'
+import { complaintTokenFromAddress } from '../lib/route'
 
 /**
  * صفحة الشكوى اللي الزائر بيفتحها من الكود اللي على الفاتورة.
@@ -19,7 +19,7 @@ import {
  * أول حاجة بتقول اسم المكان، عشان اللي فاتحها يعرف إنه في المكان الصح.
  */
 export function ComplaintPage() {
-  const [token] = useState(complaintTokenFromHash())
+  const [token] = useState(complaintTokenFromAddress())
   const [shop, setShop] = useState<ComplaintShop | null>(null)
   const [loading, setLoading] = useState(true)
   const [rating, setRating] = useState<number | null>(null)

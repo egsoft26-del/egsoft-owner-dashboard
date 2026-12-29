@@ -36,5 +36,7 @@ export default defineConfig(({ command, mode }) => {
     }
   }
 
-  return { plugins: [react()], base: './' }
+  // base '/' مش './': المسارات بقت حقيقية (/order/xxx)، ولو الأصول نسبية
+  // المتصفح بيطلبها من /order/assets/... والاستضافة بترجّع صفحة HTML بدل الملف.
+  return { plugins: [react()], base: '/' }
 })

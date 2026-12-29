@@ -6,7 +6,6 @@ import {
   loadTable,
   orderStatus,
   submitOrder,
-  tableTokenFromHash,
   type CartLine,
   type OrderCategory,
   type OrderItem,
@@ -15,6 +14,7 @@ import {
   type TableInfo
 } from '../lib/order'
 import { liveHealthy, onLiveSignal, sendLiveSignal } from '../lib/liveSignals'
+import { tableTokenFromAddress } from '../lib/route'
 
 const STORE_PREFIX = 'egsoft-table-order:'
 /** الطلب المحفوظ بيفضل معروض ٦ ساعات، بعدها يبقى طلب يوم تاني وبنمسحه */
@@ -122,7 +122,7 @@ const lineKey = (itemId: string, variantId: string | null) => `${itemId}|${varia
  * السيرفر بيحسبها تاني من نسخته هو.
  */
 export function OrderPage() {
-  const [token] = useState(tableTokenFromHash())
+  const [token] = useState(tableTokenFromAddress())
   const [info, setInfo] = useState<TableInfo | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')

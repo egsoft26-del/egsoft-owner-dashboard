@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { loadMenu, menuRevision, money, priceLabel, slugFromHash, type PublicMenu } from '../lib/menu'
+import { loadMenu, menuRevision, money, priceLabel, type PublicMenu } from '../lib/menu'
 import { CategoryChips, useCategoryFilter } from '../components/CategoryTabs'
-import { LAST_MENU_KEY, menuPath, orderPath } from '../lib/route'
+import { LAST_MENU_KEY, menuPath, menuSlugFromAddress, orderPath } from '../lib/route'
 
 /**
  * منيو الزائر: صفحة عامة، من غير تسجيل دخول، وبتقرا من دالة واحدة بالمفتاح اللطيف.
  * بتسحب المنيو مرة واحدة، وبعدها بتسأل على رقم النسخة بس كل دقيقة وهي ظاهرة.
  */
 export function PublicMenuScreen() {
-  const [slug, setSlug] = useState(slugFromHash())
+  const [slug, setSlug] = useState(menuSlugFromAddress())
   const [menu, setMenu] = useState<PublicMenu | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -17,9 +17,13 @@ export function PublicMenuScreen() {
   const { index: activeCategory, pick: pickCategory, listRef } = useCategoryFilter(categories.length)
 
   useEffect(() => {
-    const onHash = () => setSlug(slugFromHash())
-    window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
+    const onAddress = () => setSlug(menuSlugFromAddress())
+    window.addEventListener('hashchange', onAddress)
+    window.addEventListener('popstate', onAddress)
+    return () => {
+      window.removeEventListener('hashchange', onAddress)
+      window.removeEventListener('popstate', onAddress)
+    }
   }, [])
 
   useEffect(() => {
