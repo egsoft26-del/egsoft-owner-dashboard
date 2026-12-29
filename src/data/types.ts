@@ -83,6 +83,9 @@ export interface Drawer {
   expected: number
   counted: number
   openedAt: string
+  /** وقت القفل، وnull لو الدرج لسه مفتوح */
+  closedAt?: string | null
+  isClosed?: boolean
 }
 
 /** أرقام فرع واحد في يوم واحد. كل الأرقام بعملة الفرع نفسها. */

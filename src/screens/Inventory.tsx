@@ -11,12 +11,19 @@ export function InventoryScreen(props: ScreenProps) {
 
   return (
     <div className="stack">
+      {/* مفيش صفوف مخزن = الفرع ما بعتش، مش «صفر من صفر» */}
       <SumStrip
         label="أصناف تحتاج إعادة طلب"
-        value={`${formatAmount(low.length)} من ${formatAmount(rows.length)}`}
+        value={rows.length ? `${formatAmount(low.length)} من ${formatAmount(rows.length)}` : 'مفيش بيانات'}
         barPercent={rows.length ? (low.length / rows.length) * 100 : 0}
         tone="low"
-        foot={props.allBranches ? 'كل فروع العملة المختارة' : props.branchLabel}
+        foot={
+          rows.length
+            ? props.allBranches
+              ? 'كل فروع العملة المختارة'
+              : props.branchLabel
+            : 'المخزن ما وصلش من الفرع لسه'
+        }
       />
 
       <Card>
@@ -73,7 +80,7 @@ export function InventoryScreen(props: ScreenProps) {
           props.loadingSections.inventory ? (
             <p className="muted loadingline">بنحمّل المخزن…</p>
           ) : (
-            <Empty text="مفيش أصناف كافية مسجلة." />
+            <Empty text="المخزن ما وصلش من الفرع لسه. الأصناف بتظهر لما تطبيق الفرع يبعت المخزن." />
           )
         )}
       </Card>

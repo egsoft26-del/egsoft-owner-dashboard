@@ -51,7 +51,13 @@ export function ExpensesScreen(props: ScreenProps) {
         ) : props.loadingSections.days ? (
           <p className="muted loadingline">بنحمّل المصروفات…</p>
         ) : (
-          <Empty text="مفيش مصروفات مسجلة لليوم ده." />
+          <Empty
+            text={
+              days.length
+                ? 'مفيش مصروفات مسجلة لليوم ده.'
+                : 'الفرع ما بعتش بيانات اليوم ده لسه، فمفيش مصروفات نعرضها.'
+            }
+          />
         )}
       </Card>
     </div>

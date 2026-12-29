@@ -1,5 +1,5 @@
 -- ============================================================================
--- EG SOFT — خطوة 14 من 30: إدارة المنصة والاشتراكات: platform_admins، signing_secrets، subscription_codes
+-- EG SOFT — خطوة 14 من 31: إدارة المنصة والاشتراكات: platform_admins، signing_secrets، subscription_codes
 --
 -- الملف الأصلي في المستودع: egsoft-dashboard-subscriptions.sql
 -- آمن لو اتنفّذ أكتر من مرة. نفّذ ملفات المجلد بالترتيب الرقمي.

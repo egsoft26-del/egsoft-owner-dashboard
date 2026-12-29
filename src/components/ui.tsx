@@ -356,8 +356,25 @@ export function RankedCard({
   )
 }
 
-export function PaymentCard({ payments, currency }: { payments: PaymentSplit[]; currency: CurrencyCode }) {
+export function PaymentCard({
+  payments,
+  currency,
+  salesTotal = 0
+}: {
+  payments: PaymentSplit[]
+  currency: CurrencyCode
+  /** مبيعات اليوم: لو فيه مبيعات ومفيش أي مبلغ في طرق الدفع، يعني الفرع ما بعتش التقسيمة */
+  salesTotal?: number
+}) {
   const total = payments.reduce((sum, payment) => sum + payment.amount, 0)
+  if (!total && salesTotal > 0) {
+    return (
+      <Card>
+        <CardHead title="طرق الدفع" tag="مفيش بيانات" />
+        <Empty text="الفرع ما بعتش تقسيمة طرق الدفع لليوم ده. المبيعات موجودة، لكن كام كاش وكام كارت مش موضح." />
+      </Card>
+    )
+  }
   let accumulated = 0
   const stops = payments
     .filter((payment) => payment.amount > 0)
@@ -445,9 +462,14 @@ export function OrdersCard({
 
 export function StaffCard({ shifts, branchName }: { shifts: StaffShift[]; branchName?: string }) {
   const present = shifts.filter((shift) => shift.checkedIn).length
+  // مفيش أسماء خالص = الفرع ما بعتش حضور، مش «صفر حاضر». الرقم بيبان بس لما يوصل اسم حد.
+  const sent = shifts.length > 0
   return (
     <Card>
-      <CardHead title={branchName ? `حضور اليوم · ${branchName}` : 'حضور اليوم'} tag={`${present} من ${shifts.length}`} />
+      <CardHead
+        title={branchName ? `حضور اليوم · ${branchName}` : 'حضور اليوم'}
+        tag={sent ? `${present} من ${shifts.length}` : 'مفيش بيانات'}
+      />
       {shifts.length ? (
         shifts.map((shift) => (
           <div className="srow" key={shift.id}>
@@ -465,7 +487,7 @@ export function StaffCard({ shifts, branchName }: { shifts: StaffShift[]; branch
           </div>
         ))
       ) : (
-        <Empty text="مفيش موظفين مسجلين في الفرع ده." />
+        <Empty text="الفرع ما بعتش حضور النهاردة. الحضور بيتعرض لما تطبيق الفرع يبعت أسماء الموظفين وتسجيلهم." />
       )}
     </Card>
   )

@@ -50,7 +50,8 @@ const WHAT = {
   'egsoft-dashboard-menu-slugs.sql': 'عنوان المنيو المقروء، والرابط القديم يفضل شغال',
   'egsoft-dashboard-order-push.sql': 'إشعار المطبخ بالطلب الجديد فورًا (pg_net)',
   'egsoft-dashboard-site-url.sql': 'عنوان الموقع: اللوحة بتقول للمشروع عنوانه أول دخول',
-  'egsoft-dashboard-site-paths.sql': 'مسارات حقيقية (/table، /order، /owner) بدل الـ#'
+  'egsoft-dashboard-site-paths.sql': 'مسارات حقيقية (/table، /order، /owner) بدل الـ#',
+  'egsoft-dashboard-drawer.sql': 'درج الكاشير: فتح وقفل لكل يوم، ورفعه من التطبيق'
 }
 
 // أي ملف egsoft-dashboard-*.sql في الجذر مش في القايمة دي معناه إن الملف النهائي ناقصه حاجة.

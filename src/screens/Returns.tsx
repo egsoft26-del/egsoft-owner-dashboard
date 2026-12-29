@@ -41,7 +41,13 @@ export function ReturnsScreen(props: ScreenProps) {
         ) : props.loadingSections.days ? (
           <p className="muted loadingline">بنحمّل الحالات…</p>
         ) : (
-          <Empty text="مفيش إلغاءات أو مرتجعات في اليوم ده." />
+          <Empty
+            text={
+              days.length
+                ? 'مفيش إلغاءات أو مرتجعات في اليوم ده.'
+                : 'الفرع ما بعتش بيانات اليوم ده لسه، فمفيش حالات نعرضها.'
+            }
+          />
         )}
         {cancelled ? <div className="hint">دوس على أي أوردر ملغي تشوف تفاصيله كاملة من جهاز المطعم.</div> : null}
       </Card>

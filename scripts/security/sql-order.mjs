@@ -27,5 +27,6 @@ export const SQL_ORDER = [
   'egsoft-dashboard-security-hardening.sql',
   'egsoft-dashboard-public-links.sql',
   'egsoft-dashboard-site-url.sql',
-  'egsoft-dashboard-site-paths.sql'
+  'egsoft-dashboard-site-paths.sql',
+  'egsoft-dashboard-drawer.sql'
 ]

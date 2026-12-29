@@ -177,13 +177,15 @@ export const tokenSource: DashboardSource = {
     const today = localDayKey()
     const [branches, payload] = await Promise.all([
       loadBranchList(),
-      call<{ staff?: Row[]; attendance?: Row[] }>('dashboard_ops', {
+      call<{ staff?: Row[]; attendance?: Row[]; drawer?: Row[] }>('dashboard_ops', {
         p_branch_ids: branchIds,
         p_work_date: today
       })
     ])
     const staff = payload?.staff ?? []
     const attendance = payload?.attendance ?? []
+    // الدرج: صف واحد لكل فرع في اليوم. مفيش صف = الفرع ما بعتش، مش إن مفيش درج.
+    const drawers = payload?.drawer ?? []
 
     return branches
       .filter((branch) => branchIds.includes(branch.id))
@@ -195,7 +197,17 @@ export const tokenSource: DashboardSource = {
         isOpen: branch.isOpen,
         opensAt: branch.opensAt,
         closesAt: branch.closesAt,
-        drawer: null,
+        drawer: (() => {
+          const row = drawers.find((item) => text(item.branch_id) === branch.id)
+          if (!row) return null
+          return {
+            expected: num(row.expected),
+            counted: num(row.counted),
+            openedAt: text(row.opened_at),
+            closedAt: text(row.closed_at) || null,
+            isClosed: Boolean(text(row.closed_at))
+          }
+        })(),
         staff: staff
           .filter((member) => text(member.branch_id) === branch.id)
           .map((member) => {
