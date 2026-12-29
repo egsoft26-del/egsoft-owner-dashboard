@@ -24,6 +24,8 @@ type Row = {
   is_published: boolean
   updated_at: string | null
   items_count: number
+  /** بيانات المنيو (عدد الأصناف وآخر تحديث) وصلت ولا لأ */
+  has_meta: boolean
   delivery_url: string
   tables: PublicLinkTable[]
 }
@@ -74,6 +76,7 @@ export function MenuCard() {
             is_published: row.is_published ?? extra?.is_published ?? false,
             updated_at: extra?.updated_at ?? null,
             items_count: extra?.items_count ?? 0,
+            has_meta: Boolean(extra),
             delivery_url: row.delivery_url ?? menuDeliveryUrl(row.menu_url),
             tables: row.tables ?? []
           }
@@ -81,6 +84,7 @@ export function MenuCard() {
       : menus.rows.map((row) => ({
           ...row,
           menu_url: row.menu_url ?? null,
+          has_meta: true,
           delivery_url: menuDeliveryUrl(row.menu_url),
           tables: []
         }))
@@ -185,10 +189,12 @@ export function MenuCard() {
 
               {row.is_published ? (
                 <>
-                  <div className="cl-mid">
-                    <span>{row.items_count} صنف</span>
-                    <span>آخر تحديث {when(row.updated_at)}</span>
-                  </div>
+                  {row.has_meta ? (
+                    <div className="cl-mid">
+                      <span>{row.items_count} صنف</span>
+                      <span>آخر تحديث {when(row.updated_at)}</span>
+                    </div>
+                  ) : null}
 
                   {row.menu_url ? (
                     <div className="qrrow">

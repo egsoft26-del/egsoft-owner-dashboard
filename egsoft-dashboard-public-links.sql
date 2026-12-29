@@ -111,11 +111,12 @@ grant execute on function public.public_home() to anon, authenticated, service_r
 
 -- ----------------------------------------------------------------------------
 -- 4) اللوحة: الرابطان وأكواد الطاولات لكل فرع، في نداء واحد
+--    مش stable: فحص الجلسة بيكتب last_used_at، والدالة اللي بتكتب ما ينفعش
+--    تتنادى من جوه معاملة قراءة بس (PostgREST بيرفضها).
 -- ----------------------------------------------------------------------------
 create or replace function public.dashboard_public_links(p_token text)
  returns jsonb
  language plpgsql
- stable
  security definer
  set search_path to ''
 as $function$
