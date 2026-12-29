@@ -137,6 +137,7 @@ export interface SummaryRow extends Row {
   top_items?: unknown
   expenses?: unknown
   expenses_total?: unknown
+  discounts_total?: unknown
   returns_count?: unknown
   returns_amount?: unknown
   returns_items?: unknown
@@ -232,6 +233,20 @@ async function summariesFor(branchIds: string[], date: string): Promise<SummaryR
   return (data ?? []) as SummaryRow[]
 }
 
+/**
+ * مجموع حقل مش كل صف بيبعته: لو ولا صف بعت الرقم، النتيجة null
+ * (يعني «الفرع ما بعتش»)، مش صفر.
+ */
+function sumSent(rows: SummaryRow[], key: string): number | null {
+  let total: number | null = null
+  for (const row of rows) {
+    const value = numOrNull(row[key])
+    if (value === null) continue
+    total = (total ?? 0) + value
+  }
+  return total
+}
+
 export function buildBranchDay(branch: Branch, date: string, rows: SummaryRow[], previousSales: number | null): BranchDay {
   const sales = rows.reduce((sum, row) => sum + num(row.sales_total), 0)
   const orders = rows.reduce((sum, row) => sum + num(row.orders_count), 0)
@@ -257,6 +272,7 @@ export function buildBranchDay(branch: Branch, date: string, rows: SummaryRow[],
     items: mergeItems(rows),
     expenses: mergeExpenses(rows),
     expenseTotal: rows.reduce((sum, row) => sum + num(row.expenses_total), 0),
+    discounts: sumSent(rows, 'discounts_total'),
     // الطاولات والدليفري لحظية، فبناخد آخر ساعة مش مجموع اليوم
     openTables: latest ? num(latest.open_tables) : 0,
     runningDelivery: latest ? num(latest.running_delivery) : 0,

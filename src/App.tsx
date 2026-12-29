@@ -17,7 +17,6 @@ import { OrdersSection } from './screens/Orders'
 import { SalesScreen } from './screens/Sales'
 import { OpsScreen } from './screens/Ops'
 import { InventoryScreen } from './screens/Inventory'
-import { ExpensesScreen } from './screens/Expenses'
 import { ReturnsScreen } from './screens/Returns'
 import { AlertsScreen } from './screens/Alerts'
 import { ComplaintsScreen } from './screens/Complaints'
@@ -48,7 +47,6 @@ const SECTIONS: PageSection[] = [
   { id: 'sales', label: 'المبيعات التفصيلية', primary: false },
   { id: 'ops', label: 'التشغيل', primary: false },
   { id: 'inventory', label: 'المخزن', primary: false },
-  { id: 'expenses', label: 'المصروفات', primary: false },
   { id: 'returns', label: 'المرتجعات', primary: false },
   { id: 'alerts', label: 'التنبيهات', primary: false },
   { id: 'more', label: 'الإعدادات', primary: false },
@@ -69,7 +67,6 @@ const SECTION_OF: Record<Route, string> = {
   sales: 'sales',
   ops: 'ops',
   inventory: 'inventory',
-  expenses: 'expenses',
   returns: 'returns',
   alerts: 'alerts',
   complaints: 'complaints',
@@ -641,7 +638,7 @@ export default function Dashboard() {
         {!showExtras ? (
           <button type="button" className="moretoggle" onClick={() => setShowExtras(true)}>
             <span>أقسام إضافية</span>
-            <i>المبيعات التفصيلية · التشغيل · المخزن · المصروفات · المرتجعات · التنبيهات · الإعدادات</i>
+            <i>المبيعات التفصيلية · التشغيل · المخزن · المرتجعات · التنبيهات · الإعدادات</i>
             <span className="caret">▾</span>
           </button>
         ) : null}
@@ -658,10 +655,6 @@ export default function Dashboard() {
 
             <Section id="inventory" title="المخزن" hint={branchLabel}>
               {date ? <InventoryScreen {...screenProps} /> : noDay}
-            </Section>
-
-            <Section id="expenses" title="المصروفات" hint={dateHint}>
-              {date ? <ExpensesScreen {...screenProps} /> : noDay}
             </Section>
 
             <Section id="returns" title="المرتجعات والإلغاءات" hint={dateHint}>

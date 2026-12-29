@@ -14,7 +14,7 @@ import {
   type PublicLinkTable
 } from '../lib/menu'
 
-/** صف الفرع في الكارت: بيانات المنيو + الرابطين + أكواد الطاولات */
+/** صف الفرع في الكارت: بيانات المنيو + رابط المنيو + رابط الدليفري */
 type Row = {
   id: string
   name: string
@@ -249,47 +249,6 @@ export function MenuCard() {
                         </a>
                       </div>
                     </div>
-                  </div>
-
-                  {/* أكواد الطاولات: كل طاولة بكودها، للطباعة واللزق على الترابيزة */}
-                  <div className="tableqrs">
-                    <span className="qrlabel">أكواد الطاولات</span>
-                    {row.tables.length ? (
-                      <div className="tableqrgrid">
-                        {row.tables.map((table) => (
-                          <div className="tableqr" key={table.id}>
-                            <div className="qrimg">
-                              <QRCodeSVG value={table.table_url} size={72} level="M" marginSize={2} />
-                            </div>
-                            <b>طاولة {table.label}</b>
-                            <div className="rowline">
-                              <button
-                                type="button"
-                                className="linkbtn"
-                                onClick={() => void copy(table.table_url, table.id)}
-                              >
-                                {copied === table.id ? 'اتنسخ' : 'نسخ'}
-                              </button>
-                              <button
-                                type="button"
-                                className="linkbtn"
-                                onClick={() =>
-                                  setPrinting({
-                                    title: `${row.name} · طاولة ${table.label}`,
-                                    value: table.table_url,
-                                    line: 'امسح الكود واطلب من الطاولة'
-                                  })
-                                }
-                              >
-                                طباعة
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="muted small">لسه مفيش طاولات على الفرع ده. أرقام الطاولات بتيجي من تطبيق الفرع.</p>
-                    )}
                   </div>
 
                   <div className="cl-foot">

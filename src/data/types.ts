@@ -113,6 +113,8 @@ export interface BranchDay {
   items: SoldItem[]
   expenses: ExpenseLine[]
   expenseTotal: number
+  /** إجمالي الخصومات اللي الفرع بعتها مع الرفع الساعي. null = الحقل مش مبعوت خالص */
+  discounts: number | null
   openTables: number
   runningDelivery: number
   previousSales: number | null

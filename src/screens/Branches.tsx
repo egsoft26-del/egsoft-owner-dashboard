@@ -20,6 +20,8 @@ export function BranchesSection({
   }
 
   const stateOf = (id: string) => health.find((item) => item.branchId === id)
+  // فرع واحد بس = الأرقام اللي فوق هي أرقامه بالظبط، فمش بنكرّرها في الكارت
+  const solo = branches.length === 1
 
   return (
     <div className="branchgrid">
@@ -38,26 +40,31 @@ export function BranchesSection({
               <b>{branch.name}</b>
               <span className={`dot ${tone}`} aria-hidden="true" />
             </header>
-            <div className="branchmoney">
-              <div>
-                <span className="k">المسجّل</span>
-                <b>
-                  {formatAmount(day?.sales ?? 0)} <span className="cur">{currencySymbol(branch.currency)}</span>
-                </b>
+            {solo ? null : !day ? (
+              // الفرع ما رفعش لليوم المختار: بنقول كده، مش صفر
+              <p className="muted small">الفرع ما بعتش بيانات اليوم المختار.</p>
+            ) : (
+              <div className="branchmoney">
+                <div>
+                  <span className="k">المسجّل</span>
+                  <b>
+                    {formatAmount(day.sales)} <span className="cur">{currencySymbol(branch.currency)}</span>
+                  </b>
+                </div>
+                <div>
+                  <span className="k">المحصّل</span>
+                  <b>
+                    {day.collected !== null ? formatAmount(day.collected) : '—'}{' '}
+                    <span className="cur">{currencySymbol(branch.currency)}</span>
+                  </b>
+                </div>
               </div>
-              <div>
-                <span className="k">المحصّل</span>
-                <b>
-                  {day && day.collected !== null ? formatAmount(day.collected) : '—'}{' '}
-                  <span className="cur">{currencySymbol(branch.currency)}</span>
-                </b>
-              </div>
-            </div>
+            )}
             <footer>
-              <span>{formatAmount(day?.orders ?? 0)} طلب</span>
+              {solo || !day ? null : <span>{formatAmount(day.orders)} طلب</span>}
               <span className={`lastseen ${tone}`}>{lastSeen}</span>
             </footer>
-            {day && day.averageOrder ? (
+            {!solo && day && day.averageOrder ? (
               <p className="branchavg">متوسط الطلب {formatMoney(day.averageOrder, branch.currency, true)}</p>
             ) : null}
           </article>

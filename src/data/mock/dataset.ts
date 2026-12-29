@@ -496,6 +496,7 @@ export function buildBranchDay(config: MockBranchConfig, date: string, today: st
     items,
     expenses,
     expenseTotal,
+    discounts: null,
     openTables: new Set(open.filter((order) => order.kind === 'dine_in').map((order) => order.table)).size,
     runningDelivery: open.filter((order) => order.kind === 'delivery').length,
     previousSales,

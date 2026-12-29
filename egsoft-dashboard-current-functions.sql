@@ -534,6 +534,7 @@ declare
   v_expenses_total  numeric(14, 2);
   v_returns_count   integer;
   v_returns_amount  numeric(14, 2);
+  v_discounts_total numeric(14, 2);
   v_id              uuid;
   v_currency        text;
 begin
@@ -583,6 +584,9 @@ begin
     0
   );
 
+  -- إجمالي الخصومات: null يعني الفرع ما بعتش الرقم، وده مش صفر
+  v_discounts_total := nullif(v_payload ->> 'discounts_total', '')::numeric;
+
   v_date := coalesce(
     nullif(v_payload ->> 'business_date', '')::date,
     (coalesce(p_bucket_hour, now()) at time zone v_branch.timezone)::date
@@ -593,7 +597,7 @@ begin
     sales_total, orders_count,
     cash_total, card_total, wallet_total,
     cancelled_orders, cancelled_amount, open_tables, running_delivery,
-    top_items, expenses, expenses_total,
+    top_items, expenses, expenses_total, discounts_total,
     returns_count, returns_amount, returns_items,
     collected_total, delivery_commissions_total,
     payload, updated_at
@@ -609,7 +613,7 @@ begin
     coalesce(nullif(v_payload ->> 'cancelled_amount', '')::numeric, 0),
     coalesce(nullif(v_payload ->> 'open_tables', '')::integer, 0),
     coalesce(nullif(v_payload ->> 'running_delivery', '')::integer, 0),
-    v_top_items, v_expenses, v_expenses_total,
+    v_top_items, v_expenses, v_expenses_total, v_discounts_total,
     v_returns_count, v_returns_amount, v_returns,
     coalesce(nullif(v_payload ->> 'collected_total', '')::numeric, 0),
     coalesce(nullif(v_payload ->> 'delivery_commissions_total', '')::numeric, 0),
@@ -632,6 +636,7 @@ begin
     top_items        = excluded.top_items,
     expenses         = excluded.expenses,
     expenses_total   = excluded.expenses_total,
+    discounts_total  = coalesce(excluded.discounts_total, s.discounts_total),
     returns_count    = excluded.returns_count,
     returns_amount   = excluded.returns_amount,
     returns_items    = excluded.returns_items,

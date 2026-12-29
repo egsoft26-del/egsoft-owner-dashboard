@@ -48,7 +48,6 @@ export type Route =
   | 'ops'
   | 'inventory'
   | 'more'
-  | 'expenses'
   | 'returns'
   | 'alerts'
   | 'complaints'
@@ -307,7 +306,7 @@ export function TopItemsCard({
           </div>
         </>
       ) : (
-        <Empty text="مفيش أصناف مسجّلة لليوم ده." />
+        <Empty text="الفرع ما بعتش أصناف مبيعة لليوم ده. الأصناف بتظهر لما تطبيق الفرع يبعتها مع رفع الساعة." />
       )}
     </Card>
   )
@@ -529,6 +528,34 @@ export function SumStrip({
       </div>
       {foot ? <div className="sum-foot">{foot}</div> : null}
     </div>
+  )
+}
+
+/**
+ * إجمالي الخصومات: مجموع خصومات كل الطلبات المسجلة في اليوم المختار.
+ * الرقم بيتجمع من الرفع الساعي. لو الفرع ما بعتش الحقل خالص، الكارت بيقول كده
+ * بدل ما يعرض صفر كأنه خصم محسوب.
+ */
+export function DiscountsCard({
+  discounts,
+  currency
+}: {
+  discounts: number | null
+  currency: CurrencyCode
+}) {
+  if (discounts === null) {
+    return (
+      <Card>
+        <CardHead title="إجمالي الخصومات" tag="مفيش بيانات" />
+        <Empty text="الفرع ما بعتش إجمالي الخصومات. الخصم بيتعرض لما تطبيق الفرع يبعته مع رفع الساعة." />
+      </Card>
+    )
+  }
+  return (
+    <Card>
+      <CardHead title="إجمالي الخصومات" tag={formatMoney(discounts, currency)} />
+      <p className="muted small">مجموع خصومات كل الطلبات المسجلة في اليوم المختار.</p>
+    </Card>
   )
 }
 
@@ -785,7 +812,7 @@ const TABS: { route: Route; label: string; icon: (props: { size?: number }) => R
 
 export function TabBar({ route, onNavigate }: { route: Route; onNavigate: (route: Route) => void }) {
   const active: Route =
-    route === 'expenses' || route === 'returns' || route === 'alerts' || route === 'complaints' ? 'more' : route
+    route === 'returns' || route === 'alerts' || route === 'complaints' ? 'more' : route
   return (
     <nav className="nav" aria-label="أقسام التطبيق">
       {TABS.map((tab) => (
