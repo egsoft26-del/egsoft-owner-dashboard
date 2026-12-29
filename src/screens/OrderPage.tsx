@@ -12,6 +12,7 @@ import {
   type OrderStatus,
   type TableInfo
 } from '../lib/order'
+import { liveHealthy, onLiveSignal, sendLiveSignal } from '../lib/liveSignals'
 
 const STORE_PREFIX = 'egsoft-table-order:'
 const MAX_QTY = 20
@@ -175,27 +176,45 @@ export function OrderPage() {
     return () => window.clearInterval(timer)
   }, [sent, status?.status])
 
-  // متابعة الطلب: كل 3 ثواني أول نص دقيقة، وبعدها كل 5، وبنقف لما الحالة تبقى نهائية
+  // متابعة الطلب: القرار بيوصل بإشارة على السوكيت أول ما الكاشير يدوس، وبنقرا
+  // الحالة على طول. السؤال الاحتياطي بيفضل شغال (كل 10 ثواني والسوكيت سليم،
+  // و3 ثواني لو السوكيت وقع) عشان لو إشارة ضاعت العميل مايفضلش مستني.
   useEffect(() => {
     if (!sent) return
     if (status?.status && status.status !== 'pending') return
     let stopped = false
+    let busy = false
     let timer = 0
     const started = Date.now()
 
     const tick = async () => {
-      const result = await orderStatus(sent.id, sent.key)
+      if (stopped || busy) return
+      busy = true
+      try {
+        const result = await orderStatus(sent.id, sent.key)
+        if (stopped) return
+        if (result.ok && result.status) setStatus(result)
+        if (result.ok && result.status && result.status !== 'pending') return
+      } finally {
+        busy = false
+      }
       if (stopped) return
-      if (result.ok && result.status) setStatus(result)
-      if (result.ok && result.status && result.status !== 'pending') return
-      const wait = Date.now() - started < 30_000 ? 3000 : 5000
+      const wait = liveHealthy() ? 10_000 : Date.now() - started < 30_000 ? 3000 : 5000
+      window.clearTimeout(timer)
       timer = window.setTimeout(() => void tick(), wait)
     }
 
     timer = window.setTimeout(() => void tick(), 2000)
+    // إشارة القرار: نفس الطلب بس، وبنقرا على طول بدل ما نستنى الدورة الجاية.
+    const stopSignal = onLiveSignal('decided', (_event, payload) => {
+      if (String(payload.orderId ?? '') !== sent.id) return
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => void tick(), 0)
+    })
     return () => {
       stopped = true
       window.clearTimeout(timer)
+      stopSignal()
     }
   }, [sent, status?.status])
 
@@ -315,6 +334,8 @@ export function OrderPage() {
     setSent(record)
     setStatus({ ok: true, status: 'pending' })
     setView('status')
+    // إشارة للبرنامج إن فيه طلب جديد، عشان ياخده على طول بدل ما يستنى دورته.
+    sendLiveSignal('order', { kind: 'table' })
     try {
       window.sessionStorage.setItem(STORE_PREFIX + token, JSON.stringify(record))
     } catch {

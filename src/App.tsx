@@ -28,6 +28,7 @@ import { RemoveBranchSheet, type RemovedBranch } from './components/RemoveBranch
 import { MoreScreen } from './screens/More'
 import { AdminScreen } from './screens/Admin'
 import { checkAdmin } from './lib/admin'
+import { onLiveSignal, sendLiveSignal } from './lib/liveSignals'
 import type { ScreenProps } from './screens/shared'
 
 interface PageSection {
@@ -227,12 +228,20 @@ export default function Dashboard() {
       if (document.visibilityState === 'visible') void tick()
     }
     document.addEventListener('visibilitychange', onVisible)
+    // إشارة إن البرنامج رفع: بنقرا على طول بدل ما نستنى الدقيقة الجاية.
+    // (المتابعة كل دقيقة بتفضل شغالة كاحتياط لو الإشارة ضاعت.)
+    const stopSignal = onLiveSignal('synced', (_event, payload) => {
+      const id = String(payload.branchId ?? '')
+      if (id && selectedIds.length && !selectedIds.includes(id)) return
+      void tick()
+    })
     return () => {
       stopped = true
       window.clearInterval(timer)
+      stopSignal()
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [reloadData, setBranches])
+  }, [reloadData, setBranches, selectedIds])
 
   const handleRefresh = useCallback(async () => {
     if (syncBusy) return
@@ -241,6 +250,8 @@ export default function Dashboard() {
     try {
       // طلب الرفع بيتبعت في الخلفية: مابنستناش الفرع، بنقرا اللي على السيرفر دلوقتي وبنقول
       // آخر رفع امتى والجهاز متصل ولا لأ. أول ما يوصل رفع جديد، الأرقام بتتحدث لوحدها.
+      // إشارة للبرنامج: ياخد طلب الرفع على طول بدل ما يستنى دورته (كل دقيقة).
+      for (const id of selectedIds) sendLiveSignal('sync', { branchId: id })
       const syncPromise = dataSource.requestSync(selectedIds).catch(() => null)
       const before = branchesRef.current
       const fresh = await dataSource.loadBranches()
