@@ -7,7 +7,7 @@ import { OrderPage } from './screens/OrderPage'
 import { MenuOrderPage } from './screens/MenuOrderPage'
 import { ComplaintPage } from './screens/ComplaintPage'
 import { CustomerHome } from './screens/CustomerHome'
-import { resolveRoute, type PublicRoute } from './lib/route'
+import { OWNER_HASH, resolveRoute, type PublicRoute } from './lib/route'
 import './styles.css'
 
 /**
@@ -18,6 +18,31 @@ import './styles.css'
  * الجذر: صفحة اختيار للعميل — «أنا في المطعم» أو «دليفري أو تيك أواي».
  * مفيش تحويل تلقائي لطاولة ولا لوجين.
  */
+/**
+ * العناوين النضيفة اللي بقت مستخدمة ومطبوعة على الترابيزات:
+ * /owner، /menu/<الاسم>، /order/<الاسم>، /table/<الكود>، /t/<الكود>، /c/<الكود>.
+ * المسار بيتحوّل لعنوان الـhash قبل أول رسم، فكل رابط قديم أو مطبوع بيفتح نفس الصفحة
+ * بدل ما يقع على 404.
+ */
+export function hashFromPath(pathname: string): string {
+  const path = pathname.replace(/\/+$/, '')
+  if (path === '/owner') return OWNER_HASH
+  let match = path.match(/^\/menu\/([A-Za-z0-9-]+)$/)
+  if (match) return `#/menu/${match[1].toLowerCase()}`
+  match = path.match(/^\/order\/([A-Za-z0-9-]+)$/)
+  if (match) return `#/menu/${match[1].toLowerCase()}/order`
+  match = path.match(/^\/(?:table|t)\/([A-Za-z0-9]+)$/)
+  if (match) return `#/t/${match[1].toLowerCase()}`
+  match = path.match(/^\/c\/([A-Za-z0-9]+)$/)
+  if (match) return `#/c/${match[1].toLowerCase()}`
+  return ''
+}
+
+if (!window.location.hash) {
+  const bridged = hashFromPath(window.location.pathname)
+  if (bridged) window.history.replaceState(null, '', `/${bridged}`)
+}
+
 const sameRoute = (a: PublicRoute, b: PublicRoute) =>
   a.kind === b.kind && ('slug' in a ? a.slug : '') === ('slug' in b ? b.slug : '')
 

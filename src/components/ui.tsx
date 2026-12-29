@@ -14,6 +14,7 @@ import {
   dayLabel,
   formatAmount,
   formatMoney,
+  formatQuantity,
   orderKindLabel,
   paymentLabel,
   timeLabel,
@@ -47,7 +48,6 @@ export type Route =
   | 'ops'
   | 'inventory'
   | 'more'
-  | 'expenses'
   | 'returns'
   | 'alerts'
   | 'complaints'
@@ -268,10 +268,10 @@ export function TopItemsCard({
   items,
   limit,
   title = 'أكتر الأصناف مبيعًا',
-  note = 'بالعدد: عدد المرات اللي الصنف اتباع فيها في اليوم المختار. الأصناف اللي اتباعت في أكتر من ساعة بتتجمع مع بعض.',
+  note = 'بالعدد اللي الفرع بيبعته: مرات البيع، أو الدقايق في حالة شرائح الواي فاي. الأصناف اللي اتباعت في أكتر من ساعة بتتجمع مع بعض.',
   tag
 }: {
-  items: { name: string; quantity: number; category?: string }[]
+  items: { name: string; quantity: number; category?: string; unit?: string }[]
   limit?: number
   title?: string
   note?: string
@@ -298,8 +298,8 @@ export function TopItemsCard({
                   ) : null}
                 </span>
                 <span className="qty">
-                  <b>{formatAmount(item.quantity)}</b>
-                  <small>مرة</small>
+                  <b>{formatQuantity(item.quantity, item.unit).value}</b>
+                  <small>{formatQuantity(item.quantity, item.unit).unit}</small>
                 </span>
               </div>
             ))}
@@ -356,8 +356,25 @@ export function RankedCard({
   )
 }
 
-export function PaymentCard({ payments, currency }: { payments: PaymentSplit[]; currency: CurrencyCode }) {
+export function PaymentCard({
+  payments,
+  currency,
+  salesTotal = 0
+}: {
+  payments: PaymentSplit[]
+  currency: CurrencyCode
+  /** مبيعات اليوم: لو فيه مبيعات ومفيش أي مبلغ في طرق الدفع، يعني الفرع ما بعتش التقسيمة */
+  salesTotal?: number
+}) {
   const total = payments.reduce((sum, payment) => sum + payment.amount, 0)
+  if (!total && salesTotal > 0) {
+    return (
+      <Card>
+        <CardHead title="طرق الدفع" tag="مفيش بيانات" />
+        <Empty text="الفرع ما بعتش تقسيمة طرق الدفع لليوم ده. المبيعات موجودة، لكن كام كاش وكام كارت مش موضح." />
+      </Card>
+    )
+  }
   let accumulated = 0
   const stops = payments
     .filter((payment) => payment.amount > 0)
@@ -445,9 +462,14 @@ export function OrdersCard({
 
 export function StaffCard({ shifts, branchName }: { shifts: StaffShift[]; branchName?: string }) {
   const present = shifts.filter((shift) => shift.checkedIn).length
+  // مفيش أسماء خالص = الفرع ما بعتش حضور، مش «صفر حاضر». الرقم بيبان بس لما يوصل اسم حد.
+  const sent = shifts.length > 0
   return (
     <Card>
-      <CardHead title={branchName ? `حضور اليوم · ${branchName}` : 'حضور اليوم'} tag={`${present} من ${shifts.length}`} />
+      <CardHead
+        title={branchName ? `حضور اليوم · ${branchName}` : 'حضور اليوم'}
+        tag={sent ? `${present} من ${shifts.length}` : 'مفيش بيانات'}
+      />
       {shifts.length ? (
         shifts.map((shift) => (
           <div className="srow" key={shift.id}>
@@ -465,7 +487,7 @@ export function StaffCard({ shifts, branchName }: { shifts: StaffShift[]; branch
           </div>
         ))
       ) : (
-        <Empty text="مفيش موظفين مسجلين في الفرع ده." />
+        <Empty text="الفرع ما بعتش حضور النهاردة. الحضور بيتعرض لما تطبيق الفرع يبعت أسماء الموظفين وتسجيلهم." />
       )}
     </Card>
   )
@@ -506,6 +528,34 @@ export function SumStrip({
       </div>
       {foot ? <div className="sum-foot">{foot}</div> : null}
     </div>
+  )
+}
+
+/**
+ * إجمالي الخصومات: مجموع خصومات كل الطلبات المسجلة في اليوم المختار.
+ * الرقم بيتجمع من الرفع الساعي. لو الفرع ما بعتش الحقل خالص، الكارت بيقول كده
+ * بدل ما يعرض صفر كأنه خصم محسوب.
+ */
+export function DiscountsCard({
+  discounts,
+  currency
+}: {
+  discounts: number | null
+  currency: CurrencyCode
+}) {
+  if (discounts === null) {
+    return (
+      <Card>
+        <CardHead title="إجمالي الخصومات" tag="مفيش بيانات" />
+        <Empty text="الفرع ما بعتش إجمالي الخصومات. الخصم بيتعرض لما تطبيق الفرع يبعته مع رفع الساعة." />
+      </Card>
+    )
+  }
+  return (
+    <Card>
+      <CardHead title="إجمالي الخصومات" tag={formatMoney(discounts, currency)} />
+      <p className="muted small">مجموع خصومات كل الطلبات المسجلة في اليوم المختار.</p>
+    </Card>
   )
 }
 
@@ -762,7 +812,7 @@ const TABS: { route: Route; label: string; icon: (props: { size?: number }) => R
 
 export function TabBar({ route, onNavigate }: { route: Route; onNavigate: (route: Route) => void }) {
   const active: Route =
-    route === 'expenses' || route === 'returns' || route === 'alerts' || route === 'complaints' ? 'more' : route
+    route === 'returns' || route === 'alerts' || route === 'complaints' ? 'more' : route
   return (
     <nav className="nav" aria-label="أقسام التطبيق">
       {TABS.map((tab) => (

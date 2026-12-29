@@ -45,6 +45,11 @@ export interface SoldItem {
   category: string
   quantity: number
   revenue: number
+  /**
+   * وحدة الكمية زي ما التطبيق بيبعتها: «دقيقة» لشرائح الواي فاي، «قطعة» لأي حاجة تانية.
+   * فاضية = التطبيق ما بعتهاش، واللوجو بيكتب «مرة» زي الأول.
+   */
+  unit?: string
 }
 
 export interface ExpenseLine {
@@ -83,6 +88,9 @@ export interface Drawer {
   expected: number
   counted: number
   openedAt: string
+  /** وقت القفل، وnull لو الدرج لسه مفتوح */
+  closedAt?: string | null
+  isClosed?: boolean
 }
 
 /** أرقام فرع واحد في يوم واحد. كل الأرقام بعملة الفرع نفسها. */
@@ -105,6 +113,8 @@ export interface BranchDay {
   items: SoldItem[]
   expenses: ExpenseLine[]
   expenseTotal: number
+  /** إجمالي الخصومات اللي الفرع بعتها مع الرفع الساعي. null = الحقل مش مبعوت خالص */
+  discounts: number | null
   openTables: number
   runningDelivery: number
   previousSales: number | null

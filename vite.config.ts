@@ -19,5 +19,7 @@ export default defineConfig(({ command, mode }) => {
     }
   }
 
-  return { plugins: [react()], base: './' }
+  // base '/' مش './': العناوين النضيفة (/owner، /table/<code>) بتفتح index.html من
+  // مسار أعمق، و'./' كان بيخلي الأصول تتحسب من المسار ده فالصفحة تفتح فاضية.
+  return { plugins: [react()], base: '/' }
 })

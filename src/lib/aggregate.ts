@@ -95,11 +95,13 @@ export function mergeItems(days: BranchDay[]): SoldItem[] {
         name: item.name.trim(),
         category: item.category,
         quantity: 0,
-        revenue: 0
+        revenue: 0,
+        unit: item.unit
       }
       current.quantity += item.quantity
       current.revenue += item.revenue
       if (!current.category && item.category) current.category = item.category
+      if (!current.unit && item.unit) current.unit = item.unit
       map.set(key, current)
     }
   }

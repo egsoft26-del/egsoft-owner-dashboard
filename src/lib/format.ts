@@ -41,6 +41,15 @@ export function formatAmount(value: number, decimals = false): string {
   return decimals ? decFormat.format(value) : intFormat.format(Math.round(value))
 }
 
+/**
+ * الكمية بالوحدة اللي التطبيق بيبعتها: «120 دقيقة» لشريحة واي فاي، «3 قطعة» لصنف عادي.
+ * مفيش وحدة = «مرة» زي الأول، عشان الرفع القديم ما يتكسرش.
+ */
+export function formatQuantity(quantity: number, unit?: string): { value: string; unit: string } {
+  const clean = String(unit ?? '').trim()
+  return { value: formatAmount(quantity), unit: clean || 'مرة' }
+}
+
 /** رقم + رمز العملة. العملة دايمًا جاية من الفرع، مفيش جمع بين عملتين. */
 export function formatMoney(value: number, currency: CurrencyCode, decimals = false): string {
   return `${formatAmount(value, decimals)} ${currencySymbol(currency)}`

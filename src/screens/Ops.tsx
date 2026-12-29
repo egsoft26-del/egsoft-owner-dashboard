@@ -51,9 +51,13 @@ export function OpsScreen(props: ScreenProps) {
               </Card>
 
               <Card>
-                <CardHead title="درج الكاشير" tag={drawer ? 'اليوم' : 'غير متاح'} />
+                <CardHead
+                  title="درج الكاشير"
+                  tag={drawer ? (drawer.isClosed ? 'اتقفل' : 'مفتوح') : 'مفيش بيانات'}
+                />
                 {drawer ? (
                   <>
+                    {drawer.openedAt ? <KeyValue label="اتفتح" value={timeLabel(drawer.openedAt)} /> : null}
                     <KeyValue label="المتوقع في الدرج" value={formatMoney(drawer.expected, currency)} />
                     <KeyValue label="المعدود فعليًا" value={formatMoney(drawer.counted, currency)} />
                     <KeyValue
@@ -69,7 +73,7 @@ export function OpsScreen(props: ScreenProps) {
                     />
                   </>
                 ) : (
-                  <Empty text="مفيش درج مفتوح في الفرع ده دلوقتي." />
+                  <Empty text="الفرع ما بعتش بيانات الدرج النهاردة. الدرج بيتعرض لما تطبيق الفرع يبعت فتحه وقفله." />
                 )}
               </Card>
 
