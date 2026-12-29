@@ -388,6 +388,12 @@ export default function Dashboard() {
     window.scrollTo({ top: 0, behavior: 'auto' })
   }, [])
 
+  // على الموبايل الشريط بيسكرول، فالتاب المفتوح بيتزحزح للنص عشان يبان
+  useEffect(() => {
+    const node = document.querySelector('.tabbar .tab.on')
+    if (node instanceof HTMLElement) node.scrollIntoView({ inline: 'center', block: 'nearest' })
+  }, [activeSection])
+
   const screenProps: ScreenProps = {
     date,
     isToday,
