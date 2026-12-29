@@ -4841,6 +4841,14 @@ select {
   font-size: 16px;
 }
 
+/* سطر تحميل هادي: القسم لسه بيجهز، فبنقول كده بدل صفر أو «مفيش بيانات» */
+.loadingline {
+  font-size: 12px;
+  color: var(--dim);
+  padding: 12px 2px;
+  margin: 0;
+}
+
 /* حالة الجهاز لكل فرع مختار: متصل ولا لأ، وآخر رفع امتى */
 .synctruth {
   background: var(--card);

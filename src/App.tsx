@@ -445,6 +445,7 @@ export default function Dashboard() {
     ops: data.ops,
     inventory: data.inventory,
     loading: data.loading,
+    loadingSections: data.sections,
     hasOrderRows: dataSource.meta.hasOrderRows,
     health,
     // الصفحة بتحط مفتاح العملة وحالة الفروع مرة واحدة فوق
@@ -585,7 +586,12 @@ export default function Dashboard() {
 
         <Section id="orders" title="الطلبات" hint={dateHint}>
           {date ? (
-            <OrdersSection days={activeDays} currency={activeCurrency} branchLabel={branchLabel} />
+            <OrdersSection
+              days={activeDays}
+              currency={activeCurrency}
+              branchLabel={branchLabel}
+              loading={data.sections.days}
+            />
           ) : (
             noDay
           )}

@@ -19,6 +19,8 @@ export function AlertsScreen(props: ScreenProps) {
               meta={item.meta}
             />
           ))
+        ) : props.loadingSections.days || props.loadingSections.ops || props.loadingSections.inventory ? (
+          <p className="muted loadingline">بنحمّل التنبيهات…</p>
         ) : (
           <Empty text="مفيش تنبيهات دلوقتي." />
         )}

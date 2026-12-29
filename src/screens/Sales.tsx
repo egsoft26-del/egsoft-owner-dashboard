@@ -31,7 +31,11 @@ export function SalesScreen(props: ScreenProps) {
       />
 
       {/* الرسم كان في «ملخص اليوم»، والملخص بقى رقم واحد. مكانه هنا مع التفاصيل. */}
-      <TrendCard series={series} currency={currency} title="آخر 7 أيام" />
+      {props.loadingSections.trend && !series.length ? (
+        <p className="muted loadingline">بنحمّل آخر 7 أيام…</p>
+      ) : (
+        <TrendCard series={series} currency={currency} title="آخر 7 أيام" />
+      )}
 
       <div className="grid2">
         <TopItemsCard items={items} tag={`${formatAmount(items.length)} صنف · ${formatAmount(totals.orders)} طلب`} />

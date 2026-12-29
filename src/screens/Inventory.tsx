@@ -41,7 +41,11 @@ export function InventoryScreen(props: ScreenProps) {
             </div>
           ))
         ) : (
-          <Empty text="كل الأصناف فوق حد إعادة الطلب." />
+          props.loadingSections.inventory ? (
+            <p className="muted loadingline">بنحمّل المخزن…</p>
+          ) : (
+            <Empty text="كل الأصناف فوق حد إعادة الطلب." />
+          )
         )}
       </Card>
 
@@ -66,7 +70,11 @@ export function InventoryScreen(props: ScreenProps) {
             </div>
           ))
         ) : (
-          <Empty text="مفيش أصناف كافية مسجلة." />
+          props.loadingSections.inventory ? (
+            <p className="muted loadingline">بنحمّل المخزن…</p>
+          ) : (
+            <Empty text="مفيش أصناف كافية مسجلة." />
+          )
         )}
       </Card>
     </div>

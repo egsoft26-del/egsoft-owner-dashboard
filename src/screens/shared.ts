@@ -1,5 +1,6 @@
 import type { BranchDay, BranchOps, CurrencyCode, InventoryRow, TrendPoint } from '../data/types'
 import type { BranchHealth } from '../lib/health'
+import type { SectionLoading } from '../hooks/useDashboardData'
 
 export interface CurrencyOption {
   currency: CurrencyCode
@@ -21,6 +22,8 @@ export interface ScreenProps {
   ops: BranchOps[]
   inventory: InventoryRow[]
   loading: boolean
+  /** علامة تحميل كل قسم على حدة: الرقم ما يظهرش قبل ما يجهز */
+  loadingSections: SectionLoading
   hasOrderRows: boolean
   health: BranchHealth[]
   /** الصفحة الواحدة بتحط مفتاح العملة مرة واحدة فوق، فالشاشة ما بتكررش. */

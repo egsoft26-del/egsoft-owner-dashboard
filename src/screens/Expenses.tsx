@@ -48,6 +48,8 @@ export function ExpensesScreen(props: ScreenProps) {
             <KeyValue label="المبيعات" value={formatMoney(totals.sales, currency)} />
             <KeyValue label="الصافي بعد المصروفات" value={formatMoney(net, currency)} tone={net >= 0 ? 'pos' : 'neg'} />
           </>
+        ) : props.loadingSections.days ? (
+          <p className="muted loadingline">بنحمّل المصروفات…</p>
         ) : (
           <Empty text="مفيش مصروفات مسجلة لليوم ده." />
         )}

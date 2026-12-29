@@ -17,6 +17,18 @@ export function HomeScreen(props: ScreenProps) {
   const lastUpdated = timeLabel(new Date().toISOString())
 
   if (!days.length) {
+    // الرقم لسه ما وصلش: بنقول إنه بيتحمّل، مش صفر ومش «مفيش بيانات»
+    if (props.loadingSections.days) {
+      return (
+        <div className="stack home-stack">
+          {props.showStatusStrip === false ? null : <BranchStatusStrip items={props.health} />}
+          <Card>
+            <CardHead title={label} tag="الفرع" />
+            <p className="muted loadingline">بنحمّل مبيعات النهاردة…</p>
+          </Card>
+        </div>
+      )
+    }
     return (
       <div className="stack home-stack">
         {props.showStatusStrip === false ? null : <BranchStatusStrip items={props.health} />}

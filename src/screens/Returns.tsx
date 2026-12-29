@@ -38,6 +38,8 @@ export function ReturnsScreen(props: ScreenProps) {
           returns.map((record) => (
             <ReturnRow key={record.id} record={record} currency={currency} onOpen={() => setOpenRecord(record)} />
           ))
+        ) : props.loadingSections.days ? (
+          <p className="muted loadingline">بنحمّل الحالات…</p>
         ) : (
           <Empty text="مفيش إلغاءات أو مرتجعات في اليوم ده." />
         )}

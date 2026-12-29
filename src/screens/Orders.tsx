@@ -9,11 +9,14 @@ import type { BranchDay, CurrencyCode } from '../data/types'
 export function OrdersSection({
   days,
   currency,
-  branchLabel
+  branchLabel,
+  loading = false
 }: {
   days: BranchDay[]
   currency: CurrencyCode
   branchLabel: string
+  /** ملخص المبيعات لسه بيتحمّل: الأرقام اللي تحت مش أرقام حقيقية لسه */
+  loading?: boolean
 }) {
   const orders = days.reduce((sum, day) => sum + day.orders, 0)
   const cancelled = days.reduce((sum, day) => sum + day.cancelledOrders, 0)
@@ -35,6 +38,14 @@ export function OrdersSection({
   const hours = [...byHour.entries()].map(([label, value]) => ({ label, ...value }))
   const peak = hours.reduce((max, point) => Math.max(max, point.orders), 0)
   const peakLabel = hours.find((point) => point.orders === peak)?.label ?? '—'
+
+  if (loading) {
+    return (
+      <div className="orders-wrap">
+        <p className="muted loadingline">بنحمّل الطلبات…</p>
+      </div>
+    )
+  }
 
   return (
     <div className="orders-wrap">
@@ -87,6 +98,8 @@ export function OrdersSection({
             <span>{hours[hours.length - 1]?.label}</span>
           </div>
         </div>
+      ) : loading ? (
+        <p className="muted loadingline">بنحمّل الطلبات…</p>
       ) : (
         <p className="muted">مفيش ساعات فيها طلبات في اليوم ده.</p>
       )}

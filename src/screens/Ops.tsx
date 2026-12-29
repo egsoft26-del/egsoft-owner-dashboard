@@ -81,7 +81,11 @@ export function OpsScreen(props: ScreenProps) {
         })
       ) : (
         <Card>
-          <Empty text="مفيش فروع بالعملة دي." />
+          props.loadingSections.ops ? (
+            <p className="muted loadingline">بنحمّل التشغيل…</p>
+          ) : (
+            <Empty text="مفيش فروع بالعملة دي." />
+          )
         </Card>
       )}
     </div>
