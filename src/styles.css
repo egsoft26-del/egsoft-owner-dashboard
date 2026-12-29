@@ -4864,3 +4864,20 @@ select {
 .synctruth .hrow:last-child {
   padding-bottom: 8px;
 }
+
+/* كارت الإشعار في صفحة متابعة الطلب: بيظهر مرة واحدة بعد ما الطلب يتبعت */
+.ord-push {
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid #e2dbcf;
+  border-radius: 12px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.ord-push .ord-call-note {
+  margin: 0;
+}

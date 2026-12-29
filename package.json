@@ -12,7 +12,8 @@
     "test:branch-removal": "node --experimental-strip-types --test scripts/branch-removal.test.mjs",
     "timing:order-detail": "node --experimental-strip-types scripts/order-detail-timing.mjs",
     "test:security": "node scripts/security-audit.mjs",
-    "test:sync-truth": "node --experimental-strip-types --test scripts/sync-truth.test.mjs"
+    "test:sync-truth": "node --experimental-strip-types --test scripts/sync-truth.test.mjs",
+    "test:push": "node --experimental-strip-types --test scripts/push-order.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.90.0",

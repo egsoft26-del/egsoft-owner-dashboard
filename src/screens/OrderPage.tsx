@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { money, priceLabel } from '../lib/menu'
+import { enableOrderPush, iosNeedsInstall, pushSupported } from '../lib/push'
 import { CategoryChips, useCategoryFilter } from '../components/CategoryTabs'
 import {
   loadTable,
@@ -9,12 +10,15 @@ import {
   type CartLine,
   type OrderCategory,
   type OrderItem,
+  type OrderState,
   type OrderStatus,
   type TableInfo
 } from '../lib/order'
 import { liveHealthy, onLiveSignal, sendLiveSignal } from '../lib/liveSignals'
 
 const STORE_PREFIX = 'egsoft-table-order:'
+/** الطلب المحفوظ بيفضل معروض ٦ ساعات، بعدها يبقى طلب يوم تاني وبنمسحه */
+const SAVED_TTL_MS = 6 * 60 * 60 * 1000
 const MAX_QTY = 20
 /** لو السيرفر ما ردش في الوقت ده، بنقول للعميل يسأل كابتن الصالة بدل ما يفضل مستني */
 const SEND_WAIT_MS = 25_000
@@ -87,6 +91,10 @@ interface Sent {
   label: string
   /** وقت ما الطلب اتبعت: عليه بنحسب امتى نقول إنه لسه ما وصلش */
   sentAt?: string
+  /** آخر حالة عرفناها (مستني/اتأكد/ما اتقبلش/خلص وقته)، عشان تفضل معروضة بعد ما يقفل التاب */
+  lastState?: OrderState
+  /** وقت الحفظ: الطلب القديم بيتشال بعد ٦ ساعات */
+  savedAt?: number
 }
 
 interface SendProblem {
@@ -124,6 +132,9 @@ export function OrderPage() {
   const [view, setView] = useState<'menu' | 'cart' | 'status'>('menu')
   const [sending, setSending] = useState(false)
   const [sendProblem, setSendProblem] = useState<SendProblem | null>(null)
+  // إشعار الطلب: بنسأل الإذن بعد ما الطلب يتبعت، وبنقول النتيجة بهدوء
+  const [pushNote, setPushNote] = useState<'' | 'done' | 'ios' | 'denied' | 'failed'>('')
+  const [pushBusy, setPushBusy] = useState(false)
   const [sent, setSent] = useState<Sent | null>(null)
   const [status, setStatus] = useState<OrderStatus | null>(null)
   const [now, setNow] = useState(Date.now())
@@ -151,13 +162,18 @@ export function OrderPage() {
     })
 
     try {
-      const saved = window.sessionStorage.getItem(STORE_PREFIX + token)
+      const saved = window.localStorage.getItem(STORE_PREFIX + token)
       if (saved) {
         const parsed = JSON.parse(saved) as Sent
-        if (parsed?.id && parsed?.key) {
+        const age = Date.now() - Number(parsed?.savedAt ?? 0)
+        if (parsed?.id && parsed?.key && age < SAVED_TTL_MS) {
+          // الطلب لسه حديث: بنعرض حالته زي ما سيبناها، وبنسأل عليها تاني فوق
           resumed.current = true
           setSent(parsed)
+          setStatus({ ok: true, status: parsed.lastState ?? 'pending' })
           setView('status')
+        } else {
+          window.localStorage.removeItem(STORE_PREFIX + token)
         }
       }
     } catch {
@@ -243,15 +259,23 @@ export function OrderPage() {
     setView('status')
   }, [sent, status?.status])
 
-  // لو الطلب خلص، بنمسح المحفوظ
+  // الطلب المحفوظ بيفضل موجود بعد القرار، وبنسجل آخر حالة وصلنالها عشان تبان لو رجع
   useEffect(() => {
-    if (!token || !status?.status || status.status === 'pending') return
+    if (!token || !sent || !status?.status) return
     try {
-      window.sessionStorage.removeItem(STORE_PREFIX + token)
+      const raw = window.localStorage.getItem(STORE_PREFIX + token)
+      if (!raw) return
+      const parsed = JSON.parse(raw) as Sent
+      if (parsed?.id !== sent.id) return
+      if (parsed.lastState === status.status) return
+      window.localStorage.setItem(
+        STORE_PREFIX + token,
+        JSON.stringify({ ...parsed, lastState: status.status, savedAt: parsed.savedAt ?? Date.now() })
+      )
     } catch {
       // حاجة بسيطة، مش مشكلة
     }
-  }, [status?.status, token])
+  }, [status?.status, sent, token])
 
   const currency = info?.currency ?? 'EGP'
   const subtotal = useMemo(() => cart.reduce((sum, line) => sum + line.price * line.qty, 0), [cart])
@@ -337,7 +361,7 @@ export function OrderPage() {
     // إشارة للبرنامج إن فيه طلب جديد، عشان ياخده على طول بدل ما يستنى دورته.
     sendLiveSignal('order', { kind: 'table' })
     try {
-      window.sessionStorage.setItem(STORE_PREFIX + token, JSON.stringify(record))
+      window.localStorage.setItem(STORE_PREFIX + token, JSON.stringify({ ...record, savedAt: Date.now() }))
     } catch {
       // المتصفح رافض يخزّن، مش مشكلة
     }
@@ -396,6 +420,20 @@ export function OrderPage() {
     })
   }
 
+  const askForPush = async () => {
+    if (!sent || pushBusy) return
+    setPushBusy(true)
+    const result = await enableOrderPush(sent.id, sent.key)
+    setPushBusy(false)
+    if (result.ok) {
+      setPushNote('done')
+      return
+    }
+    if (result.reason === 'ios-install') setPushNote('ios')
+    else if (result.reason === 'denied') setPushNote('denied')
+    else setPushNote('failed')
+  }
+
   const startAgain = () => {
     setSent(null)
     setStatus(null)
@@ -403,7 +441,7 @@ export function OrderPage() {
     setCart([])
     setView('menu')
     try {
-      window.sessionStorage.removeItem(STORE_PREFIX + token)
+      window.localStorage.removeItem(STORE_PREFIX + token)
     } catch {
       // عادي
     }
@@ -486,6 +524,24 @@ export function OrderPage() {
                 ) : (
                   <p className="ord-sub">الوقت خلص، بنتأكد من الحالة…</p>
                 )}
+                {pushNote === 'done' ? (
+                  <p className="ord-call-note">الإشعارات شغالة: هتلاقي إشعار لما الطلب يتأكد أو ما يوصلش.</p>
+                ) : pushNote === 'denied' ? (
+                  <p className="ord-call-note">الإشعارات مقفولة من المتصفح. تقدر تفتحها من إعدادات الموقع.</p>
+                ) : pushNote === 'ios' || (!pushNote && iosNeedsInstall()) ? (
+                  <p className="ord-call-note">
+                    على الآيفون الإشعار بيشتغل لما تضيف الموقع للشاشة الرئيسية: زر المشاركة ← إضافة إلى الشاشة الرئيسية.
+                  </p>
+                ) : pushSupported() ? (
+                  <div className="ord-push">
+                    <p className="ord-call-note">عايز يوصلك إشعار على موبايلك لما الطلب يتأكد أو ما يوصلش؟</p>
+                    <button type="button" className="secondarybtn" disabled={pushBusy} onClick={() => void askForPush()}>
+                      {pushBusy ? 'لحظة…' : 'شغّل الإشعارات'}
+                    </button>
+                  </div>
+                ) : null}
+                {pushNote === 'failed' ? <p className="ord-call-note">مقدرناش نشغّل الإشعارات دلوقتي.</p> : null}
+
                 <button type="button" className="primary-btn" onClick={() => setView('menu')}>
                   اطلب حاجة كمان
                 </button>
