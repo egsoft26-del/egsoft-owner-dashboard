@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
 // بناء الإنتاج لازم يكون متوصّل بقاعدة بيانات. من غير إعدادات الموقع بيفتح على
@@ -36,7 +36,31 @@ export default defineConfig(({ command, mode }) => {
     }
   }
 
+  // لو الإعدادات جت من متغيرات البناء بس (public/config.json فاضي)، لازم تتكتب في
+  // dist/config.json، وإلا الموقع المرفوع بيفتح من غير رابط ولا مفتاح.
+  const runtimeConfig = (env: Record<string, string>): Plugin => ({
+    name: 'egsoft-runtime-config',
+    closeBundle() {
+      const out = path.join(process.cwd(), 'dist', 'config.json')
+      let current: Record<string, unknown> = {}
+      try {
+        current = JSON.parse(fs.readFileSync(out, 'utf8')) as Record<string, unknown>
+      } catch {
+        current = {}
+      }
+      const pick = (fileValue: unknown, envValue: string | undefined): string =>
+        String(fileValue ?? '').trim() || String(envValue ?? '').trim()
+      const merged = {
+        supabaseUrl: pick(current.supabaseUrl, env.VITE_SUPABASE_URL),
+        supabasePublishableKey: pick(current.supabasePublishableKey, env.VITE_SUPABASE_PUBLISHABLE_KEY),
+        turnstileSiteKey: pick(current.turnstileSiteKey, env.VITE_TURNSTILE_SITE_KEY)
+      }
+      fs.mkdirSync(path.dirname(out), { recursive: true })
+      fs.writeFileSync(out, JSON.stringify(merged, null, 2) + '\n')
+    }
+  })
+
   // base '/' مش './': المسارات بقت حقيقية (/order/xxx)، ولو الأصول نسبية
   // المتصفح بيطلبها من /order/assets/... والاستضافة بترجّع صفحة HTML بدل الملف.
-  return { plugins: [react()], base: '/' }
+  return { plugins: [react(), runtimeConfig(loadEnv(mode, process.cwd(), 'VITE_'))], base: '/' }
 })
