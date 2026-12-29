@@ -20,7 +20,7 @@ import {
   weekdayShort
 } from '../lib/format'
 import { sumSales } from '../lib/aggregate'
-import type { BranchHealth } from '../lib/health'
+import { deviceLabel, deviceState, type BranchHealth, type RefreshCheck } from '../lib/health'
 import { durationLabel } from '../lib/format'
 import {
   AlertIcon,
@@ -836,11 +836,11 @@ export function MoreRow({
 /* ------------------------------ حالة رفع الفروع ------------------------------ */
 
 export function healthText(item: BranchHealth): string {
-  if (item.state === 'never') return 'لسه ما وصلش أي رفع من الفرع ده'
+  if (item.state === 'never') return 'الجهاز مش متصل · لسه ما رفعش ولا مرة'
   const time = item.lastSeenAt ? timeLabel(item.lastSeenAt) : ''
   const since = durationLabel(item.minutes ?? 0)
-  if (item.state === 'stale') return `الجهاز ما رفعش من ${time} · بقاله ${since}`
-  return `متصل · آخر رفع ${time} · بقاله ${since}`
+  if (item.state === 'stale') return `الجهاز مش متصل · آخر رفع ${time} · بقاله ${since}`
+  return `الجهاز متصل · آخر رفع ${time} · بقاله ${since}`
 }
 
 export function SyncBanner({ items }: { items: BranchHealth[] }) {
@@ -852,12 +852,51 @@ export function SyncBanner({ items }: { items: BranchHealth[] }) {
         <div key={item.branchId}>
           <b>{item.name}: </b>
           {item.state === 'never'
-            ? 'لسه ما وصلش أي رفع. الجهاز ما اتربطش بالرفع لسه.'
-            : `ما رفعش بيانات من ${item.lastSeenAt ? timeLabel(item.lastSeenAt) : '—'} (بقاله ${durationLabel(
+            ? 'الجهاز مش متصل. لسه ما وصلش أي رفع من الفرع ده.'
+            : `الجهاز مش متصل · آخر رفع ${item.lastSeenAt ? timeLabel(item.lastSeenAt) : '—'} (بقاله ${durationLabel(
                 item.minutes ?? 0
               )}). اللي على الموقع آخر حاجة وصلت بس.`}
         </div>
       ))}
+    </div>
+  )
+}
+
+/**
+ * سطر حالة الجهاز لكل فرع مختار: متصل ولا لأ، وآخر رفع امتى.
+ * ده اللي بيخلي الحقيقة ظاهرة على طول، مش بعد ما يضغط «تحديث» بس.
+ */
+export function SyncTruth({
+  items,
+  checks
+}: {
+  items: BranchHealth[]
+  checks: Record<string, RefreshCheck>
+}) {
+  if (!items.length) return null
+  return (
+    <div className="synctruth" role="status">
+      {items.map((item) => {
+        const state = deviceState(item, checks[item.branchId])
+        return (
+          <div className="hrow" key={item.branchId}>
+            <span
+              className={`hdot ${state === 'online' ? 'live' : state === 'never' ? 'never' : 'stale'}`}
+              aria-hidden="true"
+            />
+            <div className="hit">
+              <b>{item.name}</b>
+              <span>
+                {state === 'never'
+                  ? 'الجهاز مش متصل · لسه ما رفعش ولا مرة'
+                  : `${deviceLabel(state)} · آخر رفع ${item.lastSeenAt ? timeLabel(item.lastSeenAt) : '—'} · بقاله ${durationLabel(
+                      item.minutes ?? 0
+                    )}`}
+              </span>
+            </div>
+          </div>
+        )
+      })}
     </div>
   )
 }

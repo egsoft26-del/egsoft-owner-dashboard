@@ -5,10 +5,10 @@ import { supabase } from './lib/supabase'
 import { clearSession, readSession } from './lib/session'
 import type { Branch, BranchDay, CurrencyCode } from './data/types'
 import { useDashboardData } from './hooks/useDashboardData'
-import { dayLabel, localDayKey, shortDayLabel } from './lib/format'
+import { dayLabel, localDayKey, shortDayLabel, timeLabel } from './lib/format'
 import { buildAlerts } from './lib/alerts'
-import { healthFor } from './lib/health'
-import { BranchBar, CurrencySwitch, DayNav, SyncBanner, DaySheet, type Route } from './components/ui'
+import { healthFor, refreshVerdict, type RefreshCheck } from './lib/health'
+import { BranchBar, CurrencySwitch, DayNav, SyncBanner, SyncTruth, DaySheet, type Route } from './components/ui'
 import { AlertIcon, LogoutIcon, MailIcon } from './components/icons'
 import { Section } from './components/Section'
 import { HomeScreen } from './screens/Home'
@@ -54,6 +54,13 @@ const SECTIONS: PageSection[] = [
 ]
 
 /** روابط «المزيد» القديمة بقت قفزات لنفس القسم في الصفحة. */
+/**
+ * وقت الانتظار بعد طلب الرفع. تطبيق الفرع بيسأل عن الطلبات كل دقيقة، فـ٨٤ ثانية
+ * كفاية إنه يستلم الطلب ويرفع. لو مافيش رفع جديد في الوقت ده، الجهاز مش متصل.
+ */
+const REFRESH_WAIT_MS = 12_000
+const REFRESH_ATTEMPTS = 7
+
 const SECTION_OF: Record<Route, string> = {
   home: 'summary',
   sales: 'sales',
@@ -97,6 +104,8 @@ export default function Dashboard() {
   const [complaintUnread, setComplaintUnread] = useState(0)
   // القسم اللي هو واقف عليه، عشان يبان في الشريط الثابت
   const [activeSection, setActiveSection] = useState<string>('summary')
+  // نتيجة آخر تحديث لكل فرع: هل وصل رفع بعده ولا لأ
+  const [syncChecks, setSyncChecks] = useState<Record<string, RefreshCheck>>({})
   const [progress, setProgress] = useState(0)
   // الأقسام الزيادة مقفولة لحد ما يطلبها
   const [showExtras, setShowExtras] = useState(false)
@@ -166,7 +175,7 @@ export default function Dashboard() {
     setSyncBusy(true)
     setSyncNote(null)
     try {
-      const before = new Map(branches.map((branch) => [branch.id, branch.lastSeenAt ?? '']))
+      const before = branches
       const result = await dataSource.requestSync(selectedIds)
       if (!result.supported) {
         data.reload()
@@ -179,29 +188,74 @@ export default function Dashboard() {
         return
       }
       if (!result.requested) {
-        setSyncNote({ tone: 'warn', text: 'مقدرناش نبعت طلب الرفع للفرع. جرّب تاني.' })
+        // مفيش طلب اتبعت، فمفيش حاجة نقول إنها اتحدثت
+        await loadBranches()
+        setSyncNote({
+          tone: 'warn',
+          text: 'الطلب مابعتش للفرع، فمفيش تحديث. جرّب تاني بعد شوية.'
+        })
         return
       }
+
+      const requestedAt = Date.now()
       setSyncNote({
         tone: 'info',
-        text: `بعتنا طلب رفع لـ ${result.requested} فرع، ومستنيين يرفع…`
+        text: `بعتنا طلب رفع لـ ${result.requested} فرع، ومستنيين الفرع يرفع…`
       })
-      let fresh = false
-      for (let attempt = 0; attempt < 7 && !fresh; attempt += 1) {
-        await new Promise((resolve) => setTimeout(resolve, 3000))
-        const list = await dataSource.loadBranches()
-        fresh = list.some((branch) => before.get(branch.id) !== (branch.lastSeenAt ?? ''))
+
+      // بنستنى الرفع نفسه: التطبيق بيسأل عن الطلبات كل دقيقة، فالفرصة دي كفاية.
+      // لو مافيش رفع جديد خلال الوقت ده، الجهاز مش متصل — ومش هنقول إن فيه تحديث.
+      let fresh = before
+      for (let attempt = 0; attempt < REFRESH_ATTEMPTS; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, REFRESH_WAIT_MS))
+        fresh = await dataSource.loadBranches()
+        const allArrived = before.every((branch) => {
+          const now = fresh.find((item) => item.id === branch.id)
+          return Boolean(now && (now.lastSeenAt ?? '') !== (branch.lastSeenAt ?? ''))
+        })
+        if (allArrived) break
       }
+
+      const verdicts = refreshVerdict(before, fresh, requestedAt)
+      setSyncChecks((current) => {
+        const next = { ...current }
+        for (const verdict of verdicts) {
+          next[verdict.branchId] = {
+            branchId: verdict.branchId,
+            requestedAt,
+            arrived: verdict.arrived
+          }
+        }
+        return next
+      })
       await loadBranches()
       data.reload()
-      setSyncNote(
-        fresh
-          ? { tone: 'ok', text: 'وصلت بيانات جديدة من الفرع.' }
-          : {
-              tone: 'warn',
-              text: 'الفرع ما رفعش حاجة جديدة. اللي على الشاشة هو آخر حاجة وصلت، مش أرقام محدثة.'
-            }
-      )
+
+      const arrived = verdicts.filter((verdict) => verdict.arrived)
+      const missing = verdicts.filter((verdict) => !verdict.arrived)
+      const line = (verdict: (typeof verdicts)[number]) =>
+        verdict.lastSeenAt
+          ? `«${verdict.name}» آخر رفع ${timeLabel(verdict.lastSeenAt)}`
+          : `«${verdict.name}» لسه ما رفعش ولا مرة`
+
+      if (!missing.length) {
+        setSyncNote({
+          tone: 'ok',
+          text: `تم التحديث: وصل رفع جديد من ${arrived.map(line).join('، ')}.`
+        })
+      } else if (!arrived.length) {
+        setSyncNote({
+          tone: 'warn',
+          text: `الجهاز مش متصل: ${missing.map(line).join('، ')}. اللي على الشاشة آخر حاجة وصلت، مش أرقام محدثة.`
+        })
+      } else {
+        setSyncNote({
+          tone: 'warn',
+          text: `وصل رفع جديد من ${arrived.map(line).join('، ')}. لكن الجهاز مش متصل عند ${missing
+            .map(line)
+            .join('، ')}، واللي عليها هو آخر حاجة وصلت.`
+        })
+      }
     } catch (reason) {
       setSyncNote({ tone: 'warn', text: `تعذر طلب الرفع: ${(reason as Error).message}` })
     } finally {
@@ -510,6 +564,7 @@ export default function Dashboard() {
         </div>
 
         <SyncBanner items={health} />
+        <SyncTruth items={health} checks={syncChecks} />
         {syncNote ? <div className={`notice ${syncNote.tone === 'warn' ? 'warn' : 'info'}`}>{syncNote.text}</div> : null}
         {data.error ? <div className="notice warn">تعذر تحميل البيانات: {data.error}</div> : null}
         {data.loading && !data.day && date ? <div className="notice info">جارٍ تحميل البيانات…</div> : null}
