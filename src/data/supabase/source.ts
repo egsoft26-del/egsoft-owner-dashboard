@@ -421,12 +421,15 @@ export const supabaseSource: DashboardSource = {
         .map((member) => {
           const record = attendance.find((row) => text(row.staff_id) === text(member.id))
           const checkIn = record ? text(record.check_in_at) : ''
+          const checkOut = record ? text(record.check_out_at) : ''
           return {
             id: text(member.id),
             name: text(member.name) || 'موظف',
             role: text(member.role),
             checkedIn: Boolean(checkIn),
             checkInAt: checkIn || null,
+            checkOutAt: checkOut || null,
+            status: record ? text(record.status) : '',
             lateMinutes: record ? num(record.late_minutes) : 0
           }
         })

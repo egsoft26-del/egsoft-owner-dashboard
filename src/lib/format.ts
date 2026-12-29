@@ -86,6 +86,22 @@ export function weekdayShort(value: string): string {
   return weekdayFormat.format(asDate(value))
 }
 
+/**
+ * الساعات بين الدخول والخروج: «8 س 35 د». null لو أحد الوقتين مش موجود
+ * أو الخروج قبل الدخول — يعني مفيش رقم نحسبه، مش صفر.
+ */
+export function formatSpan(from: string | null, to: string | null): string | null {
+  if (!from || !to) return null
+  const start = new Date(from).getTime()
+  const end = new Date(to).getTime()
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null
+  const minutes = Math.round((end - start) / 60000)
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  if (!hours) return `${rest} د`
+  return rest ? `${hours} س ${rest} د` : `${hours} س`
+}
+
 export function timeLabel(value: string): string {
   return timeFormat.format(new Date(value))
 }
