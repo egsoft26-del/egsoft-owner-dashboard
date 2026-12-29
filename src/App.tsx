@@ -29,6 +29,7 @@ import { MoreScreen } from './screens/More'
 import { AdminScreen } from './screens/Admin'
 import { checkAdmin } from './lib/admin'
 import { onLiveSignal, sendLiveSignal } from './lib/liveSignals'
+import { ensurePublicSiteUrl } from './lib/siteUrl'
 import type { ScreenProps } from './screens/shared'
 
 interface PageSection {
@@ -112,6 +113,10 @@ export default function Dashboard() {
   // الأقسام الزيادة مقفولة لحد ما يطلبها
   const [showExtras, setShowExtras] = useState(false)
   const pendingJump = useRef<string | null>(null)
+
+  // عنوان الموقع: بيتظبط مرة واحدة من المتصفح أول دخول، فالأكواد والروابط
+  // اللي بتطلع من المشروع بتشاور على العنوان اللي المالك فاتحه فعلاً.
+  useEffect(() => { void ensurePublicSiteUrl() }, [])
 
   useEffect(() => {
     if (dataSource.meta.isDemo) return

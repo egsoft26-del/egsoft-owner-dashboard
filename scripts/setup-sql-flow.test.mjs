@@ -1,0 +1,108 @@
+// أول أوردر كامل على قاعدة مبنية من الملف الواحد بس (egsoft-setup.sql):
+// التطبيق بيسجل المطعم والفرع، بيرفع المنيو، عميل بيطلب من المنيو، والتطبيق بيرفع
+// ملخص ساعة فيه البيعة، واللوحة بتقرا البيعة بدوال الجلسة. كله بدور anon زي
+// PostgREST بالظبط، ومفيش أي مشروع Supabase حقيقي هنا.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { build } from './security/run.mjs'
+
+const anon = async (db, sql, params = []) => {
+  await db.exec("set search_path = public, extensions; select set_config('request.jwt.claims', '{\"role\":\"anon\"}', true);")
+  const result = await db.query(sql, params)
+  return result.rows
+}
+
+test('من مشروع فاضي: تسجيل مطعم، منيو، أوردر عميل، ورفع البيعة للوحة', async () => {
+  const db = await build({ setup: true })
+
+  // 1) التطبيق: أول مطعم على المشروع الجديد
+  const [registered] = await anon(db, 'select public.register_new_restaurant($1,$2,$3,$4,$5,$6) as r', [
+    'مطعم الاختبار', 'الفرع الأول', 'TST1', 'EGP', 'Africa/Cairo', 'device-ref-1'
+  ])
+  const reg = registered.r
+  assert.equal(reg.ok, true, 'التسجيل رفض: ' + JSON.stringify(reg))
+  assert.ok(reg.shop_code, 'مفيش كود محل')
+  assert.ok(reg.branch_id && reg.ingest_key, 'مفيش رقم فرع أو مفتاح رفع')
+  const branchId = reg.branch_id
+  const ingestKey = reg.ingest_key
+  const machineId = 'machine-1'
+
+  // 2) التطبيق: رفع المنيو
+  const menu = {
+    currency: 'EGP',
+    updated_at: new Date().toISOString(),
+    categories: [{
+      id: 'cat-1', name: 'مشروبات', description: '', sort: 1,
+      items: [{
+        id: 'item-1', name: 'شاي', description: '', price: 25, available: true, sort: 1,
+        service_rate: 0, tax_rate: 0, delivery_service_rate: 0, delivery_tax_rate: 0,
+        takeaway_service_rate: 0, takeaway_tax_rate: 0, variants: []
+      }]
+    }]
+  }
+  const [pushed] = await anon(db, 'select public.push_menu($1,$2,$3::jsonb,$4) as r', [branchId, ingestKey, JSON.stringify(menu), machineId])
+  assert.equal(pushed.r.ok, true, 'رفع المنيو رفض: ' + JSON.stringify(pushed.r))
+
+  // 3) الموقع: المنيو العام بيقرا الصنف
+  const slug = reg.menu_slug
+  assert.ok(slug, 'مفيش عنوان منيو')
+  const [publicMenu] = await anon(db, 'select public.public_menu($1) as m', [slug])
+  assert.equal(publicMenu.m.ok, true, 'المنيو العام مش راد: ' + JSON.stringify(publicMenu.m))
+  const itemNames = JSON.stringify(publicMenu.m)
+  assert.match(itemNames, /شاي/, 'الصنف مش ظاهر في المنيو العام')
+
+  // 4) عميل: أول أوردر دليفري من صفحة المنيو
+  const [order] = await anon(db, 'select public.submit_menu_order($1,$2::jsonb,$3,$4,$5,$6,$7,$8) as o', [
+    slug,
+    JSON.stringify([{ item_id: 'item-1', variant_id: null, qty: 2, note: null }]),
+    'delivery', 'عميل الاختبار', '01000000000', 'شارع الاختبار', '', 50
+  ])
+  assert.equal(order.o.ok, true, 'الأوردر اترفض: ' + JSON.stringify(order.o))
+  const orderId = order.o.order_id || order.o.id
+  assert.ok(orderId, 'مفيش رقم أوردر')
+
+  // 5) التطبيق: رفع ملخص الساعة اللي فيه البيعة
+  const payload = {
+    currency: 'EGP',
+    business_date: new Date().toISOString().slice(0, 10),
+    owner_username: '',
+    owner_new_account: false,
+    sales_total: 50,
+    billed_total: 50,
+    collected_total: 50,
+    delivery_commissions_total: 0,
+    orders_count: 1,
+    payments: { cash: 50, card: 0, wallet: 0 },
+    top_items: [{ product_id: 'item-1', name: 'شاي', category: 'مشروبات', quantity: 2, revenue: 50 }],
+    expenses: [],
+    expenses_total: 0,
+    returns_count: 0,
+    returns_amount: 0,
+    returns: [],
+    cancelled_orders: 0,
+    cancelled_amount: 0,
+    open_tables: 0,
+    running_delivery: 1
+  }
+  const bucket = new Date()
+  bucket.setMinutes(0, 0, 0)
+  const [ingested] = await anon(db, 'select public.ingest_hourly_summary($1,$2,$3::timestamptz,$4::jsonb,$5) as r', [
+    branchId, ingestKey, bucket.toISOString(), JSON.stringify(payload), machineId
+  ])
+  assert.equal(ingested.r.ok, true, 'رفع الساعة اترفض: ' + JSON.stringify(ingested.r))
+
+  // 6) اللوحة: حساب مالك على المتجر بيدخل ويقرا اليوم
+  await db.exec("set search_path = public, extensions;")
+  await db.query("insert into auth.users (id, email) values ($1,$2) on conflict do nothing", ['33333333-3333-3333-3333-333333333333', 'owner-test@test.local'])
+  await db.query("insert into public.owner_accounts (username, username_key, password_hash, shop_id, user_id) values ($1,$2,extensions.crypt($3, extensions.gen_salt('bf',10)),$4,$5) on conflict do nothing", ['ownertest','ownertest','OwnerPass1!', reg.shop_id, '33333333-3333-3333-3333-333333333333'])
+  const [login] = await anon(db, 'select public.dashboard_login_owner($1,$2) as r', ['ownertest', 'OwnerPass1!'])
+  assert.equal(login.r.ok, true, 'دخول المالك رفض: ' + JSON.stringify(login.r))
+  const token = login.r.token
+  assert.ok(token, 'مفيش توكن جلسة')
+
+  const [day] = await anon(db, 'select public.dashboard_day($1,$2::uuid[],$3::date) as r', [token, [branchId], payload.business_date])
+  const rows = Array.isArray(day.r) ? day.r : (day.r?.rows || [])
+  assert.ok(rows.length >= 1, 'اليوم مش راد صفوف: ' + JSON.stringify(day.r))
+  const total = Number(rows[0].sales_total ?? rows[0].salesTotal ?? 0)
+  assert.equal(total, 50, 'المبيعات اللي وصلت اللوحة مش 50: ' + JSON.stringify(rows[0]))
+})

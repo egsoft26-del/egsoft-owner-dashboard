@@ -1,9 +1,16 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { SiteConfig } from './siteConfig'
 
-const url = import.meta.env.VITE_SUPABASE_URL
-const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+/**
+ * عميل Supabase للموقع.
+ *
+ * الإعدادات بقت تتقرا وقت التشغيل (lib/siteConfig.ts) قبل أول رسم للصفحة،
+ * فالمتغيرين دول بيتظبطوا مرة واحدة في main.tsx عن طريق initSupabase().
+ * كل الملفات بتقرا `supabase` وقت النداء، فالقيمة الجديدة بتوصلها زي ما هي.
+ */
+export let supabase: SupabaseClient | null = null
+export let isSupabaseConfigured = false
 
-export const isSupabaseConfigured = Boolean(url && publishableKey)
 // جلسة الإيميل بتتحفظ في sessionStorage كمان، مش localStorage: قفل التاب أو المتصفح
 // بيسجّل الخروج، واللوحة ما بترجعش مفتوحة تاني لوحدها.
 const authStorage = (): Storage | undefined => {
@@ -14,13 +21,17 @@ const authStorage = (): Storage | undefined => {
   }
 }
 
-export const supabase = isSupabaseConfigured
-  ? createClient(url, publishableKey, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-        storage: authStorage()
-      }
-    })
-  : null
+export const initSupabase = (config: SiteConfig): SupabaseClient | null => {
+  isSupabaseConfigured = Boolean(config.supabaseUrl && config.supabasePublishableKey)
+  supabase = isSupabaseConfigured
+    ? createClient(config.supabaseUrl, config.supabasePublishableKey, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+          storage: authStorage()
+        }
+      })
+    : null
+  return supabase
+}

@@ -33,4 +33,16 @@ create or replace function cron.schedule(p text, s text, c text) returns bigint 
 create or replace function cron.alter_job(job_id bigint, schedule text default null, command text default null) returns void language sql as $$
   update cron.job set schedule=coalesce(alter_job.schedule,schedule), command=coalesce(alter_job.command,command) where jobid=job_id $$;
 create or replace function cron.unschedule(p bigint) returns boolean language sql as $$ delete from cron.job where jobid=p returning true $$;
+-- pg_cron عنده نسخة بتاخد اسم الوظيفة كمان (الملفات بتستخدمها عشان إعادة التنفيذ ما تعملش وظيفة مكررة)
+create or replace function cron.unschedule(p text) returns boolean language sql as $$ delete from cron.job where jobname=p returning true $$;
 grant usage on schema cron to anon, authenticated, service_role;
+
+-- pg_net: مش موجود بره Supabase، فبنعمل نسخة محلية بنفس التوقيع اللي الملفات بتنادي بيه.
+create schema if not exists net;
+create table if not exists net.http_request_queue(
+  id bigserial primary key, method text, url text, body text, headers jsonb, created_at timestamptz default now());
+create or replace function net.http_post(url text, body jsonb default '{}'::jsonb, params jsonb default '{}'::jsonb, headers jsonb default '{}'::jsonb, timeout_milliseconds integer default 5000)
+returns bigint language sql as $$
+  insert into net.http_request_queue(method, url, body, headers)
+  values ('POST', url, body::text, headers) returning id $$;
+grant usage on schema net to anon, authenticated, service_role;

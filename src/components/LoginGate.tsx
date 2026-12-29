@@ -20,9 +20,11 @@ export default function LoginGate({ children }: { children: ReactNode }) {
     return (
       <div className="login-wrap">
         <div className="login-card">
-          <h1>الإعدادات ناقصة</h1>
+          <h1>الموقع مش متوصّل بقاعدة بيانات</h1>
           <p className="muted">
-            ضيف VITE_SUPABASE_URL و VITE_SUPABASE_PUBLISHABLE_KEY في ملف .env وبعدها اعمل build.
+            حط رابط المشروع ومفتاحه المنشور في ملف <code>config.json</code> اللي جنب <code>index.html</code>
+            {' '}(<code>supabaseUrl</code> و <code>supabasePublishableKey</code>) وارفع الموقع تاني — مش محتاج build جديد.
+            أو اضبط <code>VITE_SUPABASE_URL</code> و <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> وقت البناء.
           </p>
         </div>
       </div>

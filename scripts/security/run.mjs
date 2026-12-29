@@ -12,10 +12,19 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const REPO = path.resolve(HERE, '../..')
 const read = (p) => fs.readFileSync(p, 'utf8')
 
-export async function build({ verbose = false } = {}) {
+export async function build({ verbose = false, setup = false } = {}) {
   const db = await PGlite.create({ extensions: { pgcrypto } })
   await db.exec('create schema if not exists extensions;')
   await db.exec(read(path.join(HERE, 'bootstrap.sql')))
+  // setup=true بيبني من ملف واحد (egsoft-setup.sql) بدل الملفات المتفرقة: نفس القاعدة،
+  // بس من المسار اللي بيتلصق فعلًا في مشروع Supabase جديد.
+  if (setup) {
+    const single = path.join(REPO, 'egsoft-setup.sql')
+    if (!fs.existsSync(single)) throw new Error('مفيش egsoft-setup.sql — شغّل npm run build:setup-sql الأول.')
+    await db.exec('set search_path = public, extensions;')
+    try { await db.exec(read(single)) } catch (e) { throw new Error('egsoft-setup.sql: ' + e.message) }
+    return db
+  }
   for (const f of SQL_ORDER) {
     const full = path.join(REPO, f)
     if (!fs.existsSync(full)) throw new Error('ملف SQL مش موجود: ' + f)

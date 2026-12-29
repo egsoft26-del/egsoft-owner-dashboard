@@ -1,7 +1,7 @@
 /**
  * Cloudflare Turnstile: كابتشا مجانية بتتحل من غير صور ولا حروف.
  *
- * المفتاح العام (site key) بيتحط وقت البناء في VITE_TURNSTILE_SITE_KEY.
+ * المفتاح العام (site key) بيتقرا وقت التشغيل من config.json (أو VITE_TURNSTILE_SITE_KEY وقت البناء).
  * لو المفتاح مش موجود، الويدجت ما بتظهرش والموقع بيفضل شغال زي ما هو —
  * عشان ما نكسرش الدخول ولا صفحة الشكوى لو المفتاح اتشال.
  *
@@ -9,14 +9,16 @@
  * بمفتاح سري (TURNSTILE_SECRET) متخزن في Cloudflare Pages، مش في الكود.
  */
 
-const SITE_KEY = (import.meta.env.VITE_TURNSTILE_SITE_KEY ?? '').trim()
+import { siteConfig } from './siteConfig'
+
+const SITE_KEY = (): string => siteConfig().turnstileSiteKey
 
 export function turnstileEnabled(): boolean {
-  return SITE_KEY !== ''
+  return SITE_KEY() !== ''
 }
 
 export function turnstileSiteKey(): string {
-  return SITE_KEY
+  return SITE_KEY()
 }
 
 /**

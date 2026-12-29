@@ -1,7 +1,7 @@
 {
   "name": "egsoft-owner-dashboard",
   "private": true,
-  "version": "5.3.0",
+  "version": "6.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,6 +12,10 @@
     "test:branch-removal": "node --experimental-strip-types --test scripts/branch-removal.test.mjs",
     "timing:order-detail": "node --experimental-strip-types scripts/order-detail-timing.mjs",
     "test:security": "node scripts/security-audit.mjs",
+    "build:setup-sql": "node scripts/build-setup-sql.mjs",
+    "test:setup-sql": "node scripts/setup-sql-audit.mjs",
+    "test:setup-folder": "node scripts/setup-folder-audit.mjs",
+    "test:setup-flow": "node --experimental-strip-types --test scripts/setup-sql-flow.test.mjs",
     "test:sync-truth": "node --experimental-strip-types --test scripts/sync-truth.test.mjs",
     "test:push": "node --experimental-strip-types --test scripts/push-order.test.mjs",
     "test:route": "node --experimental-strip-types --test scripts/route.test.mjs"
