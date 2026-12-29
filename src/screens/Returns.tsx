@@ -26,10 +26,14 @@ export function ReturnsScreen(props: ScreenProps) {
 
       <SumStrip
         label="إجمالي الملغي والمرتجع"
-        value={formatMoney(amount, currency)}
-        barPercent={share}
+        value={days.length ? formatMoney(amount, currency) : 'مفيش بيانات'}
+        barPercent={days.length ? share : 0}
         tone="low"
-        foot={`${formatAmount(returns.length)} حالة · ${Math.round(share)}% من مبيعات اليوم · ملغي ${cancelled} · مرتجع ${refunded}`}
+        foot={
+          days.length
+            ? `${formatAmount(returns.length)} حالة · ${Math.round(share)}% من مبيعات اليوم · ملغي ${cancelled} · مرتجع ${refunded}`
+            : 'الفرع ما بعتش بيانات اليوم ده'
+        }
       />
 
       <Card>

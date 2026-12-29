@@ -11,7 +11,7 @@ export function InventoryScreen(props: ScreenProps) {
   return (
     <div className="stack">
       <Card>
-        <CardHead title="نواقص" tag={`${low.length} صنف`} />
+        <CardHead title="نواقص" tag={rows.length ? `${low.length} صنف` : 'مفيش بيانات'} />
         {low.length ? (
           low.map((row) => (
             <div className="row inv low" key={row.id}>
@@ -35,7 +35,13 @@ export function InventoryScreen(props: ScreenProps) {
           props.loadingSections.inventory ? (
             <p className="muted loadingline">بنحمّل المخزن…</p>
           ) : (
-            <Empty text="كل الأصناف فوق حد إعادة الطلب." />
+            <Empty
+              text={
+                rows.length
+                  ? 'كل الأصناف فوق حد إعادة الطلب.'
+                  : 'الفرع ما بعتش المخزن. النواقص بتظهر لما تطبيق الفرع يبعت الأصناف وحدود إعادة الطلب.'
+              }
+            />
           )
         )}
       </Card>
