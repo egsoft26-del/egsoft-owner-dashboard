@@ -123,6 +123,11 @@ export interface BranchDay {
   hours: HourPoint[]
   recentOrders: OrderRow[]
   drawer: Drawer | null
+  /**
+   * مشتريات اليوم. null = مفيش صف مشتريات لليوم ده (يا لسه ما اترفعش، يا اليوم اتشال
+   * بقاعدة المساحة والاحتفاظ) — الشاشة بتقول «البيانات غير متاحة» مش بتعرض صفر.
+   */
+  purchases: PurchasesSummary | null
 }
 
 /** ساعة واحدة من اليوم: التسمية جاهزة للعرض، والطلبات والقيمة أرقام. */
@@ -130,6 +135,19 @@ export interface HourPoint {
   label: string
   orders: number
   sales: number
+}
+
+/** مشتريات يوم واحد لفرع واحد. null = مفيش صف للمشتريات اليوم ده على الموقع. */
+export interface PurchasesSummary {
+  /** مجموع مشتريات الخامات (بتحرّك المخزن في المحل) */
+  raw: number
+  /** مجموع المشتريات اللي مش خامات (مصروف بس) */
+  other: number
+  total: number
+  /** عدد بنود المشتريات المسجلة */
+  lines: number
+  /** آخر مرة الفرع رفع مشتريات — null = مش مبعوتة */
+  updatedAt: string | null
 }
 
 export interface DayData {

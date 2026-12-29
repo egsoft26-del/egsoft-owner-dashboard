@@ -17,6 +17,7 @@ import type {
   InventoryRow,
   OrderRow,
   PaymentSplit,
+  PurchasesSummary,
   ReturnRecord,
   SoldItem,
   TrendPoint
@@ -234,6 +235,35 @@ async function summariesFor(branchIds: string[], date: string): Promise<SummaryR
 }
 
 /**
+ * مشتريات اليوم من view purchases_daily (بيتكتب من تطبيق الفرع بـpush_purchases).
+ * مفيش صف = null، وده معناه «مش متاح» مش «صفر»: ممكن اليوم اتشال بقاعدة المساحة،
+ * أو الفرع ما رفعش مشترياته لسه.
+ */
+async function purchasesFor(branchIds: string[], date: string): Promise<Map<string, PurchasesSummary>> {
+  const map = new Map<string, PurchasesSummary>()
+  if (!branchIds.length) return map
+  const { data, error } = await client()
+    .from('purchases_daily')
+    .select('branch_id,business_date,raw_total,other_total,total,lines,updated_at')
+    .in('branch_id', branchIds)
+    .eq('business_date', date)
+  // الجدول لسه ما اتعملش على المشروع: مش خطأ بيمنع الشاشة، بس بنقول «مش متاح».
+  if (error) return map
+  for (const row of (data ?? []) as Row[]) {
+    const branchId = text(row.branch_id)
+    if (!branchId) continue
+    map.set(branchId, {
+      raw: num(row.raw_total),
+      other: num(row.other_total),
+      total: num(row.total),
+      lines: num(row.lines),
+      updatedAt: row.updated_at ? text(row.updated_at) : null
+    })
+  }
+  return map
+}
+
+/**
  * مجموع حقل مش كل صف بيبعته: لو ولا صف بعت الرقم، النتيجة null
  * (يعني «الفرع ما بعتش»)، مش صفر.
  */
@@ -258,7 +288,7 @@ function collectedOf(rows: Row[], payments: PaymentSplit[]): number | null {
   return paid > 0 ? paid : null
 }
 
-export function buildBranchDay(branch: Branch, date: string, rows: SummaryRow[], previousSales: number | null): BranchDay {
+export function buildBranchDay(branch: Branch, date: string, rows: SummaryRow[], previousSales: number | null, purchases: PurchasesSummary | null = null): BranchDay {
   const sales = rows.reduce((sum, row) => sum + num(row.sales_total), 0)
   const orders = rows.reduce((sum, row) => sum + num(row.orders_count), 0)
   const latest = rows.length ? rows[rows.length - 1] : undefined
@@ -298,7 +328,8 @@ export function buildBranchDay(branch: Branch, date: string, rows: SummaryRow[],
       .filter((point) => point.label),
     // مفيش صف لكل طلب في المخطط ده؛ الأرقام مجمّعة بالساعة
     recentOrders: [] as OrderRow[],
-    drawer: null
+    drawer: null,
+    purchases
   }
 }
 
@@ -359,9 +390,10 @@ export const supabaseSource: DashboardSource = {
   async loadDay(branchIds, date): Promise<DayData> {
     const branches = (await branchRows()).map(toBranch).filter((branch) => branchIds.includes(branch.id))
     const previousDate = shiftDay(date, -1)
-    const [rows, previousRows] = await Promise.all([
+    const [rows, previousRows, purchases] = await Promise.all([
       summariesFor(branchIds, date),
-      summariesFor(branchIds, previousDate)
+      summariesFor(branchIds, previousDate),
+      purchasesFor(branchIds, date)
     ])
     return {
       date,
@@ -371,7 +403,7 @@ export const supabaseSource: DashboardSource = {
         const previousSales = previous.length
           ? previous.reduce((sum, row) => sum + num(row.sales_total), 0)
           : null
-        return buildBranchDay(branch, date, branchRowsToday, previousSales)
+        return buildBranchDay(branch, date, branchRowsToday, previousSales, purchases.get(branch.id) ?? null)
       })
     }
   },

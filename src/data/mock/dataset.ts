@@ -501,6 +501,7 @@ export function buildBranchDay(config: MockBranchConfig, date: string, today: st
     runningDelivery: open.filter((order) => order.kind === 'delivery').length,
     previousSales,
     returns,
+    purchases: { raw: 1850, other: 240, total: 2090, lines: 7, updatedAt: null },
     hours: (() => {
       const byHour = new Map<number, { orders: number; sales: number }>()
       for (const order of orders) {

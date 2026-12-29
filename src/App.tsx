@@ -16,6 +16,7 @@ import { OrdersSection } from './screens/Orders'
 import { SalesScreen } from './screens/Sales'
 import { OpsScreen } from './screens/Ops'
 import { InventoryScreen } from './screens/Inventory'
+import { PurchasesScreen } from './screens/Purchases'
 import { ReturnsScreen } from './screens/Returns'
 import { AlertsScreen } from './screens/Alerts'
 import { ComplaintsScreen } from './screens/Complaints'
@@ -46,6 +47,7 @@ const SECTIONS: PageSection[] = [
   { id: 'sales', label: 'المبيعات التفصيلية', primary: false },
   { id: 'ops', label: 'التشغيل', primary: false },
   { id: 'inventory', label: 'المخزن', primary: false },
+  { id: 'purchases', label: 'المشتريات', primary: false },
   { id: 'returns', label: 'المرتجعات', primary: false },
   { id: 'alerts', label: 'التنبيهات', primary: false },
   { id: 'more', label: 'الإعدادات', primary: false },
@@ -606,6 +608,7 @@ export default function Dashboard() {
           {current?.id === 'sales' ? date ? <SalesScreen {...screenProps} /> : noDay : null}
           {current?.id === 'ops' ? date ? <OpsScreen {...screenProps} /> : noDay : null}
           {current?.id === 'inventory' ? date ? <InventoryScreen {...screenProps} /> : noDay : null}
+          {current?.id === 'purchases' ? date ? <PurchasesScreen {...screenProps} /> : noDay : null}
           {current?.id === 'returns' ? date ? <ReturnsScreen {...screenProps} /> : noDay : null}
           {current?.id === 'alerts' ? date ? <AlertsScreen {...screenProps} /> : noDay : null}
           {current?.id === 'more' ? (
