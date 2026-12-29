@@ -56,6 +56,12 @@ export function plainRpcError(message: string): string {
   if (/Could not find the function|does not exist|schema cache/i.test(message)) {
     return 'الحاجة دي لسه مش متظبطة على السيرفر. حدّث الصفحة، ولو فضلت، كلّم صاحب النظام.'
   }
+  if (/permission denied for function owner_register/i.test(message)) {
+    return (
+      'مشروع Supabase لسه بيطلب تأكيد الإيميل، فالحساب مش بيتعمل. قفل الخيار ده الأول: ' +
+      'Authentication → Sign In / Providers → Email → Confirm email = Off، وبعدها اعمل الحساب تاني.'
+    )
+  }
   if (/rate limit|too many|محاولات كتير/i.test(message)) return 'محاولات كتير في وقت قصير. استنى شوية وجرّب تاني.'
   if (/JWT|token|الجلسة/i.test(message)) return 'الجلسة انتهت. سجّل دخول تاني.'
   return message

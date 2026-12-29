@@ -79,6 +79,17 @@ export function SignupScreen({
       return
     }
 
+    // مشروع Supabase الجديد بيطلب تأكيد الإيميل افتراضيًا، فالتسجيل بيرجع من غير جلسة،
+    // والدوال بعد كده بترفض لأن المستخدم لسه مش مسجّل دخول. لازم نقول السبب صريح.
+    if (!data.session) {
+      setError(
+        'مشروع Supabase لسه بيطلب تأكيد الإيميل، فالحساب مش بيتعمل. قفل الخيار ده الأول: ' +
+          'Authentication → Sign In / Providers → Email → Confirm email = Off، وبعدها اعمل الحساب تاني.'
+      )
+      setBusy(false)
+      return
+    }
+
     const result = await registerOwner({ fullName, mobile, username, password })
 
     if (!result.ok) {
