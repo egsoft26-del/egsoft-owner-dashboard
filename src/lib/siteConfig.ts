@@ -52,7 +52,8 @@ export const loadSiteConfig = async (): Promise<SiteConfig> => {
   const fallback = fromEnv()
   let file: SiteConfig = EMPTY
   try {
-    const address = new URL('config.json', document.baseURI).toString()
+    // ملف الإعدادات دايمًا في جذر الموقع، مش جنب المسار الحالي (صفحة /order/xxx مثلًا)
+    const address = new URL('../config.json', import.meta.url).toString()
     const response = await fetch(address, { cache: 'no-store' })
     if (response.ok) {
       const raw = (await response.json()) as Record<string, unknown>
