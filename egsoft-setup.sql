@@ -22,7 +22,7 @@
 --         بقيمة عشوائية لو مش موجود، وتقدر تقراها من الجدول وقت ما تحتاجها.
 --     من غيرهم الموقع شغال عادي، بس لوحة المنصة وأكواد الاشتراك ما بيشتغلوش.
 --
--- الملف ده متولّد من 34 ملف في المستودع بنفس ترتيب README.
+-- الملف ده متولّد من 35 ملف في المستودع بنفس ترتيب README.
 -- متعدّلوش بإيدك: عدّل الملف الأصلي وبعدها شغّل npm run build:setup-sql.
 -- ============================================================================
 
@@ -33,7 +33,7 @@ create extension if not exists pgcrypto with schema extensions;
 
 
 -- ============================================================================
--- [1/34] egsoft-dashboard-schema.sql
+-- [1/35] egsoft-dashboard-schema.sql
 -- الجداول الأساسية: shops، branches، hourly_summaries، staff، attendance
 -- ============================================================================
 
@@ -1333,7 +1333,7 @@ $$;
 
 
 -- ============================================================================
--- [2/34] egsoft-dashboard-multitenant.sql
+-- [2/35] egsoft-dashboard-multitenant.sql
 -- المتاجر المتعددة وأكوادها
 -- ============================================================================
 
@@ -1665,7 +1665,7 @@ $$;
 
 
 -- ============================================================================
--- [3/34] egsoft-dashboard-branch-login.sql
+-- [3/35] egsoft-dashboard-branch-login.sql
 -- كلمة سر الفرع، وعمود branches.login_password_hash
 -- ============================================================================
 
@@ -2107,7 +2107,7 @@ $$;
 
 
 -- ============================================================================
--- [4/34] egsoft-dashboard-owner-login.sql
+-- [4/35] egsoft-dashboard-owner-login.sql
 -- حساب المالك وجلساته
 -- ============================================================================
 
@@ -2897,7 +2897,7 @@ $$;
 
 
 -- ============================================================================
--- [5/34] egsoft-dashboard-owner-branches.sql
+-- [5/35] egsoft-dashboard-owner-branches.sql
 -- ربط المالك بفروعه
 -- ============================================================================
 
@@ -3130,7 +3130,7 @@ $$;
 
 
 -- ============================================================================
--- [6/34] egsoft-dashboard-sync.sql
+-- [6/35] egsoft-dashboard-sync.sql
 -- طلب الرفع من الموقع، وإعادة تعريف ingest_hourly_summary
 -- ============================================================================
 
@@ -3471,7 +3471,7 @@ $$;
 
 
 -- ============================================================================
--- [7/34] egsoft-dashboard-complaints.sql
+-- [7/35] egsoft-dashboard-complaints.sql
 -- شكاوى العملاء من كود الفاتورة
 -- ============================================================================
 
@@ -3896,7 +3896,7 @@ grant execute on function public.owner_complaint_read(uuid) to authenticated;
 
 
 -- ============================================================================
--- [8/34] egsoft-dashboard-table-qr.sql
+-- [8/35] egsoft-dashboard-table-qr.sql
 -- طاولات الفرع وأكواد QR، app_settings، device_audit
 -- ============================================================================
 
@@ -4149,7 +4149,7 @@ comment on function public.sync_dining_tables(uuid, text, text, text[]) is
 
 
 -- ============================================================================
--- [9/34] egsoft-dashboard-table-orders.sql
+-- [9/35] egsoft-dashboard-table-orders.sql
 -- طلبات الطاولات: claim/decide/release
 -- ============================================================================
 
@@ -4436,7 +4436,7 @@ commit;
 
 
 -- ============================================================================
--- [10/34] egsoft-dashboard-table-ordering.sql
+-- [10/35] egsoft-dashboard-table-ordering.sql
 -- منيو الموقع، صفحة الطاولة، إرسال الطلب، إدارة الطاولات
 -- ============================================================================
 
@@ -5143,7 +5143,7 @@ commit;
 
 
 -- ============================================================================
--- [11/34] egsoft-dashboard-table-order-comments-charges.sql
+-- [11/35] egsoft-dashboard-table-order-comments-charges.sql
 -- تعليق على كل سطر، والخدمة والضريبة، وعلامة الطاولة المشغولة
 -- ============================================================================
 
@@ -5762,7 +5762,7 @@ $function$;
 
 
 -- ============================================================================
--- [12/34] egsoft-dashboard-menu-push.sql
+-- [12/35] egsoft-dashboard-menu-push.sql
 -- نشر المنيو: branches.menu_slug، push_menu، صفحة المنيو العامة
 -- ============================================================================
 
@@ -6186,7 +6186,7 @@ commit;
 
 
 -- ============================================================================
--- [13/34] egsoft-dashboard-login-guards.sql
+-- [13/35] egsoft-dashboard-login-guards.sql
 -- حماية الدخول: المحاولات والحجب
 -- ============================================================================
 
@@ -6409,7 +6409,7 @@ commit;
 
 
 -- ============================================================================
--- [14/34] egsoft-dashboard-subscriptions.sql
+-- [14/35] egsoft-dashboard-subscriptions.sql
 -- إدارة المنصة والاشتراكات: platform_admins، signing_secrets، subscription_codes
 -- ============================================================================
 
@@ -6809,7 +6809,7 @@ commit;
 
 
 -- ============================================================================
--- [15/34] egsoft-dashboard-devices.sql
+-- [15/35] egsoft-dashboard-devices.sql
 -- أجهزة الفرع ونقلها وأكواد التنصيب
 -- ============================================================================
 
@@ -7324,7 +7324,7 @@ commit;
 
 
 -- ============================================================================
--- [16/34] egsoft-dashboard-maintenance.sql
+-- [16/35] egsoft-dashboard-maintenance.sql
 -- الصيانة: التقرير والتنظيف وتجميع الساعات القديمة
 -- ============================================================================
 
@@ -8043,7 +8043,7 @@ commit;
 
 
 -- ============================================================================
--- [17/34] egsoft-dashboard-current-functions.sql
+-- [17/35] egsoft-dashboard-current-functions.sql
 -- النسخة الشغالة من الدوال اللي عرّفتها الملفات الأولى أقدم
 -- ============================================================================
 
@@ -8983,7 +8983,7 @@ commit;
 
 
 -- ============================================================================
--- [18/34] egsoft-dashboard-owner-signup.sql
+-- [18/35] egsoft-dashboard-owner-signup.sql
 -- حساب المالك: تسجيل، كود المطعم، ربط الفروع، أول مطعم من التطبيق
 -- ============================================================================
 
@@ -10939,7 +10939,7 @@ $$;
 
 
 -- ============================================================================
--- [19/34] egsoft-dashboard-retention.sql
+-- [19/35] egsoft-dashboard-retention.sql
 -- عمر الاحتفاظ ووظايف pg_cron
 -- ============================================================================
 
@@ -11176,7 +11176,7 @@ commit;
 
 
 -- ============================================================================
--- [20/34] egsoft-dashboard-menu-orders.sql
+-- [20/35] egsoft-dashboard-menu-orders.sql
 -- طلبات المنيو (دليفري/تيك أواي) من كود QR
 -- ============================================================================
 
@@ -12031,7 +12031,7 @@ commit;
 
 
 -- ============================================================================
--- [21/34] egsoft-dashboard-menu-order-charges.sql
+-- [21/35] egsoft-dashboard-menu-order-charges.sql
 -- خدمة وضريبة طلبات المنيو بنسب كل نوع طلب
 -- ============================================================================
 
@@ -12511,7 +12511,7 @@ commit;
 
 
 -- ============================================================================
--- [22/34] egsoft-dashboard-order-detail.sql
+-- [22/35] egsoft-dashboard-order-detail.sql
 -- تفاصيل الأوردر الملغي: طلب المالك وسؤال الجهاز وردّه
 -- ============================================================================
 
@@ -12890,7 +12890,7 @@ grant execute on function public.order_detail_result(text, uuid) to anon, authen
 
 
 -- ============================================================================
--- [23/34] egsoft-dashboard-menu-order-contacts-grant.sql
+-- [23/35] egsoft-dashboard-menu-order-contacts-grant.sql
 -- صلاحية push_branch_contacts للتطبيق (anon)
 -- ============================================================================
 
@@ -12918,7 +12918,7 @@ commit;
 
 
 -- ============================================================================
--- [24/34] egsoft-dashboard-branch-remove.sql
+-- [24/35] egsoft-dashboard-branch-remove.sql
 -- إزالة فرع من حساب المالك
 -- ============================================================================
 
@@ -13198,7 +13198,7 @@ $$;
 
 
 -- ============================================================================
--- [25/34] egsoft-dashboard-security-hardening.sql
+-- [25/35] egsoft-dashboard-security-hardening.sql
 -- تقفيل الثغرات: RLS، وقفل الدوال الداخلية، وحدود المحاولات
 -- ============================================================================
 
@@ -14143,7 +14143,7 @@ revoke execute on function public.dashboard_sessions_trim() from anon, authentic
 
 
 -- ============================================================================
--- [26/34] egsoft-dashboard-public-links.sql
+-- [26/35] egsoft-dashboard-public-links.sql
 -- روابط المنيو والدليفري وأكواد الطاولات لكل فرع في نداء واحد
 -- ============================================================================
 
@@ -14312,7 +14312,7 @@ grant execute on function public.dashboard_public_links(text) to anon, authentic
 
 
 -- ============================================================================
--- [27/34] egsoft-dashboard-site-url.sql
+-- [27/35] egsoft-dashboard-site-url.sql
 -- عنوان الموقع: اللوحة بتقول للمشروع عنوانه أول دخول
 -- ============================================================================
 
@@ -14373,7 +14373,7 @@ grant execute on function public.dashboard_set_public_site_url(text, text) to an
 
 
 -- ============================================================================
--- [28/34] egsoft-dashboard-site-paths.sql
+-- [28/35] egsoft-dashboard-site-paths.sql
 -- مسارات حقيقية (/table، /order، /owner) بدل الـ#
 -- ============================================================================
 
@@ -14461,7 +14461,7 @@ grant execute on function public.table_url(text) to service_role;
 
 
 -- ============================================================================
--- [29/34] egsoft-dashboard-drawer.sql
+-- [29/35] egsoft-dashboard-drawer.sql
 -- درج الكاشير: فتح وقفل لكل يوم، ورفعه من التطبيق
 -- ============================================================================
 
@@ -14648,7 +14648,7 @@ grant execute on function public.dashboard_ops(text, uuid[], date) to anon, auth
 
 
 -- ============================================================================
--- [30/34] egsoft-dashboard-discounts.sql
+-- [30/35] egsoft-dashboard-discounts.sql
 -- 
 -- ============================================================================
 
@@ -14824,7 +14824,7 @@ grant execute on function public.ingest_hourly_summary(p_branch_id uuid, p_inges
 
 
 -- ============================================================================
--- [31/34] egsoft-dashboard-complaints-session.sql
+-- [31/35] egsoft-dashboard-complaints-session.sql
 -- 
 -- ============================================================================
 
@@ -14912,7 +14912,7 @@ grant execute on function public.dashboard_complaint_read(text, uuid) to anon, a
 
 
 -- ============================================================================
--- [32/34] egsoft-dashboard-menu-slugs.sql
+-- [32/35] egsoft-dashboard-menu-slugs.sql
 -- عنوان المنيو المقروء، والرابط القديم يفضل شغال
 -- ============================================================================
 
@@ -15336,7 +15336,7 @@ $migrate$;
 
 
 -- ============================================================================
--- [33/34] egsoft-dashboard-order-push.sql
+-- [33/35] egsoft-dashboard-order-push.sql
 -- إشعار المطبخ بالطلب الجديد فورًا (pg_net)
 -- ============================================================================
 
@@ -15570,7 +15570,7 @@ $cron$;
 
 
 -- ============================================================================
--- [34/34] egsoft-dashboard-purchases.sql
+-- [34/35] egsoft-dashboard-purchases.sql
 -- 
 -- ============================================================================
 
@@ -15751,23 +15751,10 @@ revoke all on function public.push_purchases(uuid, text, jsonb, text, boolean, d
 grant execute on function public.push_purchases(uuid, text, jsonb, text, boolean, date) to anon, authenticated, service_role;
 
 -- ----------------------------------------------------------------------------
--- 3) مجموع اليوم: اللي بوكس المشتريات في الموقع بيقراه
+-- 3) مجموع اليوم: الـview بيتعمل في الملف اللي بعده
+--    (egsoft-dashboard-purchases-drawer.sql) عشان يكون ليه تعريف واحد بس،
+--    وفيه عمود المشتريات المدفوعة من الدرج اللي شاشة الملخص بتقراه.
 -- ----------------------------------------------------------------------------
-create or replace view public.purchases_daily as
-select
-  p.branch_id,
-  p.business_date,
-  count(*)                                                        as lines,
-  coalesce(sum(p.total) filter (where p.kind = 'raw'), 0)         as raw_total,
-  coalesce(sum(p.total) filter (where p.kind = 'other'), 0)       as other_total,
-  coalesce(sum(p.total), 0)                                       as total,
-  max(p.updated_at)                                               as updated_at
-from public.purchases p
-group by p.branch_id, p.business_date;
-
-revoke all on public.purchases_daily from anon;
-grant select on public.purchases_daily to authenticated;
-
 commit;
 
 -- ----------------------------------------------------------------------------
@@ -15777,6 +15764,145 @@ commit;
 --     (اتشال بقاعدة المساحة/الاحتفاظ) بيعرض «البيانات غير متاحة — راجع الجهاز
 --     الرئيسي في المحل» بدل ما يعرض صفر.
 -- ----------------------------------------------------------------------------
+
+
+
+-- ============================================================================
+-- [35/35] egsoft-dashboard-purchases-drawer.sql
+-- 
+-- ============================================================================
+
+-- ============================================================================
+-- المشتريات: اللي اتدفع من الدرج
+--
+-- شاشة الملخص في الموقع بتعرض «صافي الدرج» = المحصل نقدي − المشتريات المدفوعة من الدرج،
+-- فالرفع بيقول لكل مشترى هل اتدفع من الدرج ولا لأ. الملف آمن لو اتنفّذ أكتر من مرة.
+-- ============================================================================
+
+alter table public.purchases add column if not exists paid_from_drawer boolean not null default true;
+
+create or replace function public.push_purchases(
+  p_branch_id      uuid,
+  p_ingest_key     text,
+  p_rows           jsonb,
+  p_machine_id     text default null,
+  p_replace_date   boolean default false,
+  p_business_date  date default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path to ''
+as $$
+declare
+  v_branch   public.branches;
+  v_rows     jsonb := coalesce(p_rows, '[]'::jsonb);
+  v_row      jsonb;
+  v_dates    date[] := array[]::date[];
+  v_written  integer := 0;
+  v_removed  integer := 0;
+begin
+  if p_branch_id is null or coalesce(p_ingest_key, '') = '' then
+    raise exception 'branch_id و ingest_key مطلوبين';
+  end if;
+
+  select * into v_branch
+  from public.branches b
+  where b.id = p_branch_id
+    and b.ingest_key = p_ingest_key;
+
+  if not found then
+    raise exception 'مفتاح الفرع غير صحيح' using errcode = '28000';
+  end if;
+
+  perform public.assert_branch_device(v_branch.id, p_machine_id);
+
+  for v_row in select * from jsonb_array_elements(v_rows) loop
+    if coalesce(v_row ->> 'source_id', '') = '' or coalesce(v_row ->> 'business_date', '') = '' then
+      raise exception 'كل بند لازم يكون فيه source_id و business_date';
+    end if;
+
+    insert into public.purchases
+      (branch_id, source_id, business_date, purchase_date, kind, item_name, unit,
+       quantity, unit_price, total, supplier, notes, paid_from_drawer, machine_id, updated_at)
+    values
+      (v_branch.id,
+       v_row ->> 'source_id',
+       (v_row ->> 'business_date')::date,
+       coalesce((v_row ->> 'purchase_date')::date, (v_row ->> 'business_date')::date),
+       case when v_row ->> 'kind' = 'other' then 'other' else 'raw' end,
+       coalesce(v_row ->> 'item_name', 'بند'),
+       v_row ->> 'unit',
+       coalesce((v_row ->> 'quantity')::numeric, 0),
+       coalesce((v_row ->> 'unit_price')::numeric, 0),
+       coalesce((v_row ->> 'total')::numeric,
+                coalesce((v_row ->> 'quantity')::numeric, 0) * coalesce((v_row ->> 'unit_price')::numeric, 0)),
+       v_row ->> 'supplier',
+       v_row ->> 'notes',
+       coalesce((v_row ->> 'paid_from_drawer')::boolean, true),
+       p_machine_id,
+       now())
+    on conflict (branch_id, source_id) do update set
+      business_date = excluded.business_date,
+      purchase_date = excluded.purchase_date,
+      kind          = excluded.kind,
+      item_name     = excluded.item_name,
+      unit          = excluded.unit,
+      quantity      = excluded.quantity,
+      unit_price    = excluded.unit_price,
+      total         = excluded.total,
+      supplier      = excluded.supplier,
+      notes         = excluded.notes,
+      paid_from_drawer = excluded.paid_from_drawer,
+      machine_id    = excluded.machine_id,
+      updated_at    = now();
+
+    v_written := v_written + 1;
+    if not ((v_row ->> 'business_date')::date = any(v_dates)) then
+      v_dates := v_dates || (v_row ->> 'business_date')::date;
+    end if;
+  end loop;
+
+  -- إقفال اليوم: اليوم بيبقى نهائي، فأي بند مش موجود في الرفع بيتشال.
+  -- تاريخ اليوم بيتبعت صريح عشان لو مفيش أي بند (كل المشتريات اتشالت) اليوم يفضل يتنضّف.
+  if p_business_date is not null and not (p_business_date = any(v_dates)) then
+    v_dates := v_dates || p_business_date;
+  end if;
+  if p_replace_date and array_length(v_dates, 1) is not null then
+    delete from public.purchases p
+    where p.branch_id = v_branch.id
+      and p.business_date = any(v_dates)
+      and not exists (
+        select 1 from jsonb_array_elements(v_rows) r
+        where r ->> 'source_id' = p.source_id
+      );
+    get diagnostics v_removed = row_count;
+  end if;
+
+  return jsonb_build_object('ok', true, 'written', v_written, 'removed', v_removed);
+end;
+$$;
+
+revoke all on function public.push_purchases(uuid, text, jsonb, text, boolean, date) from public;
+grant execute on function public.push_purchases(uuid, text, jsonb, text, boolean, date) to anon, authenticated, service_role;
+
+
+-- نفس الـview القديم بزيادة عمود واحد في الآخر (ترتيب الأعمدة القديمة ما بيتغيرش).
+create or replace view public.purchases_daily as
+select
+  p.branch_id,
+  p.business_date,
+  count(*)                                                        as lines,
+  coalesce(sum(p.total) filter (where p.kind = 'raw'), 0)         as raw_total,
+  coalesce(sum(p.total) filter (where p.kind = 'other'), 0)       as other_total,
+  coalesce(sum(p.total), 0)                                       as total,
+  max(p.updated_at)                                               as updated_at,
+  coalesce(sum(p.total) filter (where p.paid_from_drawer), 0)     as cash_total
+from public.purchases p
+group by p.branch_id, p.business_date;
+
+revoke all on public.purchases_daily from anon;
+grant select on public.purchases_daily to authenticated;
 
 
 

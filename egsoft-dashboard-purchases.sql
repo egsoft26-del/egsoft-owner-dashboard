@@ -175,23 +175,10 @@ revoke all on function public.push_purchases(uuid, text, jsonb, text, boolean, d
 grant execute on function public.push_purchases(uuid, text, jsonb, text, boolean, date) to anon, authenticated, service_role;
 
 -- ----------------------------------------------------------------------------
--- 3) مجموع اليوم: اللي بوكس المشتريات في الموقع بيقراه
+-- 3) مجموع اليوم: الـview بيتعمل في الملف اللي بعده
+--    (egsoft-dashboard-purchases-drawer.sql) عشان يكون ليه تعريف واحد بس،
+--    وفيه عمود المشتريات المدفوعة من الدرج اللي شاشة الملخص بتقراه.
 -- ----------------------------------------------------------------------------
-create or replace view public.purchases_daily as
-select
-  p.branch_id,
-  p.business_date,
-  count(*)                                                        as lines,
-  coalesce(sum(p.total) filter (where p.kind = 'raw'), 0)         as raw_total,
-  coalesce(sum(p.total) filter (where p.kind = 'other'), 0)       as other_total,
-  coalesce(sum(p.total), 0)                                       as total,
-  max(p.updated_at)                                               as updated_at
-from public.purchases p
-group by p.branch_id, p.business_date;
-
-revoke all on public.purchases_daily from anon;
-grant select on public.purchases_daily to authenticated;
-
 commit;
 
 -- ----------------------------------------------------------------------------

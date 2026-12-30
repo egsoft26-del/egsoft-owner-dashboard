@@ -244,7 +244,7 @@ async function purchasesFor(branchIds: string[], date: string): Promise<Map<stri
   if (!branchIds.length) return map
   const { data, error } = await client()
     .from('purchases_daily')
-    .select('branch_id,business_date,raw_total,other_total,total,lines,updated_at')
+    .select('branch_id,business_date,raw_total,other_total,total,lines,cash_total,updated_at')
     .in('branch_id', branchIds)
     .eq('business_date', date)
   // الجدول لسه ما اتعملش على المشروع: مش خطأ بيمنع الشاشة، بس بنقول «مش متاح».
@@ -257,6 +257,7 @@ async function purchasesFor(branchIds: string[], date: string): Promise<Map<stri
       other: num(row.other_total),
       total: num(row.total),
       lines: num(row.lines),
+      cashTotal: row.cash_total === null || row.cash_total === undefined ? null : num(row.cash_total),
       updatedAt: row.updated_at ? text(row.updated_at) : null
     })
   }

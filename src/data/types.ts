@@ -146,6 +146,8 @@ export interface PurchasesSummary {
   total: number
   /** عدد بنود المشتريات المسجلة */
   lines: number
+  /** المشتريات اللي اتدفعت من درج الكاشير — null = الفرع ما بعتش العلم ده لسه */
+  cashTotal: number | null
   /** آخر مرة الفرع رفع مشتريات — null = مش مبعوتة */
   updatedAt: string | null
 }

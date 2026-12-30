@@ -1,6 +1,6 @@
 import { dayTotals, growth, previousDaySales } from '../lib/aggregate'
 import { currencySymbol, formatAmount, formatMoney, localDayKey, shortDayLabel, timeLabel } from '../lib/format'
-import { BranchStatusStrip, Card, CardHead, Empty } from '../components/ui'
+import { BranchStatusStrip, Card, CardHead, Empty, KeyValue, StatCard } from '../components/ui'
 import type { ScreenProps } from './shared'
 
 /**
@@ -10,6 +10,24 @@ import type { ScreenProps } from './shared'
 export function HomeScreen(props: ScreenProps) {
   const { days, currency, date } = props
   const totals = dayTotals(days)
+  // المشتريات: لو أي فرع ما بعتش مشترياته، الإجمالي يبقى «غير متاح» مش صفر.
+  const purchasesKnown = days.length > 0 && days.every((day) => day.purchases)
+  const purchases = days.reduce(
+    (sum, day) => ({
+      raw: sum.raw + (day.purchases?.raw ?? 0),
+      other: sum.other + (day.purchases?.other ?? 0),
+      total: sum.total + (day.purchases?.total ?? 0)
+    }),
+    { raw: 0, other: 0, total: 0 }
+  )
+  // صافي الدرج = المحصل نقدي − المشتريات المدفوعة من الدرج.
+  const cashCollected = days.reduce(
+    (sum, day) => sum + day.payments.filter((payment) => payment.method === 'cash').reduce((inner, payment) => inner + payment.amount, 0),
+    0
+  )
+  const cashOutKnown = purchasesKnown && days.every((day) => day.purchases?.cashTotal !== null && day.purchases?.cashTotal !== undefined)
+  const cashPurchases = days.reduce((sum, day) => sum + (day.purchases?.cashTotal ?? 0), 0)
+  const netDrawer = cashOutKnown ? cashCollected - cashPurchases : null
   const previous = previousDaySales(days)
   const delta = growth(totals.sales, previous)
   const isCalendarToday = date === localDayKey()
@@ -41,37 +59,49 @@ export function HomeScreen(props: ScreenProps) {
   }
 
   return (
-    <div className="hero-wrap">
-      <div className="herobig reveal">
-        <div className="herotop">
-          <span className="herok">{label}</span>
-          {delta !== null ? (
-            <span className={`deltachip ${delta >= 0 ? 'up' : 'down'}`}>
-              {delta >= 0 ? '▲' : '▼'} {Math.abs(Math.round(delta))}% عن أمس
-            </span>
-          ) : null}
+    <div className="stack home-stack">
+      {/* التلاتة اللي صاحب المحل بيبص عليهم أول ما يفتح: المبيعات، المشتريات، صافي الدرج */}
+      <div className="statgrid home-three">
+        <div className="card stat">
+          <div className="k">{label}</div>
+          <div className="v">
+            {formatAmount(totals.sales)}
+            <small>{currencySymbol(currency)}</small>
+          </div>
+          <div className="muted">
+            المحصّل {totals.collected !== null ? formatMoney(totals.collected, currency) : '—'} · الطلبات {formatAmount(totals.orders)}
+            {delta !== null ? ` · ${delta >= 0 ? '▲' : '▼'} ${Math.abs(Math.round(delta))}% عن أمس` : ''}
+          </div>
         </div>
 
-        <div className="bigmoney">
-          <b className="num">{formatAmount(totals.sales)}</b>
-          <span className="bigcur">{currencySymbol(currency)}</span>
+        <div className="card stat">
+          <div className="k">المشتريات</div>
+          <div className="v">
+            {purchasesKnown ? formatMoney(purchases.total, currency) : '—'}
+          </div>
+          <div className="muted">
+            {purchasesKnown
+              ? `خامات ${formatMoney(purchases.raw, currency)} · غير خامات ${formatMoney(purchases.other, currency)}`
+              : 'الفرع لسه ما رفعش مشترياته'}
+          </div>
         </div>
 
-        <div className="heroline">
-          <span className="herocollected">
-            <i>المحصّل</i>
-            <b>{totals.collected !== null ? formatMoney(totals.collected, currency) : '—'}</b>
-          </span>
-          <span className="heroorders">
-            <i>الطلبات</i>
-            <b>{formatAmount(totals.orders)}</b>
-          </span>
+        <div className="card stat">
+          <div className="k">صافي الدرج</div>
+          <div className="v">
+            {netDrawer !== null ? formatMoney(netDrawer, currency) : '—'}
+          </div>
+          <div className="muted">
+            {netDrawer !== null
+              ? `المحصل نقدي ${formatMoney(cashCollected, currency)} ناقص مشتريات من الدرج ${formatMoney(cashPurchases, currency)}`
+              : 'مستني مشتريات اليوم ترفع من الفرع'}
+          </div>
         </div>
+      </div>
 
-        <div className="herofoot">
-          <span>آخر تحديث {lastUpdated}</span>
-          {previous !== null ? <span>أمس {formatMoney(previous, currency)}</span> : null}
-        </div>
+      <div className="herofoot home-foot">
+        <span>آخر تحديث {lastUpdated}</span>
+        {previous !== null ? <span>أمس {formatMoney(previous, currency)}</span> : null}
       </div>
     </div>
   )

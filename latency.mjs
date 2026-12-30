@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 const cfg = JSON.parse(readFileSync('/tmp/live-config.json', 'utf8'))
 const supabase = createClient(cfg.supabaseUrl, cfg.supabasePublishableKey, { realtime: { params: { eventsPerSecond: 20 } } })
 const channelName = 'egsoft-latency-probe-' + Math.random().toString(36).slice(2, 8)
-const channel = supabase.channel(channelName, { config: { broadcast: { self: false } } })
+const channel = supabase.channel(channelName, { config: { broadcast: { self: true } } })
 const samples = []
 let sentAt = 0
 const done = new Promise(resolve => {
