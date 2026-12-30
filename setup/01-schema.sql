@@ -1,5 +1,5 @@
 -- ============================================================================
--- EG SOFT — خطوة 1 من 35: الجداول الأساسية: shops، branches، hourly_summaries، staff، attendance
+-- EG SOFT — خطوة 1 من 36: الجداول الأساسية: shops، branches، hourly_summaries، staff، attendance
 --
 -- الملف الأصلي في المستودع: egsoft-dashboard-schema.sql
 -- آمن لو اتنفّذ أكتر من مرة. نفّذ ملفات المجلد بالترتيب الرقمي.

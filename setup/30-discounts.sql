@@ -1,5 +1,5 @@
 -- ============================================================================
--- EG SOFT — خطوة 30 من 35: egsoft-dashboard-discounts.sql
+-- EG SOFT — خطوة 30 من 36: egsoft-dashboard-discounts.sql
 --
 -- الملف الأصلي في المستودع: egsoft-dashboard-discounts.sql
 -- آمن لو اتنفّذ أكتر من مرة. نفّذ ملفات المجلد بالترتيب الرقمي.

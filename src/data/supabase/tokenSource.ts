@@ -140,7 +140,20 @@ export const tokenSource: DashboardSource = {
         const previousSales = previousBranchRows.length
           ? previousBranchRows.reduce((sum, row) => sum + num(row.sales_total), 0)
           : null
-        return buildBranchDay(branch, date, branchRowsToday, previousSales)
+        // المشتريات بتيجي مع نفس صفوف اليوم من dashboard_day. مفيش صف مشتريات = null
+        // (يعني «الفرع لسه ما رفعش»)، مش صفر.
+        const purchasesRow = branchRowsToday.find((row) => row.purchases_total !== null && row.purchases_total !== undefined)
+        const purchases = purchasesRow
+          ? {
+              raw: num(purchasesRow.purchases_raw),
+              other: num(purchasesRow.purchases_other),
+              total: num(purchasesRow.purchases_total),
+              lines: num(purchasesRow.purchases_lines),
+              cashTotal: purchasesRow.purchases_cash === null || purchasesRow.purchases_cash === undefined ? null : num(purchasesRow.purchases_cash),
+              updatedAt: null
+            }
+          : null
+        return buildBranchDay(branch, date, branchRowsToday, previousSales, purchases)
       })
     }
   },

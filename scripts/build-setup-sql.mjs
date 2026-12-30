@@ -15,7 +15,7 @@ const REPO = path.resolve(HERE, '..')
 
 // الملفان دول اتعملوا بعد ما ترتيب الأمان اتكتب، ولسه مش في SQL_ORDER:
 // عنوان المنيو المقروء، وإشعار المطبخ بالطلب الجديد (pg_net).
-const EXTRA = ['egsoft-dashboard-menu-slugs.sql', 'egsoft-dashboard-order-push.sql', 'egsoft-dashboard-purchases.sql', 'egsoft-dashboard-purchases-drawer.sql']
+const EXTRA = ['egsoft-dashboard-menu-slugs.sql', 'egsoft-dashboard-order-push.sql', 'egsoft-dashboard-purchases.sql', 'egsoft-dashboard-purchases-drawer.sql', 'egsoft-dashboard-purchases-in-dashboard-day.sql']
 
 const SETUP_FILES = [...SQL_ORDER, ...EXTRA]
 

@@ -1,5 +1,5 @@
 -- ============================================================================
--- EG SOFT — خطوة 34 من 35: egsoft-dashboard-purchases.sql
+-- EG SOFT — خطوة 34 من 36: egsoft-dashboard-purchases.sql
 --
 -- الملف الأصلي في المستودع: egsoft-dashboard-purchases.sql
 -- آمن لو اتنفّذ أكتر من مرة. نفّذ ملفات المجلد بالترتيب الرقمي.

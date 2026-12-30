@@ -1,5 +1,5 @@
 -- ============================================================================
--- EG SOFT — خطوة 35 من 35: egsoft-dashboard-purchases-drawer.sql
+-- EG SOFT — خطوة 35 من 36: egsoft-dashboard-purchases-drawer.sql
 --
 -- الملف الأصلي في المستودع: egsoft-dashboard-purchases-drawer.sql
 -- آمن لو اتنفّذ أكتر من مرة. نفّذ ملفات المجلد بالترتيب الرقمي.

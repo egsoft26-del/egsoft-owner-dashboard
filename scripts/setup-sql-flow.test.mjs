@@ -192,3 +192,47 @@ test('الملف الواحد بيمسح النسخة القديمة من الد
   assert.equal(Number(after.n), 1, 'لسه فيه أكتر من نسخة: ' + JSON.stringify(after))
   assert.equal(Number(after.minargs), 6, 'النسخة الباقية مش بالستة معاملات: ' + JSON.stringify(after))
 })
+
+// المشتريات لازم توصل للوحة المالك عن طريق دوال الجلسة (dashboard_day)،
+// مش عن طريق قراءة الجداول مباشرة - ده اللي كان ناقص.
+test('dashboard_day بيرجّع مشتريات اليوم لصاحب المالك', async () => {
+  const db = await build({ setup: true })
+  const [registered] = await anon(db, 'select public.register_new_restaurant($1,$2,$3,$4,$5,$6) as r', [
+    'مطعم اللوحة', 'الفرع الأول', 'DASH1', 'EGP', 'Africa/Cairo', 'device-ref-3'
+  ])
+  const reg = registered.r
+  assert.equal(reg.ok, true, 'التسجيل رفض: ' + JSON.stringify(reg))
+  const branchId = reg.branch_id
+  const today = new Date().toISOString().slice(0, 10)
+
+  const rows = [
+    { source_id: 'p1', business_date: today, purchase_date: today, kind: 'raw', item_name: 'لحمة', unit: 'كيلو', quantity: 2, unit_price: 150, total: 300, paid_from_drawer: true },
+    { source_id: 'p2', business_date: today, purchase_date: today, kind: 'other', item_name: 'كهرباء', unit: '', quantity: 1, unit_price: 450, total: 450, paid_from_drawer: false }
+  ]
+  await anon(db, 'select public.push_purchases($1,$2,$3::jsonb,$4,$5,$6::date) as r', [branchId, reg.ingest_key, JSON.stringify(rows), 'machine-d1', false, today])
+
+  // صف ساعة عشان dashboard_day يرجّع صف للفرع
+  const payload = {
+    business_date: today, sales_total: 100, orders_count: 1, collected_total: 100,
+    payments: { cash: 100, card: 0, wallet: 0 }, items: [], expenses: [], expenseTotal: 0,
+    returns: [], cancelled_orders: 0, cancelled_amount: 0, open_tables: 0, running_delivery: 0
+  }
+  const bucket = new Date(); bucket.setMinutes(0, 0, 0)
+  await anon(db, 'select public.ingest_hourly_summary($1,$2,$3::timestamptz,$4::jsonb,$5) as r', [branchId, reg.ingest_key, bucket.toISOString(), JSON.stringify(payload), 'machine-d1'])
+
+  await db.exec('set search_path = public, extensions;')
+  await db.query("insert into auth.users (id, email) values ($1,$2) on conflict do nothing", ['44444444-4444-4444-4444-444444444444', 'owner-dash@test.local'])
+  await db.query("insert into public.owner_accounts (username, username_key, password_hash, shop_id, user_id) values ($1,$2,extensions.crypt($3, extensions.gen_salt('bf', 10)),(select shop_id from public.branches where id = $4),$5) on conflict do nothing", ['ownerdash', 'ownerdash', 'OwnerPass1!', branchId, '44444444-4444-4444-4444-444444444444'])
+  const [login] = await anon(db, 'select public.dashboard_login_owner($1,$2) as r', ['ownerdash', 'OwnerPass1!'])
+  assert.equal(login.r.ok, true, 'دخول المالك رفض: ' + JSON.stringify(login.r))
+
+  const [day] = await anon(db, 'select public.dashboard_day($1,$2::uuid[],$3::date) as r', [login.r.token, [branchId], today])
+  const dayRows = Array.isArray(day.r) ? day.r : (day.r?.rows || [])
+  assert.ok(dayRows.length >= 1, 'dashboard_day مش راجع صفوف: ' + JSON.stringify(day.r))
+  const withPurchases = dayRows.find((row) => row.purchases_total !== null && row.purchases_total !== undefined)
+  assert.ok(withPurchases, 'مفيش مشتريات في رد dashboard_day: ' + JSON.stringify(dayRows[0]).slice(0, 300))
+  assert.equal(Number(withPurchases.purchases_raw), 300, 'خامات غلط: ' + JSON.stringify(withPurchases))
+  assert.equal(Number(withPurchases.purchases_other), 450, 'غير خامات غلط: ' + JSON.stringify(withPurchases))
+  assert.equal(Number(withPurchases.purchases_total), 750, 'الإجمالي غلط: ' + JSON.stringify(withPurchases))
+  assert.equal(Number(withPurchases.purchases_cash), 300, 'المدفوع من الدرج غلط: ' + JSON.stringify(withPurchases))
+})
