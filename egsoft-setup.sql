@@ -20119,8 +20119,11 @@ grant select on public.purchases_daily to authenticated;
 -- الدرج كانوا بيقولوا «الفرع لسه ما رفعش مشترياته» حتى لما المشتريات تكون مرفوعة.
 --
 -- الملف ده بيضيف على كل صف مشتريات اليوم:
---   purchases_raw / purchases_other / purchases_total / purchases_lines / purchases_cash
+--   purchases_raw / purchases_other / purchases_total / purchases_lines
 -- ولو اليوم مالوش صف مشتريات، الحقول بتبقى null (يعني «مش متاح») مش صفر.
+--
+-- صافي الدرج في الموقع = المحصل نقدي − إجمالي المشتريات (خامات + غير خامات).
+-- مفيش «مدفوع من الدرج» لكل سطر: كل المشتريات بتخرج من الدرج.
 -- نفس التوقيع بالظبط، والملف آمن لو اتنفّذ أكتر من مرة.
 -- ============================================================================
 
@@ -20164,8 +20167,7 @@ begin
                'purchases_raw',   pd.raw_total,
                'purchases_other', pd.other_total,
                'purchases_total', pd.total,
-               'purchases_lines', pd.lines,
-               'purchases_cash',  pd.cash_total
+               'purchases_lines', pd.lines
              )
              order by h.bucket_hour
            )
@@ -20224,8 +20226,7 @@ begin
                'purchases_raw',   pd.raw_total,
                'purchases_other', pd.other_total,
                'purchases_total', pd.total,
-               'purchases_lines', pd.lines,
-               'purchases_cash',  pd.cash_total
+               'purchases_lines', pd.lines
              )
              order by d.business_date desc
            )

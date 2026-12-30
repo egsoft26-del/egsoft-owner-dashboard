@@ -20,14 +20,14 @@ export function HomeScreen(props: ScreenProps) {
     }),
     { raw: 0, other: 0, total: 0 }
   )
-  // صافي الدرج = المحصل نقدي − المشتريات المدفوعة من الدرج.
+  // صافي الدرج = المحصل نقدي − إجمالي المشتريات (خامات + غير خامات).
+  // كل المشتريات بتخرج من الدرج، فمفيش اختيار لكل سطر.
   const cashCollected = days.reduce(
     (sum, day) => sum + day.payments.filter((payment) => payment.method === 'cash').reduce((inner, payment) => inner + payment.amount, 0),
     0
   )
-  const cashOutKnown = purchasesKnown && days.every((day) => day.purchases?.cashTotal !== null && day.purchases?.cashTotal !== undefined)
-  const cashPurchases = days.reduce((sum, day) => sum + (day.purchases?.cashTotal ?? 0), 0)
-  const netDrawer = cashOutKnown ? cashCollected - cashPurchases : null
+  const cashPurchases = purchases.total
+  const netDrawer = purchasesKnown ? cashCollected - cashPurchases : null
   const previous = previousDaySales(days)
   const delta = growth(totals.sales, previous)
   const isCalendarToday = date === localDayKey()
@@ -93,7 +93,7 @@ export function HomeScreen(props: ScreenProps) {
           </div>
           <div className="muted">
             {netDrawer !== null
-              ? `المحصل نقدي ${formatMoney(cashCollected, currency)} ناقص مشتريات من الدرج ${formatMoney(cashPurchases, currency)}`
+              ? `المحصل نقدي ${formatMoney(cashCollected, currency)} ناقص إجمالي المشتريات ${formatMoney(cashPurchases, currency)}`
               : 'مستني مشتريات اليوم ترفع من الفرع'}
           </div>
         </div>

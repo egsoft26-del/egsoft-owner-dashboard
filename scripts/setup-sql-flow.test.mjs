@@ -234,5 +234,5 @@ test('dashboard_day بيرجّع مشتريات اليوم لصاحب المال
   assert.equal(Number(withPurchases.purchases_raw), 300, 'خامات غلط: ' + JSON.stringify(withPurchases))
   assert.equal(Number(withPurchases.purchases_other), 450, 'غير خامات غلط: ' + JSON.stringify(withPurchases))
   assert.equal(Number(withPurchases.purchases_total), 750, 'الإجمالي غلط: ' + JSON.stringify(withPurchases))
-  assert.equal(Number(withPurchases.purchases_cash), 300, 'المدفوع من الدرج غلط: ' + JSON.stringify(withPurchases))
+  assert.equal(withPurchases.purchases_cash, undefined, 'المدفوع من الدرج لسه بيتبعت: ' + JSON.stringify(withPurchases))
 })
