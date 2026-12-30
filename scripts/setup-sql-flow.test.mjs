@@ -106,3 +106,65 @@ test('من مشروع فاضي: تسجيل مطعم، منيو، أوردر عم
   const total = Number(rows[0].sales_total ?? rows[0].salesTotal ?? 0)
   assert.equal(total, 50, 'المبيعات اللي وصلت اللوحة مش 50: ' + JSON.stringify(rows[0]))
 })
+
+// المشتريات على مشروع مبني من الملف الواحد: الفرع بيرفع مشتريات اليوم،
+// واللوحة بتقراها من purchases_daily (خامات / غير خامات / الإجمالي).
+test('من مشروع فاضي: رفع المشتريات وقراءتها من اللوحة', async () => {
+  const db = await build({ setup: true })
+
+  const [registered] = await anon(db, 'select public.register_new_restaurant($1,$2,$3,$4,$5,$6) as r', [
+    'مطعم المشتريات', 'الفرع الأول', 'PUR1', 'EGP', 'Africa/Cairo', 'device-ref-2'
+  ])
+  const reg = registered.r
+  assert.equal(reg.ok, true, 'التسجيل رفض: ' + JSON.stringify(reg))
+  const branchId = reg.branch_id
+  const ingestKey = reg.ingest_key
+  const machineId = 'machine-p1'
+  const today = new Date().toISOString().slice(0, 10)
+
+  const rows = [
+    { source_id: 'po-1:line-1', business_date: today, purchase_date: today, kind: 'raw', item_name: 'لحمة', unit: 'كيلو', quantity: 2, unit_price: 150, total: 300, supplier: 'محل الألبان', notes: null },
+    { source_id: 'po-2', business_date: today, purchase_date: today, kind: 'other', item_name: 'كهرباء', unit: '', quantity: 1, unit_price: 450, total: 450, supplier: null, notes: null }
+  ]
+  const [pushed] = await anon(db, 'select public.push_purchases($1,$2,$3::jsonb,$4,$5,$6::date) as r', [
+    branchId, ingestKey, JSON.stringify(rows), machineId, false, today
+  ])
+  assert.equal(pushed.r.ok, true, 'رفع المشتريات اترفض: ' + JSON.stringify(pushed.r))
+
+  // الرفع تاني بنفس المصدر بيعمل تحديث مش تكرار.
+  await anon(db, 'select public.push_purchases($1,$2,$3::jsonb,$4,$5,$6::date) as r', [
+    branchId, ingestKey, JSON.stringify(rows), machineId, false, today
+  ])
+  const [counts] = await anon(db, 'select count(*)::int as n, sum(total)::numeric as total from public.purchases where branch_id = $1', [branchId])
+  assert.equal(Number(counts.n), 2, 'المشتريات اتكررت: ' + JSON.stringify(counts))
+  assert.equal(Number(counts.total), 750, 'إجمالي المشتريات غلط: ' + JSON.stringify(counts))
+
+  const [daily] = await anon(db, 'select raw_total, other_total, total from public.purchases_daily where branch_id = $1 and business_date = $2::date', [branchId, today])
+  assert.ok(daily, 'view المشتريات مش راجعة صف')
+  assert.equal(Number(daily.raw_total), 300, 'خامات غلط: ' + JSON.stringify(daily))
+  assert.equal(Number(daily.other_total), 450, 'غير خامات غلط: ' + JSON.stringify(daily))
+  assert.equal(Number(daily.total), 750, 'الإجمالي غلط: ' + JSON.stringify(daily))
+
+  // مفتاح فرع غلط بيترفض.
+  let refused = false
+  try {
+    await anon(db, 'select public.push_purchases($1,$2,$3::jsonb,$4,$5,$6::date) as r', [branchId, 'wrong-key', JSON.stringify(rows), machineId, false, today])
+  } catch { refused = true }
+  assert.equal(refused, true, 'رفع بمفتاح غلط عدّى')
+})
+
+// الملف آمن لو اتنفّذ مرتين: نفس المشروع، نفس النتيجة، ومفيش خطأ.
+test('الملف الواحد بيتنفّذ مرتين على نفس المشروع من غير أخطاء', async () => {
+  const fs = await import('node:fs')
+  const path = await import('node:path')
+  const { fileURLToPath } = await import('node:url')
+  const here = path.dirname(fileURLToPath(import.meta.url))
+  const single = path.join(here, '..', 'egsoft-setup.sql')
+  const db = await build({ setup: true })
+  await db.exec('set search_path = public, extensions;')
+  await db.exec(fs.readFileSync(single, 'utf8'))
+  const tables = (await db.query("select count(*)::int as n from information_schema.tables where table_schema = 'public'")).rows[0]
+  assert.ok(Number(tables.n) > 20, 'الجداول مش موجودة بعد التنفيذ التاني: ' + JSON.stringify(tables))
+  const funcs = (await db.query("select count(*)::int as n from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'")).rows[0]
+  assert.ok(Number(funcs.n) > 40, 'الدوال مش موجودة بعد التنفيذ التاني: ' + JSON.stringify(funcs))
+})
