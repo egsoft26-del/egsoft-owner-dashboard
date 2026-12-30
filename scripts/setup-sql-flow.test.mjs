@@ -168,3 +168,27 @@ test('الملف الواحد بيتنفّذ مرتين على نفس المشر
   const funcs = (await db.query("select count(*)::int as n from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'")).rows[0]
   assert.ok(Number(funcs.n) > 40, 'الدوال مش موجودة بعد التنفيذ التاني: ' + JSON.stringify(funcs))
 })
+
+// المشكلة اللي صاحب المحل شافها: المشروع فيه نسخة قديمة من push_purchases بمعاملات أقل،
+// فبقى فيه overload والنداء بيرجع PGRST202. الملف الواحد لازم يمسح النسخة القديمة.
+test('الملف الواحد بيمسح النسخة القديمة من الدالة بدل ما يعمل overload', async () => {
+  const fs = await import('node:fs')
+  const path = await import('node:path')
+  const { fileURLToPath } = await import('node:url')
+  const here = path.dirname(fileURLToPath(import.meta.url))
+  const single = path.join(here, '..', 'egsoft-setup.sql')
+  const db = await build({ setup: true })
+
+  // نسخة قديمة بنفس الاسم ومعاملات أقل، زي اللي كانت في مشروعه.
+  await db.exec(`create or replace function public.push_purchases(p_branch_id uuid, p_ingest_key text, p_rows jsonb, p_machine_id text, p_replace_date boolean)
+    returns jsonb language sql as $$ select '{"ok":true,"old":true}'::jsonb $$;`)
+  const before = (await db.query("select count(*)::int as n from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='push_purchases'")).rows[0]
+  assert.equal(Number(before.n), 2, 'المشروع مبقاش فيه نسختين قبل الاختبار: ' + JSON.stringify(before))
+
+  await db.exec('set search_path = public, extensions;')
+  await db.exec(fs.readFileSync(single, 'utf8'))
+
+  const after = (await db.query("select count(*)::int as n, min(p.pronargs)::int as minargs, max(p.pronargs)::int as maxargs from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='push_purchases'")).rows[0]
+  assert.equal(Number(after.n), 1, 'لسه فيه أكتر من نسخة: ' + JSON.stringify(after))
+  assert.equal(Number(after.minargs), 6, 'النسخة الباقية مش بالستة معاملات: ' + JSON.stringify(after))
+})

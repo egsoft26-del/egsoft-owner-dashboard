@@ -106,7 +106,7 @@ AS $function$
   select coalesce(p_table ~* '(^|_)(shop|branch|licen[cs]e|licen[cs]ing|owner|account|user|auth|role|permission|menu|product|item|setting|staff|employee|device|subscription|plan|payment_method|invoice|receipt)(s|es)?(_|$)', false)
 $function$;
 
-grant execute on function public.maintenance_is_protected(p_table text) to public, anon, authenticated, service_role;
+grant execute on function public.maintenance_is_protected(p_table text) to anon, authenticated, service_role;
 -- ----------------------------------------------------------------------------
 -- العمود الزمني اللي التنظيف بيتحسب عليه
 -- ----------------------------------------------------------------------------
@@ -130,7 +130,7 @@ AS $function$
   limit 1
 $function$;
 
-grant execute on function public.maintenance_time_column(p_table text) to public, anon, authenticated, service_role;
+grant execute on function public.maintenance_time_column(p_table text) to anon, authenticated, service_role;
 -- ----------------------------------------------------------------------------
 -- حجم البيانات الحية (من غير فراغات)
 -- ----------------------------------------------------------------------------

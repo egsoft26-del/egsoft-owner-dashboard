@@ -263,7 +263,7 @@ begin
 end;
 $function$;
 
-grant execute on function public.enforce_branch_subscription() to public, anon, authenticated, service_role;
+grant execute on function public.enforce_branch_subscription() to anon, authenticated, service_role;
 -- ----------------------------------------------------------------------------
 -- إدارة المنصة: تشغيل أو إيقاف كود التنصيب لمحل
 -- ----------------------------------------------------------------------------

@@ -76,7 +76,7 @@ begin
 end;
 $function$;
 
-grant execute on function public.dashboard_request_ip() to public, service_role;
+grant execute on function public.dashboard_request_ip() to service_role;
 -- ----------------------------------------------------------------------------
 -- بصمة العنوان بدل العنوان نفسه
 -- ----------------------------------------------------------------------------
@@ -89,7 +89,7 @@ AS $function$
   select encode(extensions.digest(public.dashboard_request_ip(), 'sha256'), 'hex')
 $function$;
 
-grant execute on function public.dashboard_ip_key() to public, service_role;
+grant execute on function public.dashboard_ip_key() to service_role;
 -- ----------------------------------------------------------------------------
 -- مقارنة كلمة السر بالهاش من غير ما تتخزن
 -- ----------------------------------------------------------------------------
@@ -104,7 +104,7 @@ AS $function$
        = extensions.digest(p_hash, 'sha256')
 $function$;
 
-grant execute on function public.dashboard_password_ok(p_password text, p_hash text) to public, service_role;
+grant execute on function public.dashboard_password_ok(p_password text, p_hash text) to service_role;
 -- ----------------------------------------------------------------------------
 -- تسجيل محاولة دخول فاشلة، والحجب بعد عدد معين
 -- ----------------------------------------------------------------------------
@@ -142,7 +142,7 @@ begin
 end;
 $function$;
 
-grant execute on function public.dashboard_note_failure(p_kind text, p_account_key text) to public, service_role;
+grant execute on function public.dashboard_note_failure(p_kind text, p_account_key text) to service_role;
 -- ----------------------------------------------------------------------------
 -- مسح المحاولات الفاشلة بعد دخول ناجح
 -- ----------------------------------------------------------------------------
@@ -156,7 +156,7 @@ AS $function$
   where kind = p_kind and account_key = p_account_key and ip_key = public.dashboard_ip_key()
 $function$;
 
-grant execute on function public.dashboard_clear_failures(p_kind text, p_account_key text) to public, service_role;
+grant execute on function public.dashboard_clear_failures(p_kind text, p_account_key text) to service_role;
 -- ----------------------------------------------------------------------------
 -- لحد إمتى العنوان ده محجوب
 -- ----------------------------------------------------------------------------
@@ -175,7 +175,7 @@ AS $function$
     and blocked_until > now()
 $function$;
 
-grant execute on function public.dashboard_ip_blocked_until(p_kind text, p_account_key text) to public, service_role;
+grant execute on function public.dashboard_ip_blocked_until(p_kind text, p_account_key text) to service_role;
 -- ----------------------------------------------------------------------------
 -- حد محاولات دخول الفرع من نفس العنوان
 -- ----------------------------------------------------------------------------

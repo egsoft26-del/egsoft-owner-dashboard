@@ -187,6 +187,27 @@ alter table public.staff            enable row level security;
 alter table public.attendance       enable row level security;
 
 -- المتاجر اللي المستخدم الحالي مالكها (بدون استعلام دائري على RLS)
+-- حارس: نسخة واحدة بس من public.current_owner_shop_ids بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'current_owner_shop_ids'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.current_owner_shop_ids()
 returns setof uuid
 language sql
@@ -229,6 +250,27 @@ create policy attendance_owner_read on public.attendance
 --    بيتنادى بمفتاح الفرع (anon key + branch_id + ingest_key)، ومحتاج معرفة
 --    المفتاح نفسه؛ الـ anon key لوحده ما بيكتبش أي حاجة.
 -- ============================================================================
+
+-- حارس: نسخة واحدة بس من public.ingest_hourly_summary بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','timestamp with time zone','jsonb'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'ingest_hourly_summary'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 create or replace function public.ingest_hourly_summary(
   p_branch_id   uuid,
@@ -363,6 +405,27 @@ $$;
 --    الـ external_id هو رقم الموظف في تطبيق الفرع؛ بيتحوّل لصف في staff مرة واحدة.
 -- ============================================================================
 
+-- حارس: نسخة واحدة بس من public.ingest_attendance بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','date','jsonb','jsonb'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'ingest_attendance'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.ingest_attendance(
   p_branch_id   uuid,
   p_ingest_key  text,
@@ -453,6 +516,27 @@ $$;
 -- ============================================================================
 
 -- إنشاء المتجر وأول فرع (أو إرجاع الموجود لو المتجر موجود بالفعل)
+-- حارس: نسخة واحدة بس من public.create_shop_with_branch بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text','text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'create_shop_with_branch'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.create_shop_with_branch(
   p_shop_name   text,
   p_branch_name text,
@@ -518,6 +602,27 @@ end;
 $$;
 
 -- إضافة فرع جديد لمتجر موجود
+-- حارس: نسخة واحدة بس من public.add_branch بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'add_branch'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.add_branch(
   p_shop_id     uuid,
   p_branch_name text,
@@ -719,6 +824,27 @@ create policy sync_requests_owner_read on public.sync_requests
 -- ----------------------------------------------------------------------------
 -- 2) المالك بيطلب من فرع إنه يرفع حالًا
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.request_branch_sync بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'request_branch_sync'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.request_branch_sync(p_branch_id uuid)
 returns jsonb
 language plpgsql
@@ -785,6 +911,27 @@ $$;
 -- 3) تطبيق الفرع بيسأل: في طلب مزامنة؟
 --    بيتنادى بمفتاح الفرع، وبيعلّم الطلب كـ claimed عشان ما يتنفذش مرتين.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.claim_sync_request بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'claim_sync_request'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.claim_sync_request(
   p_branch_id   uuid,
   p_ingest_key  text
@@ -839,6 +986,27 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 4) ingest_hourly_summary بعد إضافة: قفل طلبات المزامنة + التحقق من العملة
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.ingest_hourly_summary بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','timestamp with time zone','jsonb'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'ingest_hourly_summary'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.ingest_hourly_summary(
   p_branch_id   uuid,
   p_ingest_key  text,
@@ -1042,6 +1210,27 @@ create unique index if not exists shops_code_unique on public.shops (upper(code)
 -- ----------------------------------------------------------------------------
 -- 2) المالك بيربط حسابه بكود المتجر
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.claim_shop_by_code بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'claim_shop_by_code'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.claim_shop_by_code(p_code text)
 returns jsonb
 language plpgsql
@@ -1110,6 +1299,27 @@ $$;
 -- 3) تطبيق الفرع بيسجل فرعه بكود المتجر وياخد مفتاح الرفع
 --    الكود هو السر هنا: اللي معاه الكود يقدر يضيف فرع للمتجر.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.register_branch بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text','text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'register_branch'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.register_branch(
   p_shop_code   text,
   p_branch_name text,
@@ -1189,6 +1399,27 @@ $$;
 -- 4) إنشاء متجر جديد بكود (للي بيبيع/بينصّب البرنامج)
 --    المتجر بيتعمل من غير مالك، والمالك بيربطه بعدين بالكود.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.create_shop_code بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'create_shop_code'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.create_shop_code(p_shop_name text)
 returns jsonb
 language plpgsql
@@ -1222,6 +1453,27 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 5) create_shop_with_branch بترجع الكود كمان
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.create_shop_with_branch بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text','text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'create_shop_with_branch'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.create_shop_with_branch(
   p_shop_name   text,
   p_branch_name text,
@@ -1374,6 +1626,27 @@ create unique index if not exists shops_code_unique on public.shops (upper(code)
 -- ----------------------------------------------------------------------------
 -- 2) المالك بيربط حسابه بكود المتجر
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.claim_shop_by_code بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'claim_shop_by_code'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.claim_shop_by_code(p_code text)
 returns jsonb
 language plpgsql
@@ -1442,6 +1715,27 @@ $$;
 -- 3) تطبيق الفرع بيسجل فرعه بكود المتجر وياخد مفتاح الرفع
 --    الكود هو السر هنا: اللي معاه الكود يقدر يضيف فرع للمتجر.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.register_branch بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text','text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'register_branch'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.register_branch(
   p_shop_code   text,
   p_branch_name text,
@@ -1521,6 +1815,27 @@ $$;
 -- 4) إنشاء متجر جديد بكود (للي بيبيع/بينصّب البرنامج)
 --    المتجر بيتعمل من غير مالك، والمالك بيربطه بعدين بالكود.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.create_shop_code بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'create_shop_code'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.create_shop_code(p_shop_name text)
 returns jsonb
 language plpgsql
@@ -1554,6 +1869,27 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 5) create_shop_with_branch بترجع الكود كمان
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.create_shop_with_branch بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text','text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'create_shop_with_branch'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.create_shop_with_branch(
   p_shop_name   text,
   p_branch_name text,
@@ -1729,6 +2065,27 @@ alter table public.branch_sessions enable row level security;
 -- 3) تحديد كلمة سر الفرع (من تطبيق الفرع، بمفتاح الرفع)
 --    مش محتاج القديمة: مفتاح الرفع هو السلطة.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.set_branch_password بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'set_branch_password'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.set_branch_password(
   p_branch_id   uuid,
   p_ingest_key  text,
@@ -1780,6 +2137,27 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 4) دخول الفرع: كود + كلمة سر → توكن
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.branch_login بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'branch_login'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.branch_login(
   p_code     text,
   p_password text
@@ -1877,6 +2255,27 @@ $$;
 -- 5) كل اللي الموقع محتاجه لفرع واحد، بالتوكن
 --    p_date ممكن تبقى null → أحدث يوم فيه بيانات
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.branch_session_data بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','date'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'branch_session_data'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.branch_session_data(
   p_token text,
   p_date  date default null
@@ -2050,6 +2449,27 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 6) خروج
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.branch_logout بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'branch_logout'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.branch_logout(p_token text)
 returns jsonb
 language plpgsql
@@ -2179,6 +2599,27 @@ alter table public.owner_accounts enable row level security;
 --      بره متجر الحساب (فرع تاني ما يقدرش يغيّر كلمة سر مالك متجر تاني).
 --    - تغيير كلمة السر من فرع جوه نفس المتجر بيحدّثها (المالك بيغيّرها من جهازه).
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.sync_owner_account_from_branch بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'sync_owner_account_from_branch'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.sync_owner_account_from_branch()
 returns trigger
 language plpgsql
@@ -2278,6 +2719,27 @@ alter table public.dashboard_sessions enable row level security;
 -- ----------------------------------------------------------------------------
 
 -- فروع الجلسة: كل فروع اسم المستخدم، أو الفرع الواحد بتاع جلسة الكود.
+-- حارس: نسخة واحدة بس من public.dashboard_session_branch_ids بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_session_branch_ids'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_session_branch_ids(p_token text)
 returns uuid[]
 language plpgsql
@@ -2317,6 +2779,27 @@ end;
 $$;
 
 -- نفس الفروع، بس محدودة باللي الموقع طلبه: توكن فرع ما يقدرش يقرا فرع تاني.
+-- حارس: نسخة واحدة بس من public.dashboard_scoped_branch_ids بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','uuid[]'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_scoped_branch_ids'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_scoped_branch_ids(p_token text, p_branch_ids uuid[])
 returns uuid[]
 language plpgsql
@@ -2338,6 +2821,27 @@ end;
 $$;
 
 -- توكن عشوائي + بصمته
+-- حارس: نسخة واحدة بس من public.dashboard_new_token بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_new_token'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_new_token()
 returns text
 language sql
@@ -2349,6 +2853,27 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 6) دخول المالك: اسم المستخدم + كلمة السر
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_login_owner بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_login_owner'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_login_owner(
   p_username text,
   p_password text
@@ -2447,6 +2972,27 @@ $$;
 -- 7) دخول الفرع: كود + كلمة سر (لللي ما كتبش اسم مستخدم)
 --    نفس بصمة كلمة السر وحماية المحاولات اللي في الفرع، وجلسة نوعها 'branch'.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_login_branch بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_login_branch'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_login_branch(
   p_code     text,
   p_password text
@@ -2541,6 +3087,27 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 8) بيانات الجلسة (الموقع بيتأكد بيها من التوكن المحفوظ)
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_session_info بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_session_info'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_session_info(p_token text)
 returns jsonb
 language plpgsql
@@ -2592,6 +3159,27 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 9) خروج
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_logout بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_logout'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_logout(p_token text)
 returns jsonb
 language plpgsql
@@ -2617,6 +3205,27 @@ $$;
 --     (بنشيل بالاسم مش بنعدّد الأعمدة، عشان أي عمود جديد على branches يظهر
 --      للموقع من غير ما نلمس الدالة، والمفاتيح ما تتسرّبش.)
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_branches بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_branches'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_branches(p_token text)
 returns jsonb
 language plpgsql
@@ -2645,6 +3254,27 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 11) القراءة: الأيام اللي فيها بيانات
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_days بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','uuid[]','date'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_days'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_days(
   p_token      text,
   p_branch_ids uuid[],
@@ -2676,6 +3306,27 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 12) القراءة: يوم واحد (ملخصات الساعة)
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_day بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','uuid[]','date'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_day'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_day(
   p_token      text,
   p_branch_ids uuid[],
@@ -2701,6 +3352,27 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 13) القراءة: الترند (مبيعات كل يوم لكل فرع)
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_trend بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','uuid[]','date','date'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_trend'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_trend(
   p_token      text,
   p_branch_ids uuid[],
@@ -2739,6 +3411,27 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 14) القراءة: التشغيل (الموظفين وحضور اليوم)
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_ops بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','uuid[]','date'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_ops'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_ops(
   p_token      text,
   p_branch_ids uuid[],
@@ -2772,6 +3465,27 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 15) طلب الرفع من الفرع (نفس سلوك request_branch_sync، بس بالتوكن)
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_request_sync بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','uuid[]'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_request_sync'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_request_sync(
   p_token      text,
   p_branch_ids uuid[]
@@ -2935,6 +3649,27 @@ update public.branches b
 -- ----------------------------------------------------------------------------
 -- 2) الفروع اللي المالك بيشوفها: اللي مربوطة بحسابه، أو اللي تحت متجره
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.current_owner_branch_ids بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'current_owner_branch_ids'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.current_owner_branch_ids()
 returns setof uuid
 language sql
@@ -2979,6 +3714,27 @@ create policy sync_requests_owner_read on public.sync_requests
 -- ----------------------------------------------------------------------------
 -- 3) ربط فرع بحساب المالك بكود الفرع + كلمة سر الفرع
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.attach_branch بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'attach_branch'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.attach_branch(
   p_code     text,
   p_password text
@@ -3170,6 +3926,27 @@ create policy sync_requests_owner_read on public.sync_requests
 -- ----------------------------------------------------------------------------
 -- 2) المالك بيطلب من فرع إنه يرفع حالًا
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.request_branch_sync بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'request_branch_sync'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.request_branch_sync(p_branch_id uuid)
 returns jsonb
 language plpgsql
@@ -3236,6 +4013,27 @@ $$;
 -- 3) تطبيق الفرع بيسأل: في طلب مزامنة؟
 --    بيتنادى بمفتاح الفرع، وبيعلّم الطلب كـ claimed عشان ما يتنفذش مرتين.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.claim_sync_request بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'claim_sync_request'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.claim_sync_request(
   p_branch_id   uuid,
   p_ingest_key  text
@@ -3290,6 +4088,27 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 4) ingest_hourly_summary بعد إضافة: قفل طلبات المزامنة + التحقق من العملة
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.ingest_hourly_summary بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','timestamp with time zone','jsonb'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'ingest_hourly_summary'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.ingest_hourly_summary(
   p_branch_id   uuid,
   p_ingest_key  text,
@@ -3496,6 +4315,27 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 0) عنوان الموقع العام: المكان الوحيد اللي بيتغيّر لو الدومين اتغيّر
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.public_site_base بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'public_site_base'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.public_site_base()
 returns text
 language sql
@@ -3561,6 +4401,27 @@ grant select on public.complaints to authenticated;
 -- 3) رابط الشكوى للفرع: تطبيق الفرع بيسأل بمفتاح الفرع، واللوحة بتولّد التوكن
 --    أول مرة وبعدها بترجع نفس الرابط.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.branch_complaint_link بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'branch_complaint_link'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.branch_complaint_link(
   p_branch_id   uuid,
   p_ingest_key  text
@@ -3622,6 +4483,27 @@ grant execute on function public.branch_complaint_link(uuid, text) to anon, auth
 -- ----------------------------------------------------------------------------
 -- 4) الصفحة العامة: اسم المكان اللي بيستقبل الزائر، وكام سؤال بس
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.public_complaint_shop بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'public_complaint_shop'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.public_complaint_shop(p_token text)
 returns jsonb
 language plpgsql
@@ -3659,6 +4541,27 @@ grant execute on function public.public_complaint_shop(text) to anon, authentica
 --    - نفس الكلام من نفس الرقم خلال دقيقتين بيتحسب تكرار، مش شكوى جديدة.
 --    - أكتر من 10 شكاوى لنفس الفرع في 10 دقايق بيترفض (حماية من العبث بالكود).
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.submit_complaint بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','integer','text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'submit_complaint'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.submit_complaint(
   p_token   text,
   p_rating  integer default null,
@@ -3750,6 +4653,27 @@ grant execute on function public.submit_complaint(text, integer, text, text, tex
 -- ----------------------------------------------------------------------------
 -- 6) صندوق الشكاوى في تطبيق الفرع (بيتفتح بمفتاح الفرع زي باقي نداءات الرفع)
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.branch_complaints بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','integer'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'branch_complaints'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.branch_complaints(
   p_branch_id   uuid,
   p_ingest_key  text,
@@ -3795,6 +4719,27 @@ $$;
 
 grant execute on function public.branch_complaints(uuid, text, integer) to anon, authenticated;
 
+-- حارس: نسخة واحدة بس من public.branch_complaint_read بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','uuid'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'branch_complaint_read'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.branch_complaint_read(
   p_branch_id      uuid,
   p_ingest_key     text,
@@ -3831,6 +4776,27 @@ grant execute on function public.branch_complaint_read(uuid, text, uuid) to anon
 -- ----------------------------------------------------------------------------
 -- 7) صندوق الشكاوى في لوحة المالك (حساب المالك، كل فروعه)
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.owner_complaints بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['integer'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'owner_complaints'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.owner_complaints(p_limit integer default 100)
 returns jsonb
 language plpgsql
@@ -3868,6 +4834,27 @@ end;
 $$;
 
 grant execute on function public.owner_complaints(integer) to authenticated;
+
+-- حارس: نسخة واحدة بس من public.owner_complaint_read بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'owner_complaint_read'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 create or replace function public.owner_complaint_read(p_complaint_id uuid)
 returns jsonb
@@ -3985,6 +4972,27 @@ comment on column public.dining_tables.qr_token is
 -- ----------------------------------------------------------------------------
 -- 4) التوكن والرابط
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.new_table_token بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'new_table_token'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.new_table_token()
  returns text
  language plpgsql
@@ -4002,6 +5010,27 @@ begin
   return v_out;
 end;
 $function$;
+
+-- حارس: نسخة واحدة بس من public.table_url بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'table_url'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 create or replace function public.table_url(p_token text)
  returns text
@@ -4022,6 +5051,27 @@ grant execute on function public.table_url(text) to service_role;
 -- ----------------------------------------------------------------------------
 -- 5) الجهاز المعتمد للفرع
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.assert_branch_device بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'assert_branch_device'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.assert_branch_device(p_branch_id uuid, p_machine_id text)
  returns void
  language plpgsql
@@ -4069,6 +5119,27 @@ grant execute on function public.assert_branch_device(uuid, text) to service_rol
 --    طاولات الفرع بترتيب الأرقام (2 قبل 10). الصفوف الموجودة مابتتلمسش، فالكود
 --    اللي اتطبع قبل كده بيفضل زي ما هو.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.sync_dining_tables بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','text','text[]'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'sync_dining_tables'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.sync_dining_tables(p_branch_id uuid, p_ingest_key text, p_machine_id text, p_labels text[])
  returns jsonb
  language plpgsql
@@ -4237,6 +5308,27 @@ comment on table public.table_orders is
 --    الطلبات اللي فات وقتها بتتقفل هنا، والطلب اللي جهاز سابه من غير قرار
 --    بيرجع للطابور بعد 90 ثانية.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.claim_next_table_order بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'claim_next_table_order'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.claim_next_table_order(p_branch_id uuid, p_ingest_key text, p_device_id text default null, p_machine_id text default null)
  returns jsonb
  language plpgsql
@@ -4318,6 +5410,27 @@ $function$;
 -- ----------------------------------------------------------------------------
 -- 4) القرار
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.decide_table_order بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','uuid','boolean','text','text','text','text','boolean'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'decide_table_order'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.decide_table_order(p_branch_id uuid, p_ingest_key text, p_order_id uuid, p_accept boolean, p_app_order_no text default null, p_refuse_code text default null, p_refuse_reason text default null, p_machine_id text default null, p_table_open boolean default null)
  returns jsonb
  language plpgsql
@@ -4400,6 +5513,27 @@ $function$;
 -- ----------------------------------------------------------------------------
 -- 5) إرجاع الطلب للطابور
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.release_table_order بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','uuid','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'release_table_order'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.release_table_order(p_branch_id uuid, p_ingest_key text, p_order_id uuid, p_machine_id text default null)
  returns jsonb
  language plpgsql
@@ -4557,6 +5691,27 @@ alter table public.public_requests enable row level security;
 revoke all on public.public_requests from anon, authenticated;
 grant all on public.public_requests to service_role;
 
+-- حارس: نسخة واحدة بس من public.request_ip بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'request_ip'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.request_ip()
  returns text
  language plpgsql
@@ -4576,6 +5731,27 @@ begin
   return coalesce(nullif(split_part(coalesce(h ->> 'x-forwarded-for', ''), ',', 1), ''), 'unknown');
 end;
 $function$;
+
+-- حارس: نسخة واحدة بس من public.rate_ok بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text','integer','integer'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'rate_ok'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 create or replace function public.rate_ok(p_key text, p_kind text, p_limit integer, p_window_seconds integer)
  returns boolean
@@ -4609,6 +5785,27 @@ grant execute on function public.rate_ok(text, text, integer, integer) to servic
 -- ----------------------------------------------------------------------------
 -- 3) منيو الطاولة
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.table_menu بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'table_menu'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.table_menu(p_branch_id uuid)
  returns jsonb
  language sql
@@ -4655,6 +5852,27 @@ grant execute on function public.table_menu(uuid) to service_role;
 -- ----------------------------------------------------------------------------
 -- 4) صفحة الطاولة
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.public_table بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'public_table'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.public_table(p_token text)
  returns jsonb
  language plpgsql
@@ -4709,6 +5927,27 @@ $function$;
 -- ----------------------------------------------------------------------------
 -- 5) إرسال الطلب ومتابعته
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.submit_table_order بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','jsonb','text','numeric'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'submit_table_order'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.submit_table_order(p_token text, p_items jsonb, p_note text default null, p_expected_total numeric default null)
  returns jsonb
  language plpgsql
@@ -4911,6 +6150,27 @@ begin
 end;
 $function$;
 
+-- حارس: نسخة واحدة بس من public.table_order_status بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'table_order_status'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.table_order_status(p_order_id uuid, p_client_key text)
  returns jsonb
  language plpgsql
@@ -4961,6 +6221,27 @@ $function$;
 -- ----------------------------------------------------------------------------
 -- 6) تنظيف الطلبات القديمة (بيتنادى من المجدول)
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.purge_table_orders بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'purge_table_orders'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.purge_table_orders()
  returns integer
  language plpgsql
@@ -4990,6 +6271,27 @@ $function$;
 --    الاستثناء الوحيد اللي بيغيّر توكن — للطاولة اللي كودها اتحرق، وبيتنادى
 --    بقرار من صاحب المحل، مش من حاله.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.list_dining_tables بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'list_dining_tables'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.list_dining_tables()
  returns jsonb
  language plpgsql
@@ -5019,6 +6321,27 @@ begin
   return v_rows;
 end;
 $function$;
+
+-- حارس: نسخة واحدة بس من public.create_dining_table بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'create_dining_table'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 create or replace function public.create_dining_table(p_branch_id uuid, p_label text)
  returns jsonb
@@ -5063,6 +6386,27 @@ begin
 end;
 $function$;
 
+-- حارس: نسخة واحدة بس من public.set_dining_table_active بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','boolean'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'set_dining_table_active'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.set_dining_table_active(p_table_id uuid, p_active boolean)
  returns jsonb
  language plpgsql
@@ -5087,6 +6431,27 @@ begin
   return jsonb_build_object('ok', true, 'is_active', coalesce(p_active, false));
 end;
 $function$;
+
+-- حارس: نسخة واحدة بس من public.regenerate_table_token بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'regenerate_table_token'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 create or replace function public.regenerate_table_token(p_table_id uuid)
  returns jsonb
@@ -5179,6 +6544,27 @@ alter table public.table_orders add column if not exists service_amount numeric(
 alter table public.table_orders add column if not exists tax_amount numeric(12,2) not null default 0;
 alter table public.table_orders add column if not exists table_open boolean;
 
+-- حارس: نسخة واحدة بس من public.table_menu بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'table_menu'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.table_menu(p_branch_id uuid)
  RETURNS jsonb
  LANGUAGE sql
@@ -5217,6 +6603,27 @@ AS $function$
   from public.menu_categories c
   where c.branch_id = p_branch_id
 $function$;
+
+-- حارس: نسخة واحدة بس من public.push_menu بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','jsonb','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'push_menu'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 CREATE OR REPLACE FUNCTION public.push_menu(p_branch_id uuid, p_ingest_key text, p_menu jsonb, p_machine_id text DEFAULT NULL::text)
  RETURNS jsonb
@@ -5345,6 +6752,27 @@ begin
   );
 end;
 $function$;
+
+-- حارس: نسخة واحدة بس من public.submit_table_order بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','jsonb','text','numeric'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'submit_table_order'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 CREATE OR REPLACE FUNCTION public.submit_table_order(p_token text, p_items jsonb, p_note text DEFAULT NULL::text, p_expected_total numeric DEFAULT NULL::numeric)
  RETURNS jsonb
@@ -5548,6 +6976,27 @@ begin
 end;
 $function$;
 
+-- حارس: نسخة واحدة بس من public.claim_next_table_order بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'claim_next_table_order'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.claim_next_table_order(p_branch_id uuid, p_ingest_key text, p_device_id text DEFAULT NULL::text, p_machine_id text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -5631,6 +7080,27 @@ $function$;
 -- بدل «تم إلغاء الأوردر» لما يكون ده أول طلب على الطاولة.
 drop function if exists public.decide_table_order(uuid, text, uuid, boolean, text, text, text, text);
 
+-- حارس: نسخة واحدة بس من public.decide_table_order بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','uuid','boolean','text','text','text','text','boolean'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'decide_table_order'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.decide_table_order(p_branch_id uuid, p_ingest_key text, p_order_id uuid, p_accept boolean, p_app_order_no text DEFAULT NULL::text, p_refuse_code text DEFAULT NULL::text, p_refuse_reason text DEFAULT NULL::text, p_machine_id text DEFAULT NULL::text, p_table_open boolean DEFAULT NULL::boolean)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -5711,6 +7181,27 @@ end;
 $function$;
 
 grant execute on function public.decide_table_order(uuid, text, uuid, boolean, text, text, text, text, boolean) to anon, authenticated, service_role;
+
+-- حارس: نسخة واحدة بس من public.table_order_status بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'table_order_status'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 CREATE OR REPLACE FUNCTION public.table_order_status(p_order_id uuid, p_client_key text)
  RETURNS jsonb
@@ -5809,6 +7300,27 @@ comment on column public.branches.menu_slug is
 -- ----------------------------------------------------------------------------
 -- 2) العنوان والرابط
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.new_menu_slug بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'new_menu_slug'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.new_menu_slug()
  returns text
  language plpgsql
@@ -5824,6 +7336,27 @@ begin
   return out_code;
 end;
 $function$;
+
+-- حارس: نسخة واحدة بس من public.menu_url بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'menu_url'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 create or replace function public.menu_url(p_slug text)
  returns text
@@ -5844,6 +7377,27 @@ grant execute on function public.menu_url(text) to service_role;
 -- ----------------------------------------------------------------------------
 -- 3) عنوان ثابت للفرع
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.ensure_menu_slug بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'ensure_menu_slug'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.ensure_menu_slug(p_branch_id uuid)
  returns text
  language plpgsql
@@ -5876,6 +7430,27 @@ grant execute on function public.ensure_menu_slug(uuid) to service_role;
 -- ----------------------------------------------------------------------------
 -- 4) رفع المنيو من التطبيق
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.push_menu بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','jsonb','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'push_menu'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.push_menu(p_branch_id uuid, p_ingest_key text, p_menu jsonb, p_machine_id text default null)
  returns jsonb
  language plpgsql
@@ -6007,6 +7582,27 @@ $function$;
 -- ----------------------------------------------------------------------------
 -- 5) حد المحاولات لصفحة المنيو
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.public_request_allowed بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'public_request_allowed'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.public_request_allowed(p_ip text, p_kind text)
  returns boolean
  language plpgsql
@@ -6035,6 +7631,27 @@ grant execute on function public.public_request_allowed(text, text) to service_r
 -- ----------------------------------------------------------------------------
 -- 6) الصفحة العامة
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.public_menu بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'public_menu'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.public_menu(p_slug text)
  returns jsonb
  language plpgsql
@@ -6108,6 +7725,27 @@ begin
 end;
 $function$;
 
+-- حارس: نسخة واحدة بس من public.public_menu_revision بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'public_menu_revision'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.public_menu_revision(p_slug text)
  returns jsonb
  language plpgsql
@@ -6146,6 +7784,27 @@ grant execute on function public.public_menu_revision(text) to anon, authenticat
 -- 7) تغيير عنوان المنيو بقرار صاحب المحل
 --    ده مش بيتنادى لوحده: بيحرق الرابط القديم اللي الناس معاها.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.regenerate_menu_slug بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'regenerate_menu_slug'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.regenerate_menu_slug(p_branch_id uuid)
  returns jsonb
  language plpgsql
@@ -6247,6 +7906,27 @@ grant all on public.login_attempts, public.dashboard_login_attempts to service_r
 -- ----------------------------------------------------------------------------
 -- عنوان الطالب من هيدر الطلب (نفس فكرة request_ip)
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_request_ip بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_request_ip'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.dashboard_request_ip()
  RETURNS text
  LANGUAGE plpgsql
@@ -6268,10 +7948,31 @@ begin
 end;
 $function$;
 
-grant execute on function public.dashboard_request_ip() to public, service_role;
+grant execute on function public.dashboard_request_ip() to service_role;
 -- ----------------------------------------------------------------------------
 -- بصمة العنوان بدل العنوان نفسه
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_ip_key بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_ip_key'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.dashboard_ip_key()
  RETURNS text
  LANGUAGE sql
@@ -6281,10 +7982,31 @@ AS $function$
   select encode(extensions.digest(public.dashboard_request_ip(), 'sha256'), 'hex')
 $function$;
 
-grant execute on function public.dashboard_ip_key() to public, service_role;
+grant execute on function public.dashboard_ip_key() to service_role;
 -- ----------------------------------------------------------------------------
 -- مقارنة كلمة السر بالهاش من غير ما تتخزن
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_password_ok بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_password_ok'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.dashboard_password_ok(p_password text, p_hash text)
  RETURNS boolean
  LANGUAGE sql
@@ -6296,10 +8018,31 @@ AS $function$
        = extensions.digest(p_hash, 'sha256')
 $function$;
 
-grant execute on function public.dashboard_password_ok(p_password text, p_hash text) to public, service_role;
+grant execute on function public.dashboard_password_ok(p_password text, p_hash text) to service_role;
 -- ----------------------------------------------------------------------------
 -- تسجيل محاولة دخول فاشلة، والحجب بعد عدد معين
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_note_failure بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_note_failure'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.dashboard_note_failure(p_kind text, p_account_key text)
  RETURNS void
  LANGUAGE plpgsql
@@ -6334,10 +8077,31 @@ begin
 end;
 $function$;
 
-grant execute on function public.dashboard_note_failure(p_kind text, p_account_key text) to public, service_role;
+grant execute on function public.dashboard_note_failure(p_kind text, p_account_key text) to service_role;
 -- ----------------------------------------------------------------------------
 -- مسح المحاولات الفاشلة بعد دخول ناجح
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_clear_failures بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_clear_failures'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.dashboard_clear_failures(p_kind text, p_account_key text)
  RETURNS void
  LANGUAGE sql
@@ -6348,10 +8112,31 @@ AS $function$
   where kind = p_kind and account_key = p_account_key and ip_key = public.dashboard_ip_key()
 $function$;
 
-grant execute on function public.dashboard_clear_failures(p_kind text, p_account_key text) to public, service_role;
+grant execute on function public.dashboard_clear_failures(p_kind text, p_account_key text) to service_role;
 -- ----------------------------------------------------------------------------
 -- لحد إمتى العنوان ده محجوب
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_ip_blocked_until بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_ip_blocked_until'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.dashboard_ip_blocked_until(p_kind text, p_account_key text)
  RETURNS timestamp with time zone
  LANGUAGE sql
@@ -6367,10 +8152,31 @@ AS $function$
     and blocked_until > now()
 $function$;
 
-grant execute on function public.dashboard_ip_blocked_until(p_kind text, p_account_key text) to public, service_role;
+grant execute on function public.dashboard_ip_blocked_until(p_kind text, p_account_key text) to service_role;
 -- ----------------------------------------------------------------------------
 -- حد محاولات دخول الفرع من نفس العنوان
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.branch_login_allowed بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'branch_login_allowed'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.branch_login_allowed(p_ip text)
  RETURNS boolean
  LANGUAGE sql
@@ -6388,6 +8194,27 @@ grant execute on function public.branch_login_allowed(p_ip text) to service_role
 -- ----------------------------------------------------------------------------
 -- تسجيل محاولة دخول فرع
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.branch_login_note بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'branch_login_note'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.branch_login_note(p_ip text, p_branch_code text)
  RETURNS void
  LANGUAGE plpgsql
@@ -6484,6 +8311,27 @@ grant all on public.platform_admins, public.signing_secrets, public.subscription
 -- ----------------------------------------------------------------------------
 -- الحساب ده من إدارة المنصة ولا لأ
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.is_platform_admin بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'is_platform_admin'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.is_platform_admin()
  RETURNS boolean
  LANGUAGE sql
@@ -6502,6 +8350,27 @@ grant execute on function public.is_platform_admin() to anon, authenticated, ser
 -- ----------------------------------------------------------------------------
 -- سر توقيع أكواد الاشتراك (لإدارة المنصة بس)
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.get_subscription_secret بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'get_subscription_secret'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.get_subscription_secret()
  RETURNS text
  LANGUAGE plpgsql
@@ -6524,6 +8393,27 @@ grant execute on function public.get_subscription_secret() to anon, authenticate
 -- ----------------------------------------------------------------------------
 -- إصدار كود اشتراك لفرع عن شهر
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.issue_subscription_code بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','date'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'issue_subscription_code'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.issue_subscription_code(p_branch_code text, p_month date)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -6592,6 +8482,27 @@ grant execute on function public.issue_subscription_code(p_branch_code text, p_m
 -- ----------------------------------------------------------------------------
 -- آخر أكواد الاشتراك الصادرة
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.list_subscription_codes بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['integer'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'list_subscription_codes'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.list_subscription_codes(p_limit integer DEFAULT 200)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -6628,6 +8539,27 @@ grant execute on function public.list_subscription_codes(p_limit integer) to ano
 -- ----------------------------------------------------------------------------
 -- الفرع مشترك لحد النهارده ولا لأ
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.branch_subscription_ok بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'branch_subscription_ok'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.branch_subscription_ok(p_branch_id uuid)
  RETURNS boolean
  LANGUAGE sql
@@ -6649,6 +8581,27 @@ grant execute on function public.branch_subscription_ok(p_branch_id uuid) to ano
 -- ----------------------------------------------------------------------------
 -- تريجر: بيرفض رفع الساعات من فرع اشتراكه خلص، لما الحماية تكون مفتوحة
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.enforce_branch_subscription بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'enforce_branch_subscription'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.enforce_branch_subscription()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -6671,10 +8624,31 @@ begin
 end;
 $function$;
 
-grant execute on function public.enforce_branch_subscription() to public, anon, authenticated, service_role;
+grant execute on function public.enforce_branch_subscription() to anon, authenticated, service_role;
 -- ----------------------------------------------------------------------------
 -- إدارة المنصة: تشغيل أو إيقاف كود التنصيب لمحل
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.admin_set_shop_install_required بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','boolean'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'admin_set_shop_install_required'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.admin_set_shop_install_required(p_shop_code text, p_on boolean)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -6711,6 +8685,27 @@ grant execute on function public.admin_set_shop_install_required(p_shop_code tex
 -- ----------------------------------------------------------------------------
 -- صاحب المحل يضيف فرع لنفسه
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.create_branch_for_owner بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'create_branch_for_owner'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.create_branch_for_owner(p_name text, p_currency text DEFAULT 'EGP'::text, p_timezone text DEFAULT 'Africa/Cairo'::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -6760,6 +8755,27 @@ grant execute on function public.create_branch_for_owner(p_name text, p_currency
 -- ----------------------------------------------------------------------------
 -- روابط منيو الفروع لصاحب المحل
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.list_branch_menus بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'list_branch_menus'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.list_branch_menus()
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -6870,6 +8886,27 @@ grant all on public.device_move_requests to service_role;
 -- ----------------------------------------------------------------------------
 -- حالة الجهاز المعتمد للفرع، وفي طلب نقل مستني ولا لأ
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.device_state بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'device_state'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.device_state(p_branch_id uuid, p_machine_id text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -6957,6 +8994,27 @@ grant execute on function public.device_state(p_branch_id uuid, p_machine_id tex
 -- ----------------------------------------------------------------------------
 -- إدارة المنصة: أجهزة الفروع وطلبات النقل
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.list_branch_devices بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'list_branch_devices'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.list_branch_devices()
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -6991,6 +9049,27 @@ grant execute on function public.list_branch_devices() to anon, authenticated, s
 -- ----------------------------------------------------------------------------
 -- إدارة المنصة: طلبات نقل الجهاز المستنية
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.list_device_requests بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['integer'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'list_device_requests'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.list_device_requests(p_limit integer DEFAULT 200)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -7039,6 +9118,27 @@ grant execute on function public.list_device_requests(p_limit integer) to anon, 
 -- ----------------------------------------------------------------------------
 -- إدارة المنصة: قبول أو رفض نقل الجهاز، والقبول بيسلّم الفرع للجهاز الجديد
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.decide_device_request بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'decide_device_request'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.decide_device_request(p_request_id uuid, p_decision text, p_reason text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -7147,6 +9247,27 @@ grant execute on function public.decide_device_request(p_request_id uuid, p_deci
 -- ----------------------------------------------------------------------------
 -- التطبيق بيطلب نقل الفرع لجهاز تاني
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.request_device_move بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'request_device_move'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.request_device_move(p_branch_id uuid, p_ingest_key text, p_machine_id text, p_machine_label text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -7223,6 +9344,27 @@ grant execute on function public.request_device_move(p_branch_id uuid, p_ingest_
 -- ----------------------------------------------------------------------------
 -- كود تنصيب جديد (حروف وأرقام من غير اللي بتتلخبط)
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.new_install_code بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'new_install_code'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.new_install_code()
  RETURNS text
  LANGUAGE plpgsql
@@ -7244,6 +9386,27 @@ grant execute on function public.new_install_code() to service_role;
 -- ----------------------------------------------------------------------------
 -- إصدار كود تنصيب جديد لفرع (بيحرق القديم)
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.reissue_install_code بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'reissue_install_code'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.reissue_install_code(p_branch_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -7285,6 +9448,27 @@ grant execute on function public.reissue_install_code(p_branch_id uuid) to anon,
 -- ----------------------------------------------------------------------------
 -- أكواد التنصيب لكل فرع
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.list_branch_install_codes بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'list_branch_install_codes'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.list_branch_install_codes()
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -7421,6 +9605,27 @@ grant all on public.maintenance_config, public.maintenance_tables, public.mainte
 -- ----------------------------------------------------------------------------
 -- الجدول ده محمي من التنظيف (بيانات المحل والأمان)
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.maintenance_is_protected بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'maintenance_is_protected'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.maintenance_is_protected(p_table text)
  RETURNS boolean
  LANGUAGE sql
@@ -7429,10 +9634,31 @@ AS $function$
   select coalesce(p_table ~* '(^|_)(shop|branch|licen[cs]e|licen[cs]ing|owner|account|user|auth|role|permission|menu|product|item|setting|staff|employee|device|subscription|plan|payment_method|invoice|receipt)(s|es)?(_|$)', false)
 $function$;
 
-grant execute on function public.maintenance_is_protected(p_table text) to public, anon, authenticated, service_role;
+grant execute on function public.maintenance_is_protected(p_table text) to anon, authenticated, service_role;
 -- ----------------------------------------------------------------------------
 -- العمود الزمني اللي التنظيف بيتحسب عليه
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.maintenance_time_column بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'maintenance_time_column'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.maintenance_time_column(p_table text)
  RETURNS text
  LANGUAGE sql
@@ -7453,10 +9679,31 @@ AS $function$
   limit 1
 $function$;
 
-grant execute on function public.maintenance_time_column(p_table text) to public, anon, authenticated, service_role;
+grant execute on function public.maintenance_time_column(p_table text) to anon, authenticated, service_role;
 -- ----------------------------------------------------------------------------
 -- حجم البيانات الحية (من غير فراغات)
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.maintenance_live_bytes بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'maintenance_live_bytes'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.maintenance_live_bytes()
  RETURNS bigint
  LANGUAGE plpgsql
@@ -7496,6 +9743,27 @@ grant execute on function public.maintenance_live_bytes() to service_role;
 -- ----------------------------------------------------------------------------
 -- حجم البيانات الحية لجدول واحد
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.maintenance_table_live_bytes بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text','bigint'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'maintenance_table_live_bytes'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.maintenance_table_live_bytes(p_schema text, p_table text, p_rows_baseline bigint DEFAULT NULL::bigint)
  RETURNS bigint
  LANGUAGE plpgsql
@@ -7551,6 +9819,27 @@ grant execute on function public.maintenance_table_live_bytes(p_schema text, p_t
 -- ----------------------------------------------------------------------------
 -- تقرير الجداول وحجمها وقديمها وحالتها
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.maintenance_report بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'maintenance_report'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.maintenance_report()
  RETURNS TABLE(table_name text, time_column text, total_mb numeric, row_count bigint, oldest_row timestamp with time zone, deletable_months integer, status text)
  LANGUAGE plpgsql
@@ -7617,6 +9906,27 @@ grant execute on function public.maintenance_report() to service_role;
 -- ----------------------------------------------------------------------------
 -- تجميع ساعات الأيام القديمة في صف واحد لكل يوم
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.rollup_old_hours بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['integer','boolean'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'rollup_old_hours'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.rollup_old_hours(p_keep_days integer DEFAULT 120, p_dry_run boolean DEFAULT false)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -7782,6 +10092,27 @@ grant execute on function public.rollup_old_hours(p_keep_days integer, p_dry_run
 -- ----------------------------------------------------------------------------
 -- التنظيف الدوري: بيحذف القديم لحد ما الحجم يرجع تحت الحد
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.run_storage_cleanup بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'run_storage_cleanup'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.run_storage_cleanup()
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -8085,6 +10416,27 @@ alter table public.hourly_summaries add column if not exists delivery_commission
 -- ----------------------------------------------------------------------------
 -- نفس التوقيع، بس النسخة الشغالة: الملفات الأولى بتعرّف نسخة أقدم من غير حماية المحاولات.
 
+-- حارس: نسخة واحدة بس من public.branch_login بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'branch_login'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.branch_login(p_code text, p_password text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -8194,6 +10546,27 @@ grant execute on function public.branch_login(p_code text, p_password text) to a
 -- التوقيع القديم اللي الملفات الأولى كانت بتعرّفه (لو موجود على قاعدة قديمة).
 drop function if exists public.claim_sync_request(uuid, text);
 
+-- حارس: نسخة واحدة بس من public.claim_sync_request بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'claim_sync_request'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.claim_sync_request(p_branch_id uuid, p_ingest_key text, p_machine_id text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -8275,12 +10648,33 @@ begin
 end;
 $function$;
 
-grant execute on function public.claim_sync_request(p_branch_id uuid, p_ingest_key text, p_machine_id text) to public, anon, authenticated, service_role;
+grant execute on function public.claim_sync_request(p_branch_id uuid, p_ingest_key text, p_machine_id text) to anon, authenticated, service_role;
 
 -- ----------------------------------------------------------------------------
 -- dashboard_login_branch
 -- ----------------------------------------------------------------------------
 -- نفس التوقيع، بس النسخة الشغالة: الملفات الأولى بتعرّف نسخة أقدم من غير حماية المحاولات.
+
+-- حارس: نسخة واحدة بس من public.dashboard_login_branch بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_login_branch'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 CREATE OR REPLACE FUNCTION public.dashboard_login_branch(p_code text, p_password text)
  RETURNS jsonb
@@ -8370,6 +10764,27 @@ grant execute on function public.dashboard_login_branch(p_code text, p_password 
 -- dashboard_login_owner
 -- ----------------------------------------------------------------------------
 -- نفس التوقيع، بس النسخة الشغالة: الملفات الأولى بتعرّف نسخة أقدم من غير حماية المحاولات.
+
+-- حارس: نسخة واحدة بس من public.dashboard_login_owner بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_login_owner'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 CREATE OR REPLACE FUNCTION public.dashboard_login_owner(p_username text, p_password text)
  RETURNS jsonb
@@ -8478,6 +10893,27 @@ grant execute on function public.dashboard_login_owner(p_username text, p_passwo
 -- التوقيع القديم اللي الملفات الأولى كانت بتعرّفه (لو موجود على قاعدة قديمة).
 drop function if exists public.ingest_attendance(uuid, text, date, jsonb, jsonb);
 
+-- حارس: نسخة واحدة بس من public.ingest_attendance بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','date','jsonb','jsonb','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'ingest_attendance'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.ingest_attendance(p_branch_id uuid, p_ingest_key text, p_work_date date, p_staff jsonb, p_attendance jsonb, p_machine_id text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -8559,13 +10995,34 @@ begin
 end;
 $function$;
 
-grant execute on function public.ingest_attendance(p_branch_id uuid, p_ingest_key text, p_work_date date, p_staff jsonb, p_attendance jsonb, p_machine_id text) to public, anon, authenticated, service_role;
+grant execute on function public.ingest_attendance(p_branch_id uuid, p_ingest_key text, p_work_date date, p_staff jsonb, p_attendance jsonb, p_machine_id text) to anon, authenticated, service_role;
 
 -- ----------------------------------------------------------------------------
 -- ingest_hourly_summary
 -- ----------------------------------------------------------------------------
 -- التوقيع القديم اللي الملفات الأولى كانت بتعرّفه (لو موجود على قاعدة قديمة).
 drop function if exists public.ingest_hourly_summary(uuid, text, timestamptz, jsonb);
+
+-- حارس: نسخة واحدة بس من public.ingest_hourly_summary بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','timestamp with time zone','jsonb','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'ingest_hourly_summary'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 CREATE OR REPLACE FUNCTION public.ingest_hourly_summary(p_branch_id uuid, p_ingest_key text, p_bucket_hour timestamp with time zone, p_payload jsonb, p_machine_id text DEFAULT NULL::text)
  RETURNS jsonb
@@ -8725,6 +11182,27 @@ grant execute on function public.ingest_hourly_summary(p_branch_id uuid, p_inges
 -- ----------------------------------------------------------------------------
 -- التوقيع القديم اللي الملفات الأولى كانت بتعرّفه (لو موجود على قاعدة قديمة).
 drop function if exists public.register_branch(text, text, text, text, text);
+
+-- حارس: نسخة واحدة بس من public.register_branch بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text','text','text','text','text','text','boolean'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'register_branch'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 CREATE OR REPLACE FUNCTION public.register_branch(p_shop_code text, p_branch_name text, p_branch_code text DEFAULT NULL::text, p_currency text DEFAULT 'EGP'::text, p_timezone text DEFAULT 'Africa/Cairo'::text, p_install_code text DEFAULT NULL::text, p_owner_username text DEFAULT NULL::text, p_owner_new_account boolean DEFAULT false)
  RETURNS jsonb
@@ -8913,6 +11391,27 @@ grant execute on function public.register_branch(p_shop_code text, p_branch_name
 -- ----------------------------------------------------------------------------
 -- نفس التوقيع، بس النسخة الشغالة: الملفات الأولى بتعرّف نسخة أقدم من غير حماية المحاولات.
 
+-- حارس: نسخة واحدة بس من public.request_branch_sync بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'request_branch_sync'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.request_branch_sync(p_branch_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -9067,6 +11566,27 @@ update public.owner_accounts a
 --    p_password بتستخدم في حالة واحدة: استلام اسم مستخدم قديم اتعمل من جهاز
 --    الفرع، عشان نعرف إن اللي بيسجل هو صاحبه.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.owner_register بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'owner_register'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.owner_register(
   p_full_name text,
   p_mobile    text,
@@ -9194,6 +11714,27 @@ $$;
 -- 4) بعد تغيير كلمة السر من الإيميل: بصمة Auth بتتنسخ على حساب الموقع
 --    عشان الدخول باسم المستخدم أو بكود المطعم يفضل شغال بنفس الكلمة الجديدة.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.owner_sync_password بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'owner_sync_password'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.owner_sync_password()
 returns jsonb
 language plpgsql
@@ -9233,6 +11774,27 @@ $$;
 --    الدالة الداخلية بتشتغل على حساب واحد بعينه، والاتنين اللي تحت بيوصلولها
 --    إما بحساب Auth (بعد التسجيل) أو بجلسة الموقع (من «المزيد»).
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.link_account_to_shop بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'link_account_to_shop'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.link_account_to_shop(
   p_account_id uuid,
   p_code       text
@@ -9351,6 +11913,27 @@ begin
 end;
 $$;
 
+-- حارس: نسخة واحدة بس من public.owner_link_restaurant بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'owner_link_restaurant'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.owner_link_restaurant(p_code text)
 returns jsonb
 language plpgsql
@@ -9374,6 +11957,27 @@ begin
   return public.link_account_to_shop(v_account.id, p_code);
 end;
 $$;
+
+-- حارس: نسخة واحدة بس من public.dashboard_link_restaurant بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_link_restaurant'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 create or replace function public.dashboard_link_restaurant(p_token text, p_code text)
 returns jsonb
@@ -9409,6 +12013,27 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 6) المطعم وفروعه لشاشة «المزيد»
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_restaurant بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_restaurant'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_restaurant(p_token text)
 returns jsonb
 language plpgsql
@@ -9483,6 +12108,27 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 7) دخول المالك: اسم المستخدم أو الإيميل أو كود المطعم
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_login_owner بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_login_owner'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_login_owner(
   p_username text,
   p_password text
@@ -9621,6 +12267,27 @@ $$;
 -- 8) فروع الجلسة: فروع المطعم كلها، أو الفروع اللي بنفس اسم المستخدم
 --    (الاسم لوحده فضل شغال للفروع اللي اتسجلت قبل كود المطعم)
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_session_branch_ids بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_session_branch_ids'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_session_branch_ids(p_token text)
 returns uuid[]
 language plpgsql
@@ -9663,6 +12330,27 @@ $$;
 -- ----------------------------------------------------------------------------
 -- 9) معلومات الجلسة: بتضيف كود المطعم
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_session_info بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_session_info'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_session_info(p_token text)
 returns jsonb
 language plpgsql
@@ -9723,6 +12411,27 @@ $$;
 --     العنوان، وكود فرع مش مستخدم، ومفتاح تكرار (p_device_ref) عشان إعادة
 --     المحاولة بعد انقطاع الشبكة ما تعملش مطعم تاني.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.register_new_restaurant بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text','text','text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'register_new_restaurant'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.register_new_restaurant(
   p_restaurant_name text,
   p_branch_name     text,
@@ -9862,6 +12571,27 @@ alter table public.owner_password_resets enable row level security;
 -- مفيش أي policy: الطلبات بتتقرا وتتكتب من الدوال بس.
 
 -- الجهاز الرئيسي: أول فرع اتعمل في المطعم
+-- حارس: نسخة واحدة بس من public.shop_main_branch بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'shop_main_branch'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.shop_main_branch(p_shop_id uuid)
 returns public.branches
 language sql
@@ -9877,6 +12607,27 @@ as $$
 $$;
 
 -- حساب واحد من أي حاجة المالك بيعرفها: اسم المستخدم، الإيميل، أو كود المطعم
+-- حارس: نسخة واحدة بس من public.resolve_owner_account بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'resolve_owner_account'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.resolve_owner_account(p_identifier text)
 returns public.owner_accounts
 language plpgsql
@@ -9917,6 +12668,27 @@ end;
 $$;
 
 -- الموقع بيبعت الطلب
+-- حارس: نسخة واحدة بس من public.owner_reset_request بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'owner_reset_request'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.owner_reset_request(p_identifier text)
 returns jsonb
 language plpgsql
@@ -9995,6 +12767,27 @@ end;
 $$;
 
 -- الموقع بيسأل: الجهاز نفّذ الطلب؟
+-- حارس: نسخة واحدة بس من public.owner_reset_state بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'owner_reset_state'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.owner_reset_state(p_request_id uuid)
 returns jsonb
 language plpgsql
@@ -10020,6 +12813,27 @@ end;
 $$;
 
 -- الجهاز بيسأل عن الطلبات اللي مستنياها
+-- حارس: نسخة واحدة بس من public.branch_password_resets بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'branch_password_resets'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.branch_password_resets(
   p_branch_id  uuid,
   p_ingest_key text
@@ -10068,6 +12882,27 @@ $$;
 -- الجهاز الرئيسي: كلمة سر المالك اللي بتتكتب في إعدادات الجهاز هي كلمة السر
 -- على الموقع. مفيش شاشة استعادة منفصلة: أول ما كلمة السر تتغير على الفرع
 -- الرئيسي، بتنسخ لحساب المالك على الموقع ولحساب Auth، والطلب المعلّق بيتقفل.
+-- حارس: نسخة واحدة بس من public.sync_owner_password_from_main_branch بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'sync_owner_password_from_main_branch'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.sync_owner_password_from_main_branch()
 returns trigger
 language plpgsql
@@ -10153,6 +12988,27 @@ create table if not exists public.owner_branch_links (
 
 alter table public.owner_branch_links enable row level security;
 -- مفيش أي policy: الجدول بيتقرا ويتكتب من الدوال بس.
+
+-- حارس: نسخة واحدة بس من public.link_account_to_shop بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'link_account_to_shop'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 create or replace function public.link_account_to_shop(
   p_account_id uuid,
@@ -10324,6 +13180,27 @@ $$;
 
 -- فروع الجلسة: فروع المطعم، أو الفروع اللي بنفس اسم المستخدم، أو الفروع
 -- اللي اتضافت بكود الفرع.
+-- حارس: نسخة واحدة بس من public.dashboard_session_branch_ids بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_session_branch_ids'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_session_branch_ids(p_token text)
 returns uuid[]
 language plpgsql
@@ -10368,6 +13245,27 @@ end;
 $$;
 
 -- استعادة كلمة السر: لو الحساب مربوط بفرع بس، الطلب بيروح لمطعم الفرع ده
+-- حارس: نسخة واحدة بس من public.owner_reset_request بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'owner_reset_request'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.owner_reset_request(p_identifier text)
 returns jsonb
 language plpgsql
@@ -10463,6 +13361,27 @@ $$;
 --     كود المطعم بيعرّف المطعم، وكود الفرع بيعرّف الفرع الواحد تحته. الاتنين
 --     مطلوبين، ومفيش تخمين: الفرع لازم يكون فعلًا تحت المطعم ده.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.link_account_to_branch بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'link_account_to_branch'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.link_account_to_branch(
   p_account_id  uuid,
   p_shop_code   text,
@@ -10570,6 +13489,27 @@ begin
 end;
 $$;
 
+-- حارس: نسخة واحدة بس من public.dashboard_link_branch بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_link_branch'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_link_branch(
   p_token       text,
   p_shop_code   text,
@@ -10605,6 +13545,27 @@ begin
 end;
 $$;
 
+-- حارس: نسخة واحدة بس من public.owner_link_branch بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'owner_link_branch'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.owner_link_branch(
   p_shop_code   text,
   p_branch_code text
@@ -10639,6 +13600,27 @@ $$;
 --     الجديد: ملكية الفرع بتتنقل، والروابط القديمة بتتشال. الكودين مع بعض هما
 --     الإثبات — كود الفرع بيتولد في التطبيق وصاحبه بس اللي شايفه.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.link_account_to_branch بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'link_account_to_branch'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.link_account_to_branch(
   p_account_id  uuid,
   p_shop_code   text,
@@ -10752,6 +13734,27 @@ $$;
 --     وحساب Auth، فالدخول بكود المطعم أو الاسم أو الإيميل بيفضل بكلمة واحدة.
 --     باقي جلسات الحساب بتتلغي، والجلسة اللي بيعمل منها التغيير بتفضل شغالة.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_change_password بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_change_password'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_change_password(
   p_token        text,
   p_current      text,
@@ -11016,6 +14019,27 @@ on conflict (table_name) do update
 --    أقدم من العمر ده على دفعات (batch_size من maintenance_config)، وبيسجل
 --    النتيجة في maintenance_audit.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.run_retention_cleanup بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'run_retention_cleanup'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.run_retention_cleanup()
  returns jsonb
  language plpgsql
@@ -11343,6 +14367,27 @@ on conflict (table_name) do update
 -- 5) أرقام المطعم من التطبيق
 --    نفس عقد باقي دوال الرفع: رقم الفرع ومفتاحه، والجهاز المعتمد.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.push_branch_contacts بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'push_branch_contacts'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.push_branch_contacts(p_branch_id uuid, p_ingest_key text, p_mobile text default null, p_landline text default null, p_machine_id text default null)
  returns jsonb
  language plpgsql
@@ -11383,6 +14428,27 @@ grant execute on function public.push_branch_contacts(uuid, text, text, text, te
 -- 6) صفحة المنيو للطلب
 --    نفس منيو الطاولة (أرقام الأصناف والنسب) وزيه أرقام المطعم وأنواع الطلب.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.public_menu_order بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'public_menu_order'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.public_menu_order(p_slug text)
  returns jsonb
  language plpgsql
@@ -11437,6 +14503,27 @@ grant execute on function public.public_menu_order(text) to anon, authenticated,
 --    الاسم والرقم بيتحققوا هنا، والعنوان مطلوب للدليفري بس. الأسعار من منيو
 --    الموقع، والإجمالي اللي العميل شافه بيتطابق وإلا بنرجّعه للأسعار الجديدة.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.submit_menu_order بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','jsonb','text','text','text','text','text','numeric'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'submit_menu_order'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.submit_menu_order(p_slug text, p_items jsonb, p_kind text, p_name text, p_phone text, p_address text default null, p_note text default null, p_expected_total numeric default null)
  returns jsonb
  language plpgsql
@@ -11678,6 +14765,27 @@ grant execute on function public.submit_menu_order(text, jsonb, text, text, text
 --    الأول من الطلب نفسه (لسه مستني)، وبعد المسح من ورقة الحالة.
 --    وبيتشال أي ورقة عدّى وقتها مع السؤال نفسه.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.menu_order_status بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'menu_order_status'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.menu_order_status(p_order_id uuid, p_client_key text)
  returns jsonb
  language plpgsql
@@ -11760,6 +14868,27 @@ grant execute on function public.menu_order_status(uuid, text) to anon, authenti
 --    نفس منطق طلبات الطاولات: الطلبات اللي فات وقتها بتتقفل، والطلب اللي
 --    جهاز سابه من غير قرار بيرجع للطابور بعد 90 ثانية.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.claim_next_menu_order بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'claim_next_menu_order'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.claim_next_menu_order(p_branch_id uuid, p_ingest_key text, p_device_id text default null, p_machine_id text default null)
  returns jsonb
  language plpgsql
@@ -11846,6 +14975,27 @@ grant execute on function public.claim_next_menu_order(uuid, text, text, text) t
 --     القبول محتاج رقم الفاتورة من التطبيق ووقت الجاهزية. القرار بيكتب ورقة
 --     الحالة ويمسح الطلب — الاتنين في نفس المعاملة، فمفيش طلب مقبول بيفضل.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.decide_menu_order بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','uuid','boolean','text','integer','text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'decide_menu_order'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.decide_menu_order(p_branch_id uuid, p_ingest_key text, p_order_id uuid, p_accept boolean, p_app_order_no text default null, p_ready_minutes integer default null, p_refuse_code text default null, p_refuse_reason text default null, p_machine_id text default null)
  returns jsonb
  language plpgsql
@@ -11956,6 +15106,27 @@ grant execute on function public.decide_menu_order(uuid, text, uuid, boolean, te
 -- ----------------------------------------------------------------------------
 -- 11) إرجاع الطلب للطابور
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.release_menu_order بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','uuid','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'release_menu_order'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.release_menu_order(p_branch_id uuid, p_ingest_key text, p_order_id uuid, p_machine_id text default null)
  returns jsonb
  language plpgsql
@@ -11991,6 +15162,27 @@ grant execute on function public.release_menu_order(uuid, text, uuid, text) to a
 --     التنظيف اليومي (retention) بيشيل الورق القديم، والدالة دي بتشيل اللي
 --     وقته خلص على طول وبتنضف سجل المحاولات.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.purge_menu_orders بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'purge_menu_orders'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.purge_menu_orders()
  returns integer
  language plpgsql
@@ -12080,6 +15272,27 @@ comment on column public.menu_items.takeaway_tax_rate is
 -- ----------------------------------------------------------------------------
 -- 2) رفع المنيو: النسب بتوصل مع الصنف
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.push_menu بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','jsonb','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'push_menu'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.push_menu(p_branch_id uuid, p_ingest_key text, p_menu jsonb, p_machine_id text default null)
  returns jsonb
  language plpgsql
@@ -12219,6 +15432,27 @@ $function$;
 -- ----------------------------------------------------------------------------
 -- 3) منيو الفرع: كل صنف ومعاه نسب الأنواع التلاتة
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.table_menu بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'table_menu'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.table_menu(p_branch_id uuid)
  returns jsonb
  language sql
@@ -12266,6 +15500,27 @@ $function$;
 -- ----------------------------------------------------------------------------
 -- 4) إرسال طلب المنيو: النسب على حسب نوع الطلب
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.submit_menu_order بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','jsonb','text','text','text','text','text','numeric'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'submit_menu_order'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.submit_menu_order(p_slug text, p_items jsonb, p_kind text, p_name text, p_phone text, p_address text default null, p_note text default null, p_expected_total numeric default null)
  returns jsonb
  language plpgsql
@@ -12597,6 +15852,27 @@ on conflict (table_name) do update
 --    نفس الفرع لازم يكون ضمن جلسة الموقع. الطلب المكرر في أقل من دقيقتين
 --    بيرجع نفسه بدل ما يعمل صف جديد كل مرة المالك يدوس.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.request_order_detail بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','uuid','text','date'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'request_order_detail'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.request_order_detail(
   p_token         text,
   p_branch_id     uuid,
@@ -12664,6 +15940,27 @@ grant execute on function public.request_order_detail(text, uuid, text, date) to
 --    نفس عقد claim_next_menu_order: رقم الفرع ومفتاحه والجهاز المعتمد.
 --    الطلب اللي جهاز سابه من غير رد بيرجع للطابور بعد 90 ثانية.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.claim_order_detail_request بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'claim_order_detail_request'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.claim_order_detail_request(
   p_branch_id  uuid,
   p_ingest_key text,
@@ -12748,6 +16045,27 @@ grant execute on function public.claim_order_detail_request(uuid, text, text) to
 --    p_found = false معناها إن الأوردر مش موجود في قاعدة الجهاز (فترة اتقفلت
 --    وداتاها اتمسحت)، والملاحظة بتتخزن عشان الموقع يقول السبب.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.answer_order_detail بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','uuid','boolean','jsonb','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'answer_order_detail'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.answer_order_detail(
   p_branch_id  uuid,
   p_ingest_key text,
@@ -12833,6 +16151,27 @@ grant execute on function public.answer_order_detail(uuid, text, uuid, boolean, 
 --    تاني بيطلب تاني. الصفوف المقفولة (مش موجود / فات وقتها) بتتمسح برضه أول
 --    ما الموقع يعرف نتيجتها.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.order_detail_result بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','uuid'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'order_detail_result'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.order_detail_result(
   p_token      text,
   p_request_id uuid
@@ -12981,6 +16320,27 @@ create index if not exists owner_branch_hidden_branch_idx
 --    داخلة. كل دوال الموقع بتمر من هنا (dashboard_branches وdashboard_days
 --    وdashboard_ops...)، فالفرع المخفي بيختفي من كل الشاشات مرة واحدة.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_session_branch_ids بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_session_branch_ids'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_session_branch_ids(p_token text)
 returns uuid[]
 language plpgsql
@@ -13034,6 +16394,27 @@ revoke all on function public.dashboard_session_branch_ids(text) from public;
 -- 3) الرجوع: الفرع اللي بيتضاف بكوده بيرجع للحساب على طول
 --    (أي إضافة لكود فرع بتكتب سطر في owner_branch_links)
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.owner_branch_link_unhide بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'owner_branch_link_unhide'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.owner_branch_link_unhide()
 returns trigger
 language plpgsql
@@ -13057,6 +16438,27 @@ create trigger owner_branch_links_unhide
 
 -- ونفس الحاجة لو رجّع المطعم كله بكود المطعم: كل فروع المطعم بترجع، والمخفي
 -- منها معاهم — لأن كود المطعم معناه «افتحلي كل حاجة تحت المطعم ده».
+-- حارس: نسخة واحدة بس من public.owner_account_shop_unhide بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'owner_account_shop_unhide'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.owner_account_shop_unhide()
 returns trigger
 language plpgsql
@@ -13088,6 +16490,27 @@ create trigger owner_accounts_shop_unhide
 --    الرد بيقول هل الجهاز لسه بيرفع (آخر رفع أقل من ساعتين) عشان الشاشة
 --    تكتب للمالك الحقيقة: جهاز شغال ولا جهاز مش موجود.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_remove_branch بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','uuid'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_remove_branch'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_remove_branch(
   p_token     text,
   p_branch_id uuid
@@ -13237,6 +16660,27 @@ revoke all on table public.device_audit  from anon, authenticated;
 -- 2) الدوال: نفس النسخ الشغالة، بفرق واحد في كل واحدة
 -- ----------------------------------------------------------------------------
 
+-- حارس: نسخة واحدة بس من public.request_ip بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'request_ip'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.request_ip()
  RETURNS text
  LANGUAGE plpgsql
@@ -13269,6 +16713,27 @@ begin
 end;
 $function$;
 
+-- حارس: نسخة واحدة بس من public.dashboard_request_ip بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_request_ip'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.dashboard_request_ip()
  RETURNS text
  LANGUAGE plpgsql
@@ -13296,6 +16761,27 @@ begin
   return coalesce(v, 'unknown');
 end;
 $function$;
+
+-- حارس: نسخة واحدة بس من public.submit_complaint بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','integer','text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'submit_complaint'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 CREATE OR REPLACE FUNCTION public.submit_complaint(p_token text, p_rating integer DEFAULT NULL::integer, p_reason text DEFAULT NULL::text, p_body text DEFAULT NULL::text, p_phone text DEFAULT NULL::text)
  RETURNS jsonb
@@ -13382,6 +16868,27 @@ begin
 end;
 $function$;
 
+-- حارس: نسخة واحدة بس من public.set_branch_password بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'set_branch_password'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.set_branch_password(p_branch_id uuid, p_ingest_key text, p_password text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -13425,6 +16932,27 @@ begin
   );
 end;
 $function$;
+
+-- حارس: نسخة واحدة بس من public.dashboard_change_password بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_change_password'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 CREATE OR REPLACE FUNCTION public.dashboard_change_password(p_token text, p_current text, p_new text)
  RETURNS jsonb
@@ -13503,6 +17031,27 @@ begin
   return jsonb_build_object('ok', true, 'changed_at', now());
 end;
 $function$;
+
+-- حارس: نسخة واحدة بس من public.dashboard_login_owner بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_login_owner'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 CREATE OR REPLACE FUNCTION public.dashboard_login_owner(p_username text, p_password text)
  RETURNS jsonb
@@ -13633,6 +17182,27 @@ begin
   );
 end;
 $function$;
+
+-- حارس: نسخة واحدة بس من public.owner_reset_request بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'owner_reset_request'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 CREATE OR REPLACE FUNCTION public.owner_reset_request(p_identifier text)
  RETURNS jsonb
@@ -13883,6 +17453,27 @@ revoke execute on function public.sync_owner_password_from_main_branch() from an
 --    نفس الدالة اللي بتتنادى في أول تسجيل الدخول، بقت بترجّع حجب كمان لو
 --    الجهاز نفسه زوّد المحاولات الفاشلة على أي حساب.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_ip_blocked_until بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_ip_blocked_until'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.dashboard_ip_blocked_until(p_kind text, p_account_key text)
  RETURNS timestamp with time zone
  LANGUAGE plpgsql
@@ -13930,6 +17521,27 @@ $function$;
 -- ----------------------------------------------------------------------------
 -- 9) سقف طول كلمة السر قبل حساب الهاش
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_password_ok بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_password_ok'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.dashboard_password_ok(p_password text, p_hash text)
  RETURNS boolean
  LANGUAGE plpgsql
@@ -13952,6 +17564,27 @@ end;
 $function$;
 
 -- نفس السقف على اسم المستخدم/كود الفرع اللي بيتسجل في جدول المحاولات
+-- حارس: نسخة واحدة بس من public.dashboard_note_failure بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_note_failure'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.dashboard_note_failure(p_kind text, p_account_key text)
  RETURNS void
  LANGUAGE plpgsql
@@ -13990,6 +17623,27 @@ $function$;
 -- ----------------------------------------------------------------------------
 -- 10) صفحة الشكوى: حدود أشد على الجهاز والفرع
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.submit_complaint بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','integer','text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'submit_complaint'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 CREATE OR REPLACE FUNCTION public.submit_complaint(p_token text, p_rating integer DEFAULT NULL::integer, p_reason text DEFAULT NULL::text, p_body text DEFAULT NULL::text, p_phone text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -14089,6 +17743,27 @@ $function$;
 -- ----------------------------------------------------------------------------
 -- 11) أقصى 10 جلسات مفتوحة للحساب أو الفرع، والأقدم بيتقفل لوحده
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_sessions_trim بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_sessions_trim'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_sessions_trim()
 returns trigger
 language plpgsql
@@ -14174,6 +17849,27 @@ on conflict (key) do nothing;
 -- ----------------------------------------------------------------------------
 -- 2) رابط الدليفري: نفس رابط المنيو + /order
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.menu_delivery_url بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'menu_delivery_url'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.menu_delivery_url(p_slug text)
  returns text
  language sql
@@ -14194,6 +17890,27 @@ grant execute on function public.menu_delivery_url(text) to anon, authenticated,
 -- 3) صفحة الجذر: المحل اللي بيستقبل الدليفري على الموقع ده
 --    بترجّع ok=false لو مفيش فرع منشور، والصفحة بتقول للزائر يمسح كود الطاولة.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.public_home بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'public_home'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.public_home()
  returns jsonb
  language plpgsql
@@ -14263,6 +17980,27 @@ grant execute on function public.public_home() to anon, authenticated, service_r
 --    مش stable: فحص الجلسة بيكتب last_used_at، والدالة اللي بتكتب ما ينفعش
 --    تتنادى من جوه معاملة قراءة بس (PostgREST بيرفضها).
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_public_links بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_public_links'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_public_links(p_token text)
  returns jsonb
  language plpgsql
@@ -14332,6 +18070,27 @@ grant execute on function public.dashboard_public_links(text) to anon, authentic
 -- والتحديث بيتسجل في app_settings.updated_at.
 -- ============================================================================
 
+-- حارس: نسخة واحدة بس من public.dashboard_set_public_site_url بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_set_public_site_url'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_set_public_site_url(p_token text, p_url text)
  returns jsonb
  language plpgsql
@@ -14397,6 +18156,27 @@ grant execute on function public.dashboard_set_public_site_url(text, text) to an
 -- ----------------------------------------------------------------------------
 -- 0) عنوان الموقع: من الإعدادات، مش من الكود
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.public_site_base بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'public_site_base'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.public_site_base()
 returns text
 language sql
@@ -14412,6 +18192,27 @@ grant execute on function public.public_site_base() to anon, authenticated, serv
 -- ----------------------------------------------------------------------------
 -- 1) روابط المنيو والدليفري
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.menu_url بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'menu_url'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.menu_url(p_slug text)
  returns text
  language sql
@@ -14424,6 +18225,27 @@ as $function$
     else public.public_site_base() || '/menu/' || p_slug
   end
 $function$;
+
+-- حارس: نسخة واحدة بس من public.menu_delivery_url بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'menu_delivery_url'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 create or replace function public.menu_delivery_url(p_slug text)
  returns text
@@ -14441,6 +18263,27 @@ $function$;
 -- ----------------------------------------------------------------------------
 -- 2) رابط الطاولة: /table/<token>
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.table_url بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'table_url'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.table_url(p_token text)
  returns text
  language sql
@@ -14527,6 +18370,27 @@ create index if not exists drawer_sessions_branch_date_idx
 --    بيتنادى: عند فتح الدرج، وعند القفل، وكل رفعة ساعة (نفس الحالة، upsert).
 --    أي حقل مش موجود في p_drawer بيسيب قيمته القديمة زي ما هي.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.ingest_drawer بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','date','jsonb','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'ingest_drawer'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.ingest_drawer(
   p_branch_id      uuid,
   p_ingest_key     text,
@@ -14606,6 +18470,27 @@ grant execute on function public.ingest_drawer(uuid, text, date, jsonb, text) to
 -- ----------------------------------------------------------------------------
 -- 3) dashboard_ops: الحضور والدرج مع بعض
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.dashboard_ops بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','uuid[]','date'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_ops'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_ops(
   p_token      text,
   p_branch_ids uuid[],
@@ -14667,6 +18552,27 @@ grant execute on function public.dashboard_ops(text, uuid[], date) to anon, auth
 
 alter table public.hourly_summaries
   add column if not exists discounts_total numeric(14, 2);
+
+-- حارس: نسخة واحدة بس من public.ingest_hourly_summary بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','timestamp with time zone','jsonb','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'ingest_hourly_summary'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 CREATE OR REPLACE FUNCTION public.ingest_hourly_summary(p_branch_id uuid, p_ingest_key text, p_bucket_hour timestamp with time zone, p_payload jsonb, p_machine_id text DEFAULT NULL::text)
  RETURNS jsonb
@@ -14843,6 +18749,27 @@ grant execute on function public.ingest_hourly_summary(p_branch_id uuid, p_inges
 --   لمالك داخل فعلًا. الدوال هنا بتاخد نفس التوكن، وبنفس نطاق الفروع.
 -- ============================================================================
 
+-- حارس: نسخة واحدة بس من public.dashboard_complaints بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','integer'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_complaints'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_complaints(p_token text, p_limit integer default 100)
 returns jsonb
 language plpgsql
@@ -14879,6 +18806,27 @@ begin
   return jsonb_build_object('ok', true, 'unread', v_unread, 'rows', v_rows);
 end;
 $$;
+
+-- حارس: نسخة واحدة بس من public.dashboard_complaint_read بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','uuid'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_complaint_read'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
 
 create or replace function public.dashboard_complaint_read(p_token text, p_complaint_id uuid)
 returns jsonb
@@ -14953,6 +18901,27 @@ revoke all on table public.menu_slug_aliases from public, anon, authenticated;
 -- 2) اسم المحل → حروف لاتينية صغيرة وأرقام وشرطات
 --    العربي بيتحوّل زي ما القارئ بيكتبه: ش = sh، خ = kh، ج = g (مصري)، إلخ.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.slugify_menu_name بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'slugify_menu_name'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.slugify_menu_name(p_name text)
 returns text
 language plpgsql
@@ -15022,6 +18991,27 @@ grant execute on function public.slugify_menu_name(text) to service_role;
 -- 3) عنوان مقروء لفرع: اسم المحل + menu، وبزيدة رقم لو مش فاضي
 --    بيرجّع null لو اسم المحل ما فيهوش أي حاجة تنفع (ساعتها العشوائي هو الحل)
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.readable_menu_slug بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'readable_menu_slug'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.readable_menu_slug(p_branch_id uuid)
 returns text
 language plpgsql
@@ -15069,6 +19059,27 @@ grant execute on function public.readable_menu_slug(uuid) to service_role;
 -- ----------------------------------------------------------------------------
 -- 4) ensure_menu_slug: العنوان المقروء الأول، والعشوائي لو الاسم ما ينفعش
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.ensure_menu_slug بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'ensure_menu_slug'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.ensure_menu_slug(p_branch_id uuid)
  returns text
  language plpgsql
@@ -15106,6 +19117,27 @@ grant execute on function public.ensure_menu_slug(uuid) to service_role;
 -- ----------------------------------------------------------------------------
 -- 5) صفحة المنيو: لو العنوان قديم، بنلاقي الفرع ونرجّع عنوانه الحالي
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.menu_alias_target بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'menu_alias_target'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.menu_alias_target(p_slug text)
 returns text
 language plpgsql
@@ -15144,6 +19176,27 @@ grant execute on function public.menu_alias_target(text) to anon, authenticated,
 -- ----------------------------------------------------------------------------
 
 -- فحص إن العنوان فاضي ومقبول، من غير ما نحفظ حاجة
+-- حارس: نسخة واحدة بس من public.dashboard_menu_slug_check بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_menu_slug_check'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_menu_slug_check(p_token text, p_slug text)
 returns jsonb
 language plpgsql
@@ -15192,6 +19245,27 @@ revoke all on function public.dashboard_menu_slug_check(text, text) from public;
 grant execute on function public.dashboard_menu_slug_check(text, text) to anon, authenticated, service_role;
 
 -- تغيير العنوان: القديم بيتسجل alias عشان الروابط المطبوعة ما تبوظش
+-- حارس: نسخة واحدة بس من public.dashboard_set_menu_slug بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['text','uuid','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'dashboard_set_menu_slug'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.dashboard_set_menu_slug(
   p_token     text,
   p_branch_id uuid,
@@ -15266,6 +19340,27 @@ grant execute on function public.dashboard_set_menu_slug(text, uuid, text) to an
 -- ----------------------------------------------------------------------------
 -- 7) regenerate_menu_slug: بيحرق الرابط القديم، فالعنوان الجديد مقروء بزيدة عشوائية
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.regenerate_menu_slug بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'regenerate_menu_slug'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.regenerate_menu_slug(p_branch_id uuid)
  returns jsonb
  language plpgsql
@@ -15399,6 +19494,27 @@ insert into public.app_settings (key, value)
 values ('vapid_public', '')
 on conflict (key) do nothing;
 
+-- حارس: نسخة واحدة بس من public.push_public_key بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'push_public_key'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.push_public_key()
 returns text
 language sql
@@ -15416,6 +19532,27 @@ grant execute on function public.push_public_key() to anon, authenticated, servi
 -- 2) العميل بيسجل اشتراكه بعد ما يبعت الطلب
 --    بيتأكد بمفتاح الطلب (client_key) اللي معاه هو بس، زي متابعة الحالة.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.register_order_push بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','text','text','text'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'register_order_push'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.register_order_push(
   p_order_id   uuid,
   p_client_key text,
@@ -15466,6 +19603,27 @@ grant execute on function public.register_order_push(uuid, text, text, text, tex
 -- 3) وظيفة الدقيقة: تبعت الإشعار للطلبات اللي اتقرر عليها
 --    مابتلمسش الطلبات اللي لسه مستنية، ومابتكررش الإرسال.
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.order_push_tick بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array[]::text[];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'order_push_tick'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.order_push_tick()
 returns integer
 language plpgsql
@@ -15647,6 +19805,27 @@ grant select on public.purchases to authenticated;
 --    p_replace_date: لو true، أي بند قديم في نفس يوم العمل مش موجود في الرفع بيتشال
 --    (بيستخدم وقت إقفال اليوم عشان اليوم يبقى نهائي).
 -- ----------------------------------------------------------------------------
+-- حارس: نسخة واحدة بس من public.push_purchases بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','jsonb','text','boolean','date'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'push_purchases'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.push_purchases(
   p_branch_id      uuid,
   p_ingest_key     text,
@@ -15781,6 +19960,27 @@ commit;
 
 alter table public.purchases add column if not exists paid_from_drawer boolean not null default true;
 
+-- حارس: نسخة واحدة بس من public.push_purchases بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := array['uuid','text','jsonb','text','boolean','date'];
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'push_purchases'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
 create or replace function public.push_purchases(
   p_branch_id      uuid,
   p_ingest_key     text,
@@ -15904,6 +20104,42 @@ group by p.branch_id, p.business_date;
 revoke all on public.purchases_daily from anon;
 grant select on public.purchases_daily to authenticated;
 
+
+
+-- ============================================================================
+-- قفل EXECUTE عن PUBLIC على كل دوال المخطط (المنح الصريح لـ anon وauthenticated زي ما هو)
+do $public_lock$
+declare
+  r record;
+begin
+  for r in
+    select p.oid::regprocedure as sig
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+  loop
+    execute format('revoke all on function %s from public', r.sig);
+  end loop;
+end $public_lock$;
+
+
+-- ============================================================================
+-- قفل الدوال الداخلية على service_role (القائمة نفسها اللي فحص الأمان بيستخدمها)
+do $internal_lock$
+declare
+  r record;
+begin
+  for r in
+    select p.oid::regprocedure as sig
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname = any (array['get_subscription_secret','issue_subscription_code','list_subscription_codes','dashboard_ip_key','dashboard_note_failure','dashboard_clear_failures','dashboard_password_ok','dashboard_session_branch_ids','dashboard_scoped_branch_ids','rate_ok','request_ip','maintenance_report','maintenance_time_column','maintenance_is_protected','enforce_branch_subscription','link_account_to_branch','link_account_to_shop','owner_account_shop_unhide','owner_branch_link_unhide','new_install_code','new_menu_slug','new_table_token','ensure_menu_slug','device_state','assert_branch_device','branch_login_allowed','branch_login_note','resolve_owner_account','shop_main_branch','dashboard_new_token','sync_owner_account_from_branch'])
+  loop
+    execute format('revoke all on function %s from public, anon, authenticated', r.sig);
+    execute format('grant execute on function %s to service_role', r.sig);
+  end loop;
+end $internal_lock$;
 
 
 -- ============================================================================

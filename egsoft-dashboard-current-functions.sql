@@ -226,7 +226,7 @@ begin
 end;
 $function$;
 
-grant execute on function public.claim_sync_request(p_branch_id uuid, p_ingest_key text, p_machine_id text) to public, anon, authenticated, service_role;
+grant execute on function public.claim_sync_request(p_branch_id uuid, p_ingest_key text, p_machine_id text) to anon, authenticated, service_role;
 
 -- ----------------------------------------------------------------------------
 -- dashboard_login_branch
@@ -510,7 +510,7 @@ begin
 end;
 $function$;
 
-grant execute on function public.ingest_attendance(p_branch_id uuid, p_ingest_key text, p_work_date date, p_staff jsonb, p_attendance jsonb, p_machine_id text) to public, anon, authenticated, service_role;
+grant execute on function public.ingest_attendance(p_branch_id uuid, p_ingest_key text, p_work_date date, p_staff jsonb, p_attendance jsonb, p_machine_id text) to anon, authenticated, service_role;
 
 -- ----------------------------------------------------------------------------
 -- ingest_hourly_summary

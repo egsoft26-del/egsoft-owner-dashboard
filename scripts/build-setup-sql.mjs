@@ -19,6 +19,98 @@ const EXTRA = ['egsoft-dashboard-menu-slugs.sql', 'egsoft-dashboard-order-push.s
 
 const SETUP_FILES = [...SQL_ORDER, ...EXTRA]
 
+// ---------------------------------------------------------------------------
+// حارس التحميل الزائد: لو المشروع فيه نسخة قديمة من دالة بنفس الاسم بمعاملات
+// مختلفة (زي push_purchases اللي اتضاف لها p_business_date)، Supabase بيعمل
+// overload وبيبقى النداء بـPGRST202 أو بيروح للنسخة القديمة. قبل كل
+// create or replace function بنمسح أي نسخة تانية بنفس الاسم ومعاملات مختلفة.
+const TYPE_ALIASES = {
+  timestamptz: 'timestamp with time zone',
+  timestamp: 'timestamp without time zone',
+  int: 'integer', int4: 'integer', int8: 'bigint',
+  bool: 'boolean', float8: 'double precision', varchar: 'character varying'
+}
+
+function splitArgs(args) {
+  const parts = []
+  let depth = 0
+  let current = ''
+  for (const ch of args) {
+    if (ch === '(' || ch === '[') depth += 1
+    if (ch === ')' || ch === ']') depth -= 1
+    if (ch === ',' && depth === 0) { parts.push(current); current = ''; continue }
+    current += ch
+  }
+  if (current.trim()) parts.push(current)
+  return parts.map((part) => part.trim()).filter(Boolean)
+}
+
+function argTypes(args) {
+  return splitArgs(args).map((part) => {
+    const withoutDefault = part.split(/\s+default\s+/i)[0].trim()
+    const tokens = withoutDefault.split(/\s+/)
+    // أول كلمة اسم المعامل، والباقي نوعه. لو المعامل من غير اسم، أول كلمة هي النوع.
+    const knownTypes = ['uuid', 'text', 'jsonb', 'json', 'boolean', 'bool', 'integer', 'int', 'bigint', 'numeric', 'date', 'timestamptz', 'timestamp', 'time', 'double', 'real', 'smallint', 'bytea', 'varchar']
+    const first = tokens[0].toLowerCase().replace(/\[.*/, '')
+    const type = knownTypes.includes(first) ? tokens.join(' ') : tokens.slice(1).join(' ')
+    const normalized = type.replace(/\s+/g, ' ').trim()
+    const base = normalized.replace(/\[\]$/, '')
+    const alias = TYPE_ALIASES[base.toLowerCase()]
+    return alias ? normalized.replace(base, alias) : normalized
+  })
+}
+
+function withOverloadGuards(sql) {
+  const pattern = /create\s+or\s+replace\s+function\s+(?:public\.|"public"\.)?"?([a-zA-Z_][a-zA-Z0-9_]*)"?\s*\(/gi
+  let out = ''
+  let last = 0
+  let match
+  while ((match = pattern.exec(sql))) {
+    const name = match[1].toLowerCase()
+    // معاملات الدالة: من القوس اللي بعد الاسم لحد القوس اللي بيقفله
+    let depth = 1
+    let index = pattern.lastIndex
+    let args = ''
+    while (index < sql.length && depth > 0) {
+      const ch = sql[index]
+      if (ch === '(') depth += 1
+      if (ch === ')') depth -= 1
+      if (depth > 0) args += ch
+      index += 1
+    }
+    const types = argTypes(args)
+    const literal = types.length ? types.map((type) => "'" + type.replace(/'/g, "''") + "'").join(',') : ''
+    const guard = `-- حارس: نسخة واحدة بس من public.${name} بالمعاملات دي
+do $overload_guard$
+declare
+  v_want text[] := ${types.length ? 'array[' + literal + ']' : "array[]::text[]"};
+  r record;
+begin
+  for r in
+    select p.oid, p.proargtypes::regtype[]::text[] as types
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = '${name}'
+  loop
+    if r.types is distinct from v_want then
+      begin
+        execute format('drop function %s', r.oid::regprocedure);
+      exception when others then null;
+      end;
+    end if;
+  end loop;
+end $overload_guard$;
+
+`
+    out += sql.slice(last, match.index) + guard + sql.slice(match.index, index)
+    last = index
+    pattern.lastIndex = index
+  }
+  out += sql.slice(last)
+  return out
+}
+
+
 // وصف قصير لكل ملف، بيتكتب فوقه في الملف النهائي عشان اللي بيقرا يعرف كل جزء بيعمل إيه.
 const WHAT = {
   'egsoft-dashboard-schema.sql': 'الجداول الأساسية: shops، branches، hourly_summaries، staff، attendance',
@@ -106,6 +198,59 @@ create schema if not exists extensions;
 create extension if not exists pgcrypto with schema extensions;
 `
 
+// في الآخر: أي دالة اتعملت من جديد في الملف ده بترجع بصلاحية PUBLIC الافتراضية،
+// فبنقفل PUBLIC على كل دوال المخطط مرة واحدة. المنح الصريح لـ anon/authenticated
+// اللي الملفات عملته بيفضل زي ما هو.
+const closePublicExecute = `
+${line}
+-- قفل EXECUTE عن PUBLIC على كل دوال المخطط (المنح الصريح لـ anon وauthenticated زي ما هو)
+do $public_lock$
+declare
+  r record;
+begin
+  for r in
+    select p.oid::regprocedure as sig
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+  loop
+    execute format('revoke all on function %s from public', r.sig);
+  end loop;
+end $public_lock$;
+`
+
+
+// نفس قائمة الدوال الداخلية اللي فحص الأمان بيعتبرها ممنوعة على anon.
+// بنقراها من نفس الملف عشان تفضل قائمة واحدة، وبنسدّها في آخر الملف الواحد:
+// أي دالة داخلية بتتقفل على service_role، حتى لو إنشاءها منح anon صلاحية افتراضية.
+const internalSource = fs.readFileSync(path.join(REPO, 'scripts', 'security', 'tests-grants.mjs'), 'utf8')
+const internalMatch = internalSource.match(/const INTERNAL_ONLY = \[([\s\S]*?)\]/)
+const INTERNAL_ONLY = internalMatch
+  ? Array.from(internalMatch[1].matchAll(/'([a-zA-Z0-9_]+)'/g)).map((m) => m[1])
+  : []
+
+const internalLock = INTERNAL_ONLY.length
+  ? `
+${line}
+-- قفل الدوال الداخلية على service_role (القائمة نفسها اللي فحص الأمان بيستخدمها)
+do $internal_lock$
+declare
+  r record;
+begin
+  for r in
+    select p.oid::regprocedure as sig
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname = any (array[${INTERNAL_ONLY.map((name) => "'" + name + "'").join(',')}])
+  loop
+    execute format('revoke all on function %s from public, anon, authenticated', r.sig);
+    execute format('grant execute on function %s to service_role', r.sig);
+  end loop;
+end $internal_lock$;
+`
+  : ''
+
 const footer = `
 ${line}
 -- سر توقيع أكواد الاشتراك: قيمة عشوائية لكل مشروع، وبتفضل زي ما هي لو الملف اتنفّذ تاني.
@@ -134,9 +279,11 @@ ${line}
 -- ${WHAT[name] || ''}
 ${line}
 `)
-  parts.push(read(name))
+  parts.push(withOverloadGuards(read(name)))
   parts.push('\n')
 })
+parts.push(closePublicExecute)
+parts.push(internalLock)
 parts.push(footer)
 
 // ---------------------------------------------------------------------------
